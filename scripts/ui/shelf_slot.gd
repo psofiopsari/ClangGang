@@ -5,7 +5,7 @@ extends Control
 ## an icy badge. Glows green while the weapon on the anvil fits; click to place.
 
 var index := 0
-var _text: Label
+var _text: RichTextLabel
 var _hover := false
 var _placed_t := 10.0     # seconds since a weapon was placed here (a little stamp)
 
@@ -21,14 +21,16 @@ func _init(i: int, sz: Vector2) -> void:
 	tooltip_text = " "
 	mouse_entered.connect(func() -> void: _hover = true)
 	mouse_exited.connect(func() -> void: _hover = false)
-	_text = Label.new()
+	_text = RichTextLabel.new()
+	_text.bbcode_enabled = true
+	_text.scroll_active = false
 	_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_text.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_text.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_text.position = Vector2(12, 12)
 	_text.size = Vector2(sz.x - 24, TEXT_H)
-	_text.add_theme_font_size_override("font_size", 18)
-	_text.add_theme_constant_override("line_spacing", -2)
+	_text.add_theme_font_size_override("normal_font_size", 18)
+	_text.add_theme_constant_override("line_separation", -2)
 	_text.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_text)
 	Game.placed.connect(_on_placed)
@@ -48,8 +50,9 @@ func _process(delta: float) -> void:
 	if index >= Game.shelf.size():
 		return
 	var s: Dictionary = Game.shelf[index]
-	_text.text = s.text
-	_text.add_theme_color_override("font_color", Cfg.MUTED if s.weapon != null else Cfg.TEXT)
+	_text.text = Words.colorize(s.text)
+	_text.add_theme_color_override("default_color", Cfg.TEXT)
+	_text.modulate.a = 0.55 if s.weapon != null else 1.0
 	_placed_t += delta
 	queue_redraw()
 
@@ -74,16 +77,16 @@ func _make_custom_tooltip(_for_text: String) -> Object:
 	else:
 		status = {"text": "Forge a weapon that fits.", "color": Cfg.MUTED}
 	var odds: Array = [
-		{"row": ["Chance per forge", Odds.pct(s.odds), Ui.difficulty_color(s.odds)]},
+		{"row": ["Chance each forge", Odds.pct(s.odds), Ui.difficulty_color(s.odds)]},
 		{"sub": ["Roughly", Game.odds_text(s.odds).replace(" per forge", "").replace("about ", "")]},
-		{"sub": ["Counts", "a fresh forge, before rerolls" + (", with your relics" if _odds_relics() else "")]},
+		{"text": "Counted before rerolls" + (", with your relics." if _odds_relics() else "."), "color": TooltipCard.SUB},
 	]
 	var sections: Array = [odds]
 	if _pristine():
 		sections.append([
 			{"row": ["Pristine", "required", Ui.PRISTINE]},
 			{"text": "The weapon must come straight from the forge. Rerolls are fine; bench and shop parts don't count.", "color": TooltipCard.SUB},
-			{"text": "A fresh forge is always Pristine, so its chance is the same %s." % Odds.pct(s.odds), "color": TooltipCard.SUB},
+			{"text": "A new forge is always Pristine, so its chance is the same %s." % Odds.pct(s.odds), "color": TooltipCard.SUB},
 		])
 	sections.append([status])
 	sections.append([{"text": "\"+\" means that rarity or better. Rainbow counts as any colour. A double counts as both shapes.", "color": TooltipCard.SUB}])

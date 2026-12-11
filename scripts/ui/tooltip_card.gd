@@ -30,14 +30,9 @@ func _fill(spec: Dictionary) -> void:
 	accent.custom_minimum_size = Vector2(WIDTH, 3)
 	add_child(accent)
 	_gap(2)
-	var title := _label(spec.get("title", ""), 24, spec.get("color", Cfg.TEXT))
-	title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	title.custom_minimum_size = Vector2(WIDTH, 0)
-	add_child(title)
+	add_child(Words.label(spec.get("title", ""), 24, spec.get("color", Cfg.TEXT), WIDTH))
 	if spec.has("tag"):
-		var tag := _label(String(spec.tag).to_upper(), 14, spec.get("tag_color", SUB))
-		tag.add_theme_constant_override("line_spacing", 0)
-		add_child(tag)
+		add_child(Words.label(String(spec.tag).to_upper(), 14, spec.get("tag_color", SUB), WIDTH))
 	for section: Array in spec.get("sections", []):
 		if section.is_empty():
 			continue
@@ -50,10 +45,7 @@ func _fill(spec: Dictionary) -> void:
 				r.add_theme_constant_override("margin_left", 14)
 				add_child(r)
 			elif item.has("text"):
-				var t := _label(item.text, 17, item.get("color", Cfg.TEXT))
-				t.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-				t.custom_minimum_size = Vector2(WIDTH, 0)
-				add_child(t)
+				add_child(Words.label(item.text, 17, item.get("color", Cfg.TEXT), WIDTH))
 	var controls: Array = spec.get("controls", [])
 	if not controls.is_empty():
 		_divider()
@@ -88,7 +80,7 @@ func _row(left: String, right: String, right_col: Color, fs: int, left_col: Colo
 	var m := MarginContainer.new()
 	var h := HBoxContainer.new()
 	m.add_child(h)
-	var l := _label(left, fs, left_col)
+	var l := Words.label(left, fs, left_col)
 	l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	h.add_child(l)
 	var r := _label(right, fs, right_col)
@@ -137,14 +129,13 @@ static func part_spec(p: Part, controls: Array = []) -> Dictionary:
 	if p.is_double():
 		shapes.append({"text": "%s + %s" % [p.shape_text(0).capitalize(), p.shape_text(1).capitalize()]})
 	var value: Array = [{"row": ["Sell value", "%d gold" % p.value(), Cfg.GOLD]},
-		{"sub": ["How rare" if is_equal_approx(p.rare_chance(), Odds.notable_chance(p, m)) else "How rare, without relics", Odds.pct(p.rare_chance())]},
-		{"sub": ["Rule", "1 ÷ √(how rare)"]}]
-	# How rare a part this good is (what the tile shows), then the exact combination.
-	var chance: Array = [{"row": ["How rare", Odds.pct(Odds.notable_chance(p, m)), rc]}]
+		{"text": "The rarer the part, the more it sells for." + ("" if is_equal_approx(p.rare_chance(), Odds.notable_chance(p, m)) else " Relics don't change its price."), "color": SUB}]
+	# The drop chance of a part this good (what the tile shows), then the exact combination.
+	var chance: Array = [{"row": ["Drop chance", Odds.pct(Odds.notable_chance(p, m)), rc]}]
 	for f: Array in Odds.notable_factors(p, m):
 		chance.append({"sub": [f[0], Odds.pct(f[1])]})
-	chance.append({"row": ["This exact roll", Odds.pct(Odds.part_chance(p, m)), SUB]})
-	chance.append({"text": "Exact roll counts colour and shape too; any exact part is unlikely.", "color": SUB})
+	chance.append({"row": ["This exact part", Odds.pct(Odds.part_chance(p, m)), SUB]})
+	chance.append({"text": "Same shape, colour and rarity: any one exact part is unlikely.", "color": SUB})
 	var notes: Array = []
 	if p.rainbow_count() > 0:
 		notes.append({"text": "Rainbow counts as any colour.", "color": SUB})

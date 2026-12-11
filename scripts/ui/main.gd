@@ -269,7 +269,7 @@ func _build_right() -> void:
 	_relic_row.size = Vector2(RIGHT.size.x - 48, 60)
 	_relic_row.add_theme_constant_override("h_separation", 10)
 	add_child(_relic_row)
-	_place(Ui.heading("Rarity", "Chance per part, and of at least one in a forge."), Vector2(x, RIGHT.position.y + 450))
+	_place(Ui.heading("Rarity", "Drop chances: for one part, and for at least one in a forge of 3."), Vector2(x, RIGHT.position.y + 450))
 	_place(RarityLegend.new(), Vector2(x - 10, RIGHT.position.y + 514))
 	_seed = _place(label("", 14, Cfg.MUTED), Vector2(RIGHT.end.x - 160, RIGHT.end.y - 34)) as Label
 	_seed.size = Vector2(140, 20)

@@ -18,8 +18,8 @@ func _process(_d: float) -> void:
 
 func _draw() -> void:
 	var font := get_theme_default_font()
-	_right(font, "per part", 300, 22, 16, Cfg.MUTED)
-	_right(font, "in a forge", 470, 22, 16, Cfg.MUTED)
+	_right(font, "Each part", 300, 22, 16, Cfg.MUTED)
+	_right(font, "Each forge", 470, 22, 16, Cfg.MUTED)
 	for r in Cfg.RARITY_WEIGHTS.size():
 		var y := 40.0 + r * ROW
 		var sw := Rect2(10, y, 26, 26)

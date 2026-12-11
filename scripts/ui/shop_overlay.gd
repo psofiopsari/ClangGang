@@ -93,9 +93,8 @@ func _relic_card(i: int) -> Control:
 	h.add_child(RelicIcon.new(o.id, 48))
 	h.add_child(Main.label(r.name, 26, Cfg.TEXT))
 	v.add_child(h)
-	var t := Main.label(Cfg.relic_text(o.id), 18, Cfg.MUTED)
-	t.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	t.custom_minimum_size = Vector2(358, 52)
+	var t := Words.label(Cfg.relic_text(o.id), 18, Cfg.MUTED, 358)
+	t.custom_minimum_size.y = 52
 	v.add_child(t)
 	var b := Button.new()
 	b.focus_mode = Control.FOCUS_NONE
@@ -116,9 +115,8 @@ func _part_card(i: int) -> Control:
 	var h := HBoxContainer.new()
 	h.add_theme_constant_override("separation", 14)
 	h.add_child(PartTile.new("shop", i, 112, o.part))
-	var t := Main.label("%s\nRarity: %s" % [(o.part as Part).describe(), Odds.pct(Odds.notable_chance(o.part, Game.mods()))], 17, Cfg.TEXT)
-	t.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	t.custom_minimum_size = Vector2(230, 0)
+	var sp: Part = o.part
+	var t := Words.label("%s\nSells for %d gold\nDrop chance %s" % [sp.title(), sp.value(), Odds.pct(Odds.notable_chance(sp, Game.mods()))], 17, Cfg.TEXT, 230)
 	t.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	h.add_child(t)
 	v.add_child(h)
