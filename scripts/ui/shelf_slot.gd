@@ -1,0 +1,172 @@
+class_name ShelfSlot
+extends Control
+## One shelf slot as a card: the requirement on top, a dark well holding the weapon,
+## the chance per forge as a big number coloured by difficulty. A Pristine slot shows
+## an icy badge. Glows green while the weapon on the anvil fits; click to place.
+
+var index := 0
+var _text: Label
+var _hover := false
+var _placed_t := 10.0     # seconds since a weapon was placed here (a little stamp)
+
+const TEXT_H := 78
+const WELL_Y := 92
+const WELL_H := 132
+
+
+func _init(i: int, sz: Vector2) -> void:
+	index = i
+	custom_minimum_size = sz
+	size = sz
+	tooltip_text = " "
+	mouse_entered.connect(func() -> void: _hover = true)
+	mouse_exited.connect(func() -> void: _hover = false)
+	_text = Label.new()
+	_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_text.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_text.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_text.position = Vector2(12, 12)
+	_text.size = Vector2(sz.x - 24, TEXT_H)
+	_text.add_theme_font_size_override("font_size", 18)
+	_text.add_theme_constant_override("line_spacing", -2)
+	_text.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_text)
+	Game.placed.connect(_on_placed)
+
+
+func _on_placed(s: int) -> void:
+	if s == index:
+		_placed_t = 0.0
+
+
+func _exit_tree() -> void:
+	if Game.placed.is_connected(_on_placed):
+		Game.placed.disconnect(_on_placed)
+
+
+func _process(delta: float) -> void:
+	if index >= Game.shelf.size():
+		return
+	var s: Dictionary = Game.shelf[index]
+	_text.text = s.text
+	_text.add_theme_color_override("font_color", Cfg.MUTED if s.weapon != null else Cfg.TEXT)
+	_placed_t += delta
+	queue_redraw()
+
+
+func _pristine() -> bool:
+	return Game.shelf[index].def.get("pristine", false)
+
+
+func _make_custom_tooltip(_for_text: String) -> Object:
+	var s: Dictionary = Game.shelf[index]
+	var status: Dictionary
+	var controls: Array = []
+	if s.weapon != null:
+		status = {"text": "Filled.", "color": Cfg.MUTED}
+	elif Game.slot_fits(index):
+		status = {"text": "Your weapon fits this slot.", "color": Cfg.GOOD}
+		controls.append(["Click", "Place the weapon here"])
+	elif Game.slot_needs_pristine(index):
+		status = {"text": "It matches, but it isn't Pristine: it has a bench or shop part.", "color": Ui.PRISTINE}
+	elif Game.has_weapon():
+		status = {"text": "Your weapon doesn't fit yet.", "color": Cfg.MUTED}
+	else:
+		status = {"text": "Forge a weapon that fits.", "color": Cfg.MUTED}
+	var odds: Array = [
+		{"row": ["Chance per forge", Odds.pct(s.odds), Ui.difficulty_color(s.odds)]},
+		{"sub": ["Roughly", Game.odds_text(s.odds).replace(" per forge", "").replace("about ", "")]},
+		{"sub": ["Counts", "a fresh forge, before rerolls" + (", with your relics" if _odds_relics() else "")]},
+	]
+	var sections: Array = [odds]
+	if _pristine():
+		sections.append([
+			{"row": ["Pristine", "required", Ui.PRISTINE]},
+			{"text": "The weapon must come straight from the forge. Rerolls are fine; bench and shop parts don't count.", "color": TooltipCard.SUB},
+			{"text": "A fresh forge is always Pristine, so its chance is the same %s." % Odds.pct(s.odds), "color": TooltipCard.SUB},
+		])
+	sections.append([status])
+	sections.append([{"text": "\"+\" means that rarity or better. Rainbow counts as any colour. A double counts as both shapes.", "color": TooltipCard.SUB}])
+	return TooltipCard.build({"title": s.text, "color": Cfg.GOOD if Game.slot_fits(index) else Cfg.TEXT,
+		"tag": "Stage %d · %s row%s" % [Game.stage, _row_name(), "  ·  Pristine" if _pristine() else ""],
+		"tag_color": Ui.PRISTINE if _pristine() else Cfg.MUTED,
+		"sections": sections, "controls": controls})
+
+
+func _get_tooltip(_at: Vector2) -> String:
+	return Game.shelf[index].text if index < Game.shelf.size() else ""
+
+
+func _row_name() -> String:
+	return "top" if index == 0 else ("middle" if index <= 2 else "bottom")
+
+
+func _odds_relics() -> bool:
+	for id in Game.relics:
+		if Cfg.relic(id).get("odds", false):
+			return true
+	return false
+
+
+func _gui_input(e: InputEvent) -> void:
+	if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT:
+		Game.place(index)
+
+
+func _draw() -> void:
+	if index >= Game.shelf.size():
+		return
+	var s: Dictionary = Game.shelf[index]
+	var r := Rect2(Vector2.ZERO, size)
+	var fits := Game.slot_fits(index)
+	var done: bool = s.weapon != null
+	var dc := Ui.difficulty_color(s.odds)
+	var t := Time.get_ticks_msec() / 1000.0
+
+	# Glow while the weapon fits.
+	if fits:
+		var pulse := 0.5 + 0.5 * sin(t * 5.0)
+		for i in 10:
+			var k := 1.0 - i / 10.0
+			draw_style_box(Ui.style(Color(0, 0, 0, 0), Color(Cfg.GOOD, (0.12 + 0.2 * pulse) * k * k), Ui.RADIUS + i, 1), r.grow(i + 1))
+	# The card.
+	var fill := Ui.CARD_FILL_DONE if done else (Ui.CARD_FILL.lightened(0.04) if _hover else Ui.CARD_FILL)
+	var edge := Cfg.GOOD if fits else (Color("3a3848") if _hover else Color("2a2836"))
+	draw_style_box(Ui.style(fill, edge, Ui.RADIUS, 2 if fits else 1, 10), r)
+	# Accent along the top: how hard it is (gold when filled).
+	var accent := Cfg.GOLD if done else dc
+	var acc := Ui.style(Color(0, 0, 0, 0), Color(accent, 0.9), Ui.RADIUS, 0)
+	acc.border_width_top = 3
+	draw_style_box(acc, r)
+
+	# The well holding the weapon.
+	var well := Rect2(14, WELL_Y, size.x - 28, WELL_H)
+	draw_style_box(Ui.style(Ui.WELL, Color("24222e"), 8, 1), well)
+	var col := Rect2(well.get_center().x - 22, well.position.y + 8, 44, WELL_H - 16)
+	if done:
+		var stamp := 1.0
+		if _placed_t < 0.25:
+			var k := _placed_t / 0.25
+			stamp = 1.0 + 0.25 * (1.0 - k) * (1.0 - k)
+		draw_set_transform(col.get_center() * (1.0 - stamp), 0.0, Vector2(stamp, stamp))
+		PartDraw.draw_weapon(self, col, s.weapon)
+		draw_set_transform(Vector2.ZERO)
+		# A gold check badge.
+		var c := Vector2(well.end.x - 16, well.position.y + 16)
+		draw_circle(c, 11, Cfg.GOLD)
+		draw_polyline(PackedVector2Array([c + Vector2(-5, 0), c + Vector2(-1, 4), c + Vector2(5, -4)]), Color("1a1408"), 2.5, true)
+	else:
+		var tile := minf(col.size.x, col.size.y / 3.0)
+		var y := col.position.y + (col.size.y - tile * 3.0) * 0.5
+		for i in 3:
+			var tr := Rect2(col.position.x, y + i * tile, tile, tile).grow(-3)
+			draw_style_box(Ui.style(Color("15141b"), Color("23212c"), 4, 1), tr)
+	if _pristine():
+		var pc := Ui.PRISTINE if not done else Color(Ui.PRISTINE, 0.45)
+		Ui.pill(self, Vector2(size.x * 0.5, 1), "◆ PRISTINE", 12, Color("0b1a20"), pc)
+
+	# The chance: big, coloured by difficulty, with "1 in N" under it.
+	var big := Odds.pct(s.odds)
+	Ui.text_c(self, size.x * 0.5, WELL_Y + WELL_H + 34, big, 24, Color(dc, 0.5) if done else dc)
+	var sub := Game.odds_text(s.odds).replace("about ", "")
+	Ui.text_c(self, size.x * 0.5, WELL_Y + WELL_H + 56, sub, 14, Cfg.MUTED)

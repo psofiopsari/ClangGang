@@ -1,0 +1,232 @@
+class_name ShelfData
+extends RefCounted
+## Data-driven shelf slots. A slot is a list of conditions combined with AND.
+## Condition types (dictionaries, key "t"):
+##   shape_at   {pos, shape}          a part at pos has that shape (a double counts as both)
+##   color_at   {pos, color}          a part at pos has a shape of that colour (rainbow = any)
+##   rarity_at  {pos, min}            the part at pos is at least that rarity
+##   count      {kind, value, n}      at least n shapes (kind shape / color) or parts (kind rarity, at least value)
+##   same_color {}                    every part shares one colour (rainbow = any)
+##   different_shapes {}              one shape per part, all different
+##   double     {pos}                 a double at pos, or anywhere with pos -1
+## Text is built from the conditions unless a slot gives "text".
+## Future: deal a different shelf per run by building another list here.
+
+
+static func default_shelf() -> Array[Dictionary]:
+	var S := Cfg.Shape
+	var C := Cfg.Col
+	var R := Cfg.Rarity
+	return [
+		{"conds": [{"t": "count", "kind": "rarity", "value": R.LEGENDARY, "n": 3}]},
+		{"conds": [{"t": "count", "kind": "color", "value": C.RAINBOW, "n": 1},
+				{"t": "count", "kind": "shape", "value": S.STAR, "n": 1}]},
+		{"conds": [{"t": "double", "pos": 0}]},
+		{"conds": [{"t": "same_color"}, {"t": "count", "kind": "rarity", "value": R.RARE, "n": 3}],
+				"text": "3 parts of one colour, all rare or better"},
+		{"conds": [{"t": "different_shapes"}]},
+		{"conds": [{"t": "count", "kind": "color", "value": C.RED, "n": 2}]},
+		{"conds": [{"t": "rarity_at", "pos": 1, "min": R.RARE}]},
+		{"conds": [{"t": "shape_at", "pos": 0, "shape": S.CIRCLE}]},
+	]
+
+
+## Rows of slot indices, hardest row on top.
+static func rows(count: int) -> Array:
+	var out: Array = []
+	var sizes := [1, 2, 3]
+	var i := 0
+	for s in sizes:
+		var row: Array[int] = []
+		for k in s:
+			if i < count:
+				row.append(i)
+				i += 1
+		if not row.is_empty():
+			out.append(row)
+	while i < count:
+		var row: Array[int] = []
+		for k in 3:
+			if i < count:
+				row.append(i)
+				i += 1
+		out.append(row)
+	return out
+
+
+## Slot text. Conditions on the same part merge ("a rare+ red circle on top");
+## "+" means that rarity or better.
+static func text_of(slot: Dictionary) -> String:
+	if slot.has("text"):
+		return slot.text
+	var at := {}
+	var order: Array[int] = []
+	var rest: Array[String] = []
+	for c: Dictionary in slot.conds:
+		if c.t in ["shape_at", "color_at", "rarity_at"] or (c.t == "double" and c.pos >= 0):
+			if not at.has(c.pos):
+				at[c.pos] = {}
+				order.append(c.pos)
+			at[c.pos][c.t] = c
+		else:
+			rest.append(cond_text(c))
+	var bits: Array[String] = []
+	for pos in order:
+		bits.append(_at_text(pos, at[pos]))
+	bits.append_array(rest)
+	var s := " and ".join(bits)
+	return s.substr(0, 1).to_upper() + s.substr(1)
+
+
+static func _at_text(pos: int, d: Dictionary) -> String:
+	var words: Array[String] = []
+	if d.has("rarity_at"):
+		words.append(rarity_word(d.rarity_at.min))
+	if d.has("color_at"):
+		words.append(Cfg.COLOR_NAMES[d.color_at.color])
+	if d.has("double"):
+		words.append("double")
+	elif d.has("shape_at"):
+		words.append(Cfg.SHAPE_NAMES[d.shape_at.shape])
+	else:
+		words.append("part")
+	if d.has("double") and d.has("shape_at"):
+		words.append("with a %s" % Cfg.SHAPE_NAMES[d.shape_at.shape])
+	return "%s %s" % [_a(" ".join(words)), where(pos)]
+
+
+## "rare+" (rare or better); legendary has nothing above it.
+static func rarity_word(r: int) -> String:
+	return Cfg.RARITY_NAMES[r] if r >= Cfg.Rarity.MYTHIC else Cfg.RARITY_NAMES[r] + "+"
+
+
+static func _a(phrase: String) -> String:
+	var art := "an" if phrase.substr(0, 1) in ["a", "e", "i", "o", "u"] else "a"
+	return "%s %s" % [art, phrase]
+
+
+static func where(pos: int) -> String:
+	return ["on top", "in the middle", "at the bottom"][pos]
+
+
+static func _count_word(n: int, noun: String) -> String:
+	return _a(noun + " part") if n == 1 else "%d %s parts" % [n, noun]
+
+
+static func cond_text(c: Dictionary) -> String:
+	match c.t:
+		"shape_at":
+			return "%s %s" % [_a(Cfg.SHAPE_NAMES[c.shape]), where(c.pos)]
+		"color_at":
+			return "%s %s" % [_a(Cfg.COLOR_NAMES[c.color] + " part"), where(c.pos)]
+		"rarity_at":
+			return "%s %s" % [_a(rarity_word(c.min) + " part"), where(c.pos)]
+		"count":
+			match c.kind:
+				"shape": return _a(Cfg.SHAPE_NAMES[c.value]) if c.n == 1 else "%d %ss" % [c.n, Cfg.SHAPE_NAMES[c.value]]
+				"color": return _count_word(c.n, Cfg.COLOR_NAMES[c.value])
+				"rarity": return _count_word(c.n, rarity_word(c.value))
+		"same_color":
+			return "all parts one colour"
+		"different_shapes":
+			return "3 different shapes"
+		"double":
+			return "a double %s" % where(c.pos) if c.pos >= 0 else "a double"
+	return "?"
+
+
+# --- Matching -----------------------------------------------------------
+
+static func matches(weapon: Array, conds: Array) -> bool:
+	if not complete(weapon):
+		return false
+	for c: Dictionary in conds:
+		if not cond_ok(weapon, c):
+			return false
+	return true
+
+
+static func cond_ok(w: Array, c: Dictionary) -> bool:
+	match c.t:
+		"shape_at":
+			var p: Part = w[c.pos]
+			return p != null and p.shape_count(c.shape) > 0
+		"color_at":
+			var p: Part = w[c.pos]
+			return p != null and p.color_count(c.color) > 0
+		"rarity_at":
+			var p: Part = w[c.pos]
+			return p != null and p.rarity >= c.min
+		"count":
+			var n := 0
+			for p: Part in w:
+				if p == null:
+					continue
+				match c.kind:
+					"shape": n += p.shape_count(c.value)
+					"color": n += p.color_count(c.value)
+					"rarity": n += 1 if p.rarity >= c.value else 0
+			return n >= c.n
+		"same_color":
+			for col in 4:
+				var all := true
+				for p: Part in w:
+					if p == null or p.color_count(col) == 0:
+						all = false
+						break
+				if all:
+					return true
+			return false
+		"different_shapes":
+			return _distinct_shapes(w)
+		"double":
+			if c.pos >= 0:
+				var p: Part = w[c.pos]
+				return p != null and p.is_double()
+			for p: Part in w:
+				if p != null and p.is_double():
+					return true
+			return false
+	return false
+
+
+## One shape picked per part, all different (a double offers either shape; a wildcard star any).
+static func _distinct_shapes(w: Array) -> bool:
+	var options: Array = []
+	for p: Part in w:
+		if p == null:
+			return false
+		var o: Array[int] = []
+		for s in p.shapes():
+			if Cfg.STAR_IS_WILDCARD and s == Cfg.Shape.STAR:
+				o.assign([0, 1, 2, 3])
+				break
+			if not o.has(s):
+				o.append(s)
+		options.append(o)
+	for a in options[0]:
+		for b in options[1]:
+			if b == a:
+				continue
+			for c in options[2]:
+				if c != a and c != b:
+					return true
+	return false
+
+
+## PRISTINE: every part came straight from the forge (rerolls count; bench and shop parts don't).
+static func pristine(w: Array) -> bool:
+	for p: Part in w:
+		if p == null or not p.pristine():
+			return false
+	return true
+
+
+## A weapon is only real with all three parts: no empty spot.
+static func complete(w: Array) -> bool:
+	if w.size() < 3:
+		return false
+	for p in w:
+		if p == null:
+			return false
+	return true

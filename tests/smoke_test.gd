@@ -1,0 +1,255 @@
+extends SceneTree
+## Game flow check for steps 2-7. Run headless:
+##   Godot --headless --path . -s res://tests/smoke_test.gd
+## With a window and `-- --shot=C:/abs/path.png` it also saves a screenshot.
+
+var _ok := true
+var G
+
+
+func _initialize() -> void:
+	var main: Node = load("res://scenes/main.tscn").instantiate()
+	root.add_child(main)
+	await process_frame
+	await process_frame
+	G = root.get_node("Game")
+	var t0 := Time.get_ticks_msec()
+	G.new_run(7)
+	G.set_shelf(ShelfData.default_shelf())
+	print("odds at startup took %d ms" % (Time.get_ticks_msec() - t0))
+	_check("3 legendary+ = 1.5%% cubed (%s)" % G.odds_text(G.shelf[0].odds), absf(G.shelf[0].odds - pow(0.015, 3)) < 1e-12)
+	var conds: Array = []
+	for s in G.shelf:
+		conds.append(s.def.conds)
+	var mc := Odds.sample(conds, G.mods(), 20000)
+	for i in [4, 5, 6, 7]:
+		_check("exact vs sampled, slot %d: %.4f vs %.4f" % [i + 1, G.shelf[i].odds, mc[i]], absf(G.shelf[i].odds - mc[i]) < 0.015)
+	G.gain_relic(&"lucky_anvil")
+	var mc2 := Odds.sample(conds, G.mods(), 20000)
+	_check("lucky anvil exact vs sampled, slot 7: %.4f vs %.4f" % [G.shelf[6].odds, mc2[6]], absf(G.shelf[6].odds - mc2[6]) < 0.015)
+	_run()
+	var shot := ""
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--shot="):
+			shot = a.substr(7)
+	if shot != "":
+		await _stage_screenshot(shot)
+	print("SMOKE TEST ", "PASSED" if _ok else "FAILED")
+	quit(0 if _ok else 1)
+
+
+func _check(name: String, cond: bool) -> void:
+	print(("  ok   " if cond else "  FAIL ") + name)
+	_ok = _ok and cond
+
+
+func _forge(w: Array = []) -> bool:
+	G.cooldown_left = 0.0
+	return G.forge(w)
+
+
+func _run() -> void:
+	_stages()
+	G.new_run(42)
+	G.set_shelf(ShelfData.default_shelf())
+	print("odds: ")
+	for s in G.shelf:
+		print("    ", s.text, ": ", G.odds_text(s.odds))
+	# Step 2: forge, cooldown, auto-sell
+	_check("start gold", G.gold == Cfg.START_GOLD)
+	_check("first forge costs", G.forge() and G.anvil.size() == 3 and G.forges == 1 and G.gold == Cfg.START_GOLD - Cfg.FORGE_COST)
+	_check("cooldown blocks forging", not G.forge())
+	var price: int = G.weapon_price()
+	_check("forging again sells and pays", _forge() and G.gold == Cfg.START_GOLD - 2 * Cfg.FORGE_COST + price)
+	_check("timer started", G.timing)
+	G.gold = 0
+	var p2: int = G.weapon_price()
+	_forge()
+	_check("short: the forge takes what you have (%d)" % G.gold, G.gold == maxi(0, p2 - Cfg.FORGE_COST))
+	# Chances
+	_check("pct 2 decimals", Odds.pct(0.123456) == "12.35%")
+	_check("pct tiny keeps digits: %s" % Odds.pct(0.000001), Odds.pct(0.000001) == "0.0001%")
+	var total := 0.0
+	for o in Odds.part_outcomes(G.mods()):
+		total += Odds.part_chance(o[0], G.mods())
+	_check("every part's chance adds up to 100%% (%.6f)" % total, absf(total - 1.0) < 1e-9)
+	print("    ", Odds.chance_text(Part.make(0, 0, 0), G.mods()))
+	# Step 3: rerolls
+	G.gold = 10
+	_check("free reroll 1", G.reroll(0) and G.charges == 1 and G.gold == 10)
+	_check("free reroll 2", G.reroll(1) and G.charges == 0)
+	_check("gold reroll", G.reroll(2) and G.gold == 10 - Cfg.REROLL_GOLD)
+	G.gold = 1
+	_check("denied without gold", not G.reroll(0) and G.gold == 1)
+	G._process(Cfg.CHARGE_REFILL + 0.01)
+	_check("charge refills", G.charges == 1)
+	# Step 4: shelf
+	var S := Cfg.Shape
+	var C := Cfg.Col
+	_forge([Part.make(S.CIRCLE, C.RED, 0), Part.make(S.SQUARE, C.RED, 0), Part.make(S.SQUARE, C.BLUE, 0)])
+	_check("circle-on-top slot fits", G.slot_fits(7) and G.fitting.has(7) and G.fitting.has(5))
+	_check("non-matching slot doesn't", not G.slot_fits(0))
+	_check("place", G.place(7) and G.shelf[7].weapon != null and not G.has_weapon())
+	var g0: int = G.gold
+	_check("forge after placing is free", G.forge_cost() == 0 and _forge() and G.gold == g0 and G.forge_cost() == Cfg.FORGE_COST)
+	# Step 5: bench
+	_forge([Part.make(S.STAR, C.RAINBOW, 4), Part.make(S.SQUARE, C.RED, 0), Part.make(S.SQUARE, C.BLUE, 0)])
+	_check("save to bench", G.anvil_to_bench(0, 0) and G.bench[0] != null and G.anvil[0] == null)
+	_check("a weapon with an empty spot fits no slot", G.fitting.is_empty() and not G.slot_fits(7))
+	_check("swap from bench", G.bench_to_anvil(0, 2) and (G.anvil[2] as Part).shape == S.STAR and (G.bench[0] as Part).color == C.BLUE)
+	# Step 6: shop every 10 forges
+	while G.forges % Cfg.SHOP_EVERY != 0:
+		_forge()
+	_check("shop opened at %d forges" % G.forges, G.shop_is_open and G.shop_relics.size() == 3 and G.shop_parts.size() == 3)
+	_check("no forging in the shop", not _forge())
+	G.gold = 1000
+	var id: StringName = G.shop_relics[0].id
+	_check("buy relic", G.buy_relic(0) and G.has_relic(id))
+	_check("bench full refuses a part", not G.buy_part(0))
+	G.bench[0] = null
+	_check("buy part to bench", G.buy_part(0) and G.bench[0] != null and (G.bench[0] as Part).from_shop)
+	G.close_shop()
+	_check("shop closed", not G.shop_is_open)
+	# Step 7: relic effects
+	for r in Cfg.RELICS:
+		G.gain_relic(r.id)
+	_check("deep bench", G.bench.size() == Cfg.BENCH_START + Cfg.DEEP_BENCH_SLOTS)
+	_check("cheap hands", G.gold_reroll_cost() == Cfg.CHEAP_HANDS_COST)
+	_check("quick hands", is_equal_approx(G.refill_time(), Cfg.QUICK_HANDS_REFILL))
+	_forge([Part.make(S.CIRCLE, C.GREEN, 0), Part.make(S.SQUARE, C.YELLOW, 0), Part.make(S.SQUARE, C.BLUE, 0)])
+	G.charges = 2
+	G.reroll(1)
+	_check("dye lock keeps colour", (G.anvil[1] as Part).color == C.YELLOW)
+	var lucky := true
+	var rng := RandomNumberGenerator.new()
+	for k in range(1, 3001):
+		var w := Roller.roll_weapon(rng, G.mods(), k)
+		if k % Cfg.LUCKY_ANVIL_EVERY == 0:
+			var best := 0
+			for p: Part in w:
+				best = maxi(best, p.rarity)
+			lucky = lucky and best >= Cfg.Rarity.RARE
+	_check("lucky anvil every 3rd forge", lucky)
+	# Win
+	for i in G.shelf.size() - 1:
+		G.shelf[i].weapon = [Part.make(0, 0, 0), Part.make(0, 0, 0), Part.make(0, 0, 0)]
+	G.shelf[G.shelf.size() - 1].weapon = null
+	_forge([Part.make(S.CIRCLE, C.RED, 0), Part.make(S.SQUARE, C.RED, 0), Part.make(S.SQUARE, C.BLUE, 0)])
+	G.stage = Stages.COUNT
+	_check("win when the last slot of the last stage fills", G.place(G.shelf.size() - 1) and G.is_won)
+
+
+func _stage_screenshot(path: String) -> void:
+	G.new_run(1234)
+	var S := Cfg.Shape
+	var C := Cfg.Col
+	for k in 2:
+		G.debug_clear_stage()
+		G.next_stage()
+	for i in 4:
+		_forge()
+	G.shelf[5].weapon = [Part.make(S.CIRCLE, C.BLUE, 1), Part.make(S.TRIANGLE, C.GREEN, 0), Part.make(S.SQUARE, C.RED, 2)]
+	G.shelf[3].weapon = [Part.make(S.SQUARE, C.RED, 0), Part.make(S.CIRCLE, C.RED, 3), Part.make(S.TRIANGLE, C.YELLOW, 0)]
+	G.gain_relic(&"deep_bench")
+	G.gain_relic(&"prism")
+	G.bench[0] = Part.make(S.STAR, C.YELLOW, 3)
+	G.bench_changed.emit()
+	_forge([Part.make(S.CIRCLE, C.RAINBOW, 4, S.TRIANGLE, C.RED), Part.make(S.STAR, C.RED, 2), Part.make(S.TRIANGLE, C.GREEN, 1)])
+	G.charges = 1
+	G.charge_progress = 4.0
+	# Show two tooltip cards as the game would (screenshots can't hover).
+	var main: Control = root.get_node("Main")
+	var TC = load("res://scripts/ui/tooltip_card.gd")
+	var tips: Array = [
+		[TC.part_spec(G.anvil[0], [["Click", "Reroll · free"], ["Drag", "Save it on the bench"]]), Vector2(1256, 330)],
+	]
+	for tip in tips:
+		var panel := PanelContainer.new()
+		panel.add_theme_stylebox_override("panel", main.get_tree().root.theme.get_stylebox("panel", "TooltipPanel"))
+		panel.add_child(TC.build(tip[0]))
+		panel.position = tip[1]
+		main.add_child(panel)
+	G.anvil[2] = Part.make(Cfg.Shape.STAR, Cfg.Col.RED, Cfg.Rarity.MYTHIC)
+	G.changed.emit()
+	for i in 90:
+		await process_frame
+	var img := root.get_texture().get_image()
+	img.save_png(path)
+	print("saved ", path, " ", img.get_size())
+	G.open_shop()
+	for i in 20:
+		await process_frame
+	var img2 := root.get_texture().get_image()
+	img2.save_png(path.replace(".png", "_shop.png"))
+	G.close_shop()
+	G.debug_clear_stage()
+	for i in 40:
+		await process_frame
+	root.get_texture().get_image().save_png(path.replace(".png", "_stage.png"))
+
+
+## Stages: generated shelves, Pristine, clearing and moving on.
+func _stages() -> void:
+	G.new_run(5)
+	var S := Cfg.Shape
+	var C := Cfg.Col
+	_check("stage 1 has 6 slots", G.stage == 1 and G.shelf.size() == 6)
+	G.new_run(5)
+	var first: String = G.shelf[0].text
+	G.new_run(6)
+	_check("another seed deals other slots", G.shelf[0].text != first or G.shelf[1].text != G.shelf[1].text)
+	# Odds sit inside each row's band (widened a little when the pool is thin).
+	var in_band := true
+	for st in range(1, Stages.COUNT + 1):
+		var rng := RandomNumberGenerator.new()
+		rng.seed = st * 31
+		for d: Dictionary in Stages.generate(st, rng):
+			var o := Odds.slot_odds(d.conds, Roller.default_mods(), Odds.part_outcomes(Roller.default_mods()))
+			var dd := -log(o) / log(10.0)
+			if dd < d.band.x - 0.6 or dd > d.band.y + 0.6:
+				in_band = false
+				print("    out of band: stage %d %s d=%.2f band %s" % [st, ShelfData.text_of(d), dd, d.band])
+	_check("every slot within its difficulty band", in_band)
+	var counts_ok := true
+	var rows_seen := {}
+	for sd in 40:
+		var rng2 := RandomNumberGenerator.new()
+		rng2.seed = sd
+		for st in [3, 8]:
+			var defs := Stages.generate(st, rng2)
+			var n := 0
+			for i in defs.size():
+				if defs[i].pristine:
+					n += 1
+					rows_seen[0 if i == 0 else (1 if i <= 2 else 2)] = true
+			counts_ok = counts_ok and n == Stages.pristine_count(st)
+	_check("pristine count per stage, on every row across seeds", counts_ok and rows_seen.size() == 3)
+	var arb := true
+	var rng3 := RandomNumberGenerator.new()
+	for i in 2000:
+		var sp := Roller.roll_shop_part(rng3)
+		arb = arb and Roller.shop_price(sp) > sp.value()
+	_check("shop parts always cost more than they sell for", arb)
+	# Pristine: a fixed Pristine slot, a bench part spoils it.
+	G.new_run(5)
+	G.set_shelf([{"conds": [{"t": "shape_at", "pos": 0, "shape": S.CIRCLE}], "pristine": true},
+		{"conds": [{"t": "shape_at", "pos": 0, "shape": S.CIRCLE}]}])
+	_forge([Part.make(S.CIRCLE, C.RED, 0), Part.make(S.SQUARE, C.RED, 0), Part.make(S.SQUARE, C.BLUE, 0)])
+	_check("fresh forge is pristine and fits", ShelfData.pristine(G.anvil) and G.slot_fits(0))
+	G.anvil_to_bench(1, 0)
+	G.bench_to_anvil(0, 1)
+	_check("a part back from the bench is not pristine", not ShelfData.pristine(G.anvil) and not G.slot_fits(0) and G.slot_needs_pristine(0) and G.slot_fits(1))
+	G.charges = 2
+	G.reroll(1)
+	_check("rerolling the benched part makes it pristine again", ShelfData.pristine(G.anvil) and G.slot_fits(0))
+	# Clearing a stage
+	var g0: int = G.gold
+	G.place(0)
+	_forge([Part.make(S.CIRCLE, C.RED, 0), Part.make(S.SQUARE, C.RED, 0), Part.make(S.SQUARE, C.BLUE, 0)])
+	G.place(1)
+	_check("stage cleared pays the reward", G.stage_done and not G.is_won and G.gold == g0 + Stages.reward(1))
+	_check("no forging while the stage card shows", not _forge())
+	G.bench[0] = Part.make(S.STAR, C.RED, 2)
+	G.next_stage()
+	_check("next stage dealt", G.stage == 2 and not G.stage_done and G.shelf.size() == 6 and G.filled_count() == 0)
+	_check("bench kept across stages", G.bench[0] != null)

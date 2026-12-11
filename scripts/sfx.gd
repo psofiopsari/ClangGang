@@ -1,0 +1,271 @@
+extends Node
+## Audio manager (autoload Sfx). Every sound is synthesised in code at startup:
+## short blips, chimes and noise, no audio files. One function per sound,
+## a master volume, M mutes. A pool of players caps how many play at once.
+
+const RATE := 22050
+const VOICES := 10          # sounds playing at once
+const PER_SOUND := 3        # copies of one sound at once
+
+var master_db := -6.0:
+	set(v):
+		master_db = v
+		_apply_volume()
+var muted := false
+
+var _clips: Dictionary = {}     # name -> AudioStreamWAV
+var _volume: Dictionary = {}    # name -> dB
+var _players: Array[AudioStreamPlayer] = []
+var _playing: Dictionary = {}   # player -> name
+
+
+func _ready() -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	for i in VOICES:
+		var p := AudioStreamPlayer.new()
+		add_child(p)
+		_players.append(p)
+	_build()
+	_apply_volume()
+
+
+func _unhandled_key_input(e: InputEvent) -> void:
+	if e is InputEventKey and e.pressed and not e.echo and e.keycode == KEY_M:
+		muted = not muted
+		_apply_volume()
+
+
+func _apply_volume() -> void:
+	AudioServer.set_bus_volume_db(0, master_db)
+	AudioServer.set_bus_mute(0, muted)
+
+
+# --- One function per sound ----------------------------------------------
+
+## Hammer on the anvil: one of several cling-clang strikes, never the same one twice
+## in a row, with a small random pitch, over a soft low thud.
+func forge() -> void:
+	var i := randi() % CLANGS
+	if i == _last_clang:
+		i = (i + 1) % CLANGS
+	_last_clang = i
+	play(StringName("clang_%d" % i), randf_range(0.94, 1.07))
+	play(&"forge", randf_range(0.9, 1.1))
+
+const CLANGS := 5
+var _last_clang := -1
+func reroll() -> void: play(&"reroll", randf_range(0.9, 1.2))
+func sell() -> void: play(&"sell", randf_range(0.97, 1.05))
+func gold_pop() -> void: play(&"gold_pop", randf_range(0.95, 1.08))
+func place() -> void: play(&"place")
+func slot_fits() -> void: play(&"slot_fits")
+func bench_save() -> void: play(&"bench_save")
+func bench_swap() -> void: play(&"bench_swap")
+func shop_open() -> void: play(&"shop_open")
+func shop_close() -> void: play(&"shop_close")
+func buy() -> void: play(&"buy")
+func denied() -> void: play(&"denied")
+func charge_ready() -> void: play(&"charge_ready")
+func relic_gain() -> void: play(&"relic_gain")
+func win() -> void: play(&"win")
+
+
+## The roll's sound by its best rarity; a rainbow, star or double adds a sparkle.
+func forge_roll(best_rarity: int, special: bool) -> void:
+	match best_rarity:
+		Cfg.Rarity.UNCOMMON: play(&"chime_uncommon", randf_range(0.97, 1.03))
+		Cfg.Rarity.RARE: play(&"chime_rare")
+		Cfg.Rarity.EPIC: play(&"chime_epic")
+		Cfg.Rarity.LEGENDARY:
+			play(&"legendary_strike")
+			play(&"chime_legendary")
+		Cfg.Rarity.MYTHIC:
+			play(&"mythic_boom")
+			play(&"legendary_strike", 0.72)
+			play(&"chime_legendary", 0.79)
+	if special:
+		play(&"sparkle")
+
+
+func play(name: StringName, pitch := 1.0) -> void:
+	if not _clips.has(name):
+		return
+	var same := 0
+	var free: AudioStreamPlayer = null
+	var oldest: AudioStreamPlayer = null
+	for p in _players:
+		if p.playing:
+			if _playing.get(p) == name:
+				same += 1
+				if oldest == null:
+					oldest = p
+		elif free == null:
+			free = p
+	if same >= PER_SOUND:
+		free = oldest
+	if free == null:
+		return
+	free.stream = _clips[name]
+	free.volume_db = _volume[name]
+	free.pitch_scale = pitch
+	_playing[free] = name
+	free.play()
+
+
+# --- Synthesis -----------------------------------------------------------
+
+func _build() -> void:
+	# notes: [start s, freq Hz, length s, wave, volume, freq at end (glide)]
+	_add(&"forge", -16.0, 0.22, func(t: float) -> float:
+		var f := 95.0 * (1.0 - 0.45 * minf(t / 0.12, 1.0))
+		return sin(TAU * f * t) * _env(t, 0.003, 0.16) * 0.9 + _noise() * _env(t, 0.001, 0.03) * 0.3)
+	# Hammer strikes. [pitch, ring time, light first tap ("cling") or not, tap pitch]
+	var clangs := [
+		[880.0, 0.35, true, 1.5],    # cling-CLANG
+		[1040.0, 0.28, false, 0.0],  # bright single clang
+		[760.0, 0.45, true, 1.33],   # cling-CLANG, lower and longer
+		[1180.0, 0.22, false, 0.0],  # short high clink
+		[960.0, 0.32, true, 0.8],    # clang-cling (the tap lower)
+	]
+	for i in clangs.size():
+		var c: Array = clangs[i]
+		var clip_len: float = 0.12 + c[1] * 1.6
+		_add(StringName("clang_%d" % i), -12.0, clip_len, func(t: float) -> float:
+			var main_at := 0.085 if c[2] else 0.0
+			var v := _metal(t, c[0], main_at, c[1], 1.0)
+			if c[2]:
+				v += _metal(t, c[0] * c[3], 0.0, c[1] * 0.35, 0.45)
+			return v)
+	# The mythic hit: a deep boom falling away under a dark rumble.
+	_add(&"mythic_boom", -4.0, 2.2, func(t: float) -> float:
+		var f := 70.0 * (1.0 - 0.5 * minf(t / 0.6, 1.0))
+		var boom := sin(TAU * f * t) * _env(t, 0.005, 1.1)
+		var rumble := _noise() * _env(t, 0.02, 1.6) * 0.18 * (0.6 + 0.4 * sin(TAU * 9.0 * t))
+		return boom * 0.9 + rumble + _metal(t, 220.0, 0.0, 1.4, 0.5))
+	# The legendary hit: a deep heavy clang, a bright answering one, a rising shimmer.
+	_add(&"legendary_strike", -6.0, 1.6, func(t: float) -> float:
+		var v := _metal(t, 330.0, 0.0, 0.9, 1.2) + _metal(t, 660.0, 0.12, 0.6, 0.6)
+		var f := 900.0 + 2200.0 * minf(t / 0.8, 1.0)
+		v += sin(TAU * f * t) * _env(t, 0.25, 0.5) * 0.12
+		return v + sin(TAU * 55.0 * t) * _env(t, 0.004, 0.25) * 0.6)
+	_add(&"reroll", -14.0, 0.05, func(t: float) -> float:
+		return _square(2200.0, t) * _env(t, 0.001, 0.03) * 0.5)
+	_add(&"sell", -9.0, 0.35, func(t: float) -> float:
+		return _bell(1320.0, t, 0.0) + _bell(1760.0, t, 0.06))
+	_add(&"gold_pop", -16.0, 0.15, func(t: float) -> float:
+		return sin(TAU * (700.0 + 900.0 * t) * t) * _env(t, 0.005, 0.1))
+	_add(&"place", -7.0, 0.14, func(t: float) -> float:
+		return _noise() * _env(t, 0.001, 0.02) * 0.6 + sin(TAU * 330.0 * t) * _env(t, 0.002, 0.09) \
+			+ sin(TAU * 990.0 * t) * _env(t, 0.002, 0.05) * 0.3)
+	_add(&"slot_fits", -14.0, 0.6, func(t: float) -> float:
+		return _bell(1047.0, t, 0.0) * 0.7 + _bell(1568.0, t, 0.08) * 0.6)
+	_add(&"bench_save", -11.0, 0.22, func(t: float) -> float:
+		return _tone(660.0, t, 0.0, 0.08) + _tone(880.0, t, 0.07, 0.12))
+	_add(&"bench_swap", -11.0, 0.25, func(t: float) -> float:
+		var sweep := _noise() * _env(t, 0.04, 0.15) * 0.3
+		return sweep + _tone(880.0, t, 0.0, 0.08) + _tone(660.0, t, 0.08, 0.12))
+	_add(&"shop_open", -10.0, 0.5, func(t: float) -> float:
+		return _tone(523.0, t, 0.0, 0.15) + _tone(659.0, t, 0.08, 0.15) + _tone(784.0, t, 0.16, 0.3))
+	_add(&"shop_close", -12.0, 0.35, func(t: float) -> float:
+		return _tone(784.0, t, 0.0, 0.12) + _tone(523.0, t, 0.09, 0.2))
+	_add(&"buy", -9.0, 0.45, func(t: float) -> float:
+		return _bell(1320.0, t, 0.0) * 0.8 + _bell(1976.0, t, 0.07) * 0.7)
+	_add(&"denied", -9.0, 0.22, func(t: float) -> float:
+		return (_square(110.0, t) * 0.5 + _square(116.0, t) * 0.4) * _env(t, 0.005, 0.18))
+	_add(&"charge_ready", -15.0, 0.3, func(t: float) -> float:
+		return _bell(1319.0, t, 0.0) * 0.8)
+	_add(&"relic_gain", -9.0, 0.8, func(t: float) -> float:
+		return _bell(523.0, t, 0.0) + _bell(659.0, t, 0.1) + _bell(784.0, t, 0.2) + _bell(1047.0, t, 0.3))
+	_add(&"win", -7.0, 1.4, func(t: float) -> float:
+		return _tone(523.0, t, 0.0, 0.14) + _tone(659.0, t, 0.14, 0.14) + _tone(784.0, t, 0.28, 0.14) \
+			+ _tone(1047.0, t, 0.42, 0.5) + _tone(784.0, t, 0.42, 0.5) * 0.5 + _bell(2093.0, t, 0.42) * 0.4)
+	# Rarity chimes: quiet to big.
+	_add(&"chime_uncommon", -18.0, 0.35, func(t: float) -> float:
+		return _bell(1175.0, t, 0.0))
+	_add(&"chime_rare", -13.0, 0.5, func(t: float) -> float:
+		return _bell(1397.0, t, 0.0) + _bell(2093.0, t, 0.06) * 0.7)
+	_add(&"chime_epic", -10.0, 0.8, func(t: float) -> float:
+		var f := 600.0 + 1000.0 * minf(t / 0.3, 1.0)
+		return sin(TAU * f * t) * _env(t, 0.01, 0.35) * 0.4 + _bell(1568.0, t, 0.25) + _bell(2349.0, t, 0.32) * 0.6)
+	_add(&"chime_legendary", -8.0, 1.3, func(t: float) -> float:
+		var v := 0.0
+		var notes := [523.0, 659.0, 784.0, 1047.0, 1319.0, 1568.0]
+		for i in notes.size():
+			v += _bell(notes[i], t, i * 0.07) * 0.6
+		return v + _bell(2093.0, t, 0.45) * 0.8)
+	_add(&"sparkle", -15.0, 0.5, func(t: float) -> float:
+		var v := 0.0
+		for i in 6:
+			v += _bell(3000.0 + 350.0 * i, t, i * 0.045) * 0.35
+		return v)
+
+
+func _add(name: StringName, db: float, length: float, fn: Callable) -> void:
+	var n := int(length * RATE)
+	var data := PackedByteArray()
+	data.resize(n * 2)
+	var peak := 0.0
+	var samples := PackedFloat32Array()
+	samples.resize(n)
+	for i in n:
+		var v: float = fn.call(float(i) / RATE)
+		samples[i] = v
+		peak = maxf(peak, absf(v))
+	var scale := 0.9 / peak if peak > 0.9 else 1.0
+	for i in n:
+		# Short fade-out at the end so nothing clicks.
+		var fade := clampf((n - i) / (RATE * 0.01), 0.0, 1.0)
+		data.encode_s16(i * 2, int(clampf(samples[i] * scale * fade, -1.0, 1.0) * 32767.0))
+	var w := AudioStreamWAV.new()
+	w.format = AudioStreamWAV.FORMAT_16_BITS
+	w.mix_rate = RATE
+	w.stereo = false
+	w.data = data
+	_clips[name] = w
+	_volume[name] = db
+
+
+static func _env(t: float, attack: float, decay: float) -> float:
+	if t < attack:
+		return t / attack
+	return exp(-(t - attack) / decay * 3.0)
+
+
+static func _noise() -> float:
+	return randf() * 2.0 - 1.0
+
+
+static func _square(f: float, t: float) -> float:
+	return 1.0 if fmod(t * f, 1.0) < 0.5 else -1.0
+
+
+## A plain note starting at `at`, soft attack, gentle decay.
+static func _tone(f: float, t: float, at: float, length: float) -> float:
+	if t < at:
+		return 0.0
+	var u := t - at
+	return (sin(TAU * f * u) * 0.7 + sin(TAU * f * 2.0 * u) * 0.15) * _env(u, 0.006, length) * 0.6
+
+
+## Metal struck by a hammer: a hard click, then inharmonic partials (a free bar's ratios),
+## the higher ones dying faster. `ring` is how long the main partial lasts.
+static func _metal(t: float, f: float, at: float, ring: float, gain: float) -> float:
+	if t < at:
+		return 0.0
+	var u := t - at
+	var ratios := [1.0, 2.76, 5.40, 8.93]
+	var amps := [1.0, 0.55, 0.3, 0.15]
+	var v := 0.0
+	for k in ratios.size():
+		v += sin(TAU * f * ratios[k] * u + k) * amps[k] * exp(-u / (ring / (1.0 + k * 1.2)))
+	var click := _noise() * exp(-u / 0.004) * 0.8
+	return (v * 0.45 + click) * minf(u / 0.0015, 1.0) * gain
+
+
+## A bell-ish note: a few inharmonic partials ringing out.
+static func _bell(f: float, t: float, at: float) -> float:
+	if t < at:
+		return 0.0
+	var u := t - at
+	return (sin(TAU * f * u) + sin(TAU * f * 2.76 * u) * 0.3 * exp(-u * 12.0) + sin(TAU * f * 5.4 * u) * 0.12 * exp(-u * 20.0)) \
+		* _env(u, 0.002, 0.25) * 0.5

@@ -1,0 +1,479 @@
+class_name Main
+extends Control
+## Builds the screen in three panels: the shelf (this stage's pyramid) on the left; the
+## stats bar, anvil and forge in the centre; bench, relics and rarities on the right.
+## Overlays: shop, stage cleared, win, debug (F1).
+
+const SCREEN := Vector2(1920, 1080)
+const LEFT := Rect2(24, 24, 664, 1032)
+const CENTRE := Rect2(712, 24, 496, 1032)
+const RIGHT := Rect2(1232, 24, 664, 1032)
+
+var _gold: Label
+var _forges: Label
+var _time: Label
+var _shop_in: Label
+var _seed: Label
+var _hint: Label
+var _toast: Label
+var _toast_t := 0.0
+var _stage_title: Label
+var _filled: Label
+var _pristine_tag: Label
+var _anvil_tiles: Array[PartTile] = []
+var _bench_row: HBoxContainer
+var _bench_tiles: Array[PartTile] = []
+var _relic_row: HFlowContainer
+var _forge_btn: ForgeButton
+var _fx: Control
+var _debug: DebugPanel
+var _shelf_slots: Array[ShelfSlot] = []
+var _shelf_box: Control
+var _flash: ColorRect
+var _quake := 0.0
+var _quake_power := 0.0
+
+
+func _ready() -> void:
+	var th := Theme.new()
+	th.default_font_size = 20
+	th.set_color("font_color", "Label", Cfg.TEXT)
+	var bs := Ui.chunky_styles(Color("2d2b3a"), Color("15141c"), 10)
+	for k in bs:
+		th.set_stylebox(k, "Button", bs[k])
+	th.set_color("font_color", "Button", Cfg.TEXT)
+	th.set_color("font_hover_color", "Button", Color.WHITE)
+	var tip := Ui.style(Color(0.05, 0.047, 0.065, 0.98), Color("3a3748"), 10, 1, 12)
+	tip.set_content_margin_all(16)
+	th.set_stylebox("panel", "TooltipPanel", tip)
+	th.set_font_size("font_size", "TooltipLabel", 19)
+	th.set_color("font_color", "TooltipLabel", Cfg.TEXT)
+	get_tree().root.theme = th
+
+	_build_background()
+	_build_shelf()
+	_build_centre()
+	_build_right()
+
+	_fx = Control.new()
+	_fx.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_fx.size = SCREEN
+	add_child(_fx)
+	_flash = ColorRect.new()
+	_flash.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_flash.size = SCREEN
+	_flash.color = Color(1, 0.8, 0.3, 0)
+	_fx.add_child(_flash)
+	add_child(ShopOverlay.new())
+	add_child(StageOverlay.new())
+	add_child(WinOverlay.new())
+	_debug = DebugPanel.new()
+	add_child(_debug)
+
+	Game.sold.connect(_on_sold)
+	Game.paid.connect(_on_paid)
+	Game.denied.connect(_on_denied)
+	Game.bench_changed.connect(_rebuild_bench)
+	Game.relic_gained.connect(func(_id: StringName) -> void: _rebuild_relics())
+	Game.changed.connect(_on_changed)
+	Game.forged.connect(func(_w: Array) -> void:
+		for i in 3:
+			_celebrate(i, i * PartTile.POP_STAGGER))
+	Game.rerolled.connect(func(pos: int) -> void: _celebrate(pos, 0.0))
+	_rebuild_bench()
+	_rebuild_relics()
+	_on_changed()
+
+
+# --- Helpers ---------------------------------------------------------------
+
+static func box(fill: Color, line: Color, w: int, margin: int) -> StyleBoxFlat:
+	var s := Ui.style(fill, line, 10, w)
+	s.set_content_margin_all(margin)
+	return s
+
+
+static func label(t: String, fs: int, col: Color) -> Label:
+	var l := Label.new()
+	l.text = t
+	l.add_theme_font_size_override("font_size", fs)
+	l.add_theme_color_override("font_color", col)
+	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return l
+
+
+static func clock(s: float) -> String:
+	var t := int(s)
+	return "%d:%02d" % [t / 60, t % 60]
+
+
+static func shake(c: Control) -> void:
+	var start := c.position
+	var tw := c.create_tween()
+	for i in 6:
+		tw.tween_property(c, "position:x", start.x + (8.0 if i % 2 == 0 else -8.0) * (1.0 - i / 6.0), 0.035)
+	tw.tween_property(c, "position:x", start.x, 0.035)
+
+
+func _place(c: Control, p: Vector2) -> Control:
+	c.position = p
+	add_child(c)
+	return c
+
+
+func _panel(r: Rect2) -> Panel:
+	var p := Panel.new()
+	p.position = r.position
+	p.size = r.size
+	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	p.add_theme_stylebox_override("panel", Ui.panel_style())
+	add_child(p)
+	return p
+
+
+# --- Layout --------------------------------------------------------------
+
+func _build_background() -> void:
+	var g := Gradient.new()
+	g.set_color(0, Color("1d1a26"))
+	g.set_color(1, Color("07060a"))
+	var tex := GradientTexture2D.new()
+	tex.gradient = g
+	tex.fill = GradientTexture2D.FILL_RADIAL
+	tex.fill_from = Vector2(0.5, 0.42)
+	tex.fill_to = Vector2(1.15, 1.1)
+	tex.width = 480
+	tex.height = 270
+	var bg := TextureRect.new()
+	bg.texture = tex
+	bg.size = SCREEN
+	bg.stretch_mode = TextureRect.STRETCH_SCALE
+	bg.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+	bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(bg)
+
+
+func _build_shelf() -> void:
+	_panel(LEFT)
+	_stage_title = _place(label("", 30, Cfg.GOLD), LEFT.position + Vector2(24, 16)) as Label
+	_filled = _place(label("", 18, Cfg.MUTED), LEFT.position + Vector2(470, 26)) as Label
+	_filled.size = Vector2(170, 24)
+	_filled.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	var track := StageTrack.new()
+	_place(track, LEFT.position + Vector2(24, 66))
+	_shelf_box = Control.new()
+	_shelf_box.position = LEFT.position + Vector2(0, 112)
+	add_child(_shelf_box)
+	_build_slots()
+
+
+func _build_slots() -> void:
+	for c in _shelf_box.get_children():
+		_shelf_box.remove_child(c)
+		c.queue_free()
+	_shelf_slots.clear()
+	var sz := Vector2(196, 290)
+	var gap := 14.0
+	var y := 0.0
+	for row: Array in ShelfData.rows(Game.shelf.size()):
+		var w := row.size() * sz.x + (row.size() - 1) * gap
+		var x := (LEFT.size.x - w) * 0.5
+		for i: int in row:
+			var s := ShelfSlot.new(i, sz)
+			s.position = Vector2(x, y)
+			_shelf_box.add_child(s)
+			_shelf_slots.append(s)
+			x += sz.x + gap
+		y += sz.y + gap
+
+
+func _build_centre() -> void:
+	var cx := CENTRE.get_center().x
+	# Stats bar: four blocks, number over caption.
+	var bar := _panel(Rect2(CENTRE.position, Vector2(CENTRE.size.x, 96)))
+	bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var blocks: Array[Label] = []
+	var captions := ["GOLD", "FORGES", "TIME", "SHOP IN"]
+	var bw := CENTRE.size.x / 4.0
+	for i in 4:
+		var x := CENTRE.position.x + bw * i
+		var n := label("", 30 if i == 0 else 26, Cfg.GOLD if i == 0 else Cfg.TEXT)
+		n.position = Vector2(x, CENTRE.position.y + 14)
+		n.size = Vector2(bw, 36)
+		n.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		add_child(n)
+		blocks.append(n)
+		var cap := label(captions[i], 13, Cfg.MUTED)
+		cap.position = Vector2(x, CENTRE.position.y + 58)
+		cap.size = Vector2(bw, 18)
+		cap.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		add_child(cap)
+		if i > 0:
+			var div := ColorRect.new()
+			div.color = Color("2a2836")
+			div.position = Vector2(x, CENTRE.position.y + 18)
+			div.size = Vector2(1, 60)
+			div.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			add_child(div)
+	_gold = blocks[0]
+	_forges = blocks[1]
+	_time = blocks[2]
+	_shop_in = blocks[3]
+
+	# The anvil.
+	var top := CENTRE.position.y + 112
+	_panel(Rect2(CENTRE.position.x, top, CENTRE.size.x, 560))
+	var h := Ui.heading("Anvil")
+	_place(h, Vector2(CENTRE.position.x + 22, top + 16))
+	_pristine_tag = _place(label("", 15, Ui.PRISTINE), Vector2(CENTRE.position.x + 200, top + 22)) as Label
+	_pristine_tag.size = Vector2(CENTRE.size.x - 222, 24)
+	_pristine_tag.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	var tile := 150
+	for i in 3:
+		var t := PartTile.new("anvil", i, tile)
+		t.position = Vector2(cx - tile * 0.5, top + 64 + i * (tile + 12))
+		add_child(t)
+		_anvil_tiles.append(t)
+
+	_hint = _place(label("", 19, Cfg.TEXT), Vector2(CENTRE.position.x + 8, top + 576)) as Label
+	_hint.size = Vector2(CENTRE.size.x - 16, 52)
+	_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	var meter := ChargeMeter.new()
+	meter.position = Vector2(cx - 170, top + 636)
+	add_child(meter)
+	_forge_btn = ForgeButton.new()
+	add_child(_forge_btn)
+	_forge_btn.size = _forge_btn.custom_minimum_size
+	_forge_btn.set_base(Vector2(cx - _forge_btn.size.x * 0.5, top + 694))
+	_toast = _place(label("", 22, Cfg.BAD), Vector2(CENTRE.position.x, top + 826)) as Label
+	_toast.size = Vector2(CENTRE.size.x, 32)
+	_toast.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	var help := label("Click a part to reroll it  ·  Drag parts to and from the bench\nSpace forge   Enter continue   M mute   F1 debug   F11 fullscreen", 14, Cfg.MUTED)
+	help.size = Vector2(CENTRE.size.x, 40)
+	help.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_place(help, Vector2(CENTRE.position.x, CENTRE.end.y - 46))
+
+
+func _build_right() -> void:
+	_panel(RIGHT)
+	var x := RIGHT.position.x + 24
+	_place(Ui.heading("Bench", "Drag a part here to save it. Drag it back onto a weapon part to swap."), Vector2(x, RIGHT.position.y + 18))
+	_bench_row = HBoxContainer.new()
+	_bench_row.add_theme_constant_override("separation", 14)
+	_bench_row.position = Vector2(x, RIGHT.position.y + 92)
+	add_child(_bench_row)
+	_place(Ui.heading("Relics", "The shop opens every %d forges." % Cfg.SHOP_EVERY), Vector2(x, RIGHT.position.y + 278))
+	_relic_row = HFlowContainer.new()
+	_relic_row.position = Vector2(x, RIGHT.position.y + 350)
+	_relic_row.size = Vector2(RIGHT.size.x - 48, 60)
+	_relic_row.add_theme_constant_override("h_separation", 10)
+	add_child(_relic_row)
+	_place(Ui.heading("Rarity", "Chance per part, and of at least one in a forge."), Vector2(x, RIGHT.position.y + 450))
+	_place(RarityLegend.new(), Vector2(x - 10, RIGHT.position.y + 514))
+	_seed = _place(label("", 14, Cfg.MUTED), Vector2(RIGHT.end.x - 160, RIGHT.end.y - 34)) as Label
+	_seed.size = Vector2(140, 20)
+	_seed.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+
+
+func _rebuild_bench() -> void:
+	for c in _bench_row.get_children():
+		_bench_row.remove_child(c)
+		c.queue_free()
+	_bench_tiles.clear()
+	for i in Game.bench.size():
+		var t := PartTile.new("bench", i, 150)
+		_bench_row.add_child(t)
+		_bench_tiles.append(t)
+
+
+func _rebuild_relics() -> void:
+	for c in _relic_row.get_children():
+		_relic_row.remove_child(c)
+		c.queue_free()
+	if Game.relics.is_empty():
+		_relic_row.add_child(label("None yet.", 18, Cfg.MUTED))
+	for id in Game.relics:
+		_relic_row.add_child(RelicIcon.new(id, 56))
+
+
+# --- Updates -------------------------------------------------------------
+
+func _on_changed() -> void:
+	if _gold == null:
+		return
+	if _shelf_slots.size() != Game.shelf.size():
+		_build_slots()
+	if _bench_tiles.size() != Game.bench.size():
+		_rebuild_bench()
+	if _relic_row.get_child_count() != maxi(1, Game.relics.size()):
+		_rebuild_relics()
+	_stage_title.text = "STAGE %d" % Game.stage
+	_gold.text = str(Game.gold)
+	_forges.text = str(Game.forges)
+	_shop_in.text = "Open" if Game.shop_is_open else str(Game.forges_to_shop())
+	_seed.text = "Seed %d" % Game.seed_value
+	_filled.text = "%d / %d filled" % [Game.filled_count(), Game.shelf.size()]
+	_pristine_tag.text = ""
+	if Game.has_weapon() and not ShelfData.complete(Game.anvil):
+		_pristine_tag.text = "Missing a part"
+		_pristine_tag.add_theme_color_override("font_color", Cfg.BAD)
+	elif Game.has_weapon():
+		if ShelfData.pristine(Game.anvil):
+			_pristine_tag.text = "◆ PRISTINE"
+			_pristine_tag.add_theme_color_override("font_color", Ui.PRISTINE)
+		else:
+			_pristine_tag.text = "Not pristine: bench or shop part"
+			_pristine_tag.add_theme_color_override("font_color", Cfg.MUTED)
+	var cost := Game.forge_cost()
+	if Game.has_weapon() and not ShelfData.complete(Game.anvil):
+		_hint.text = "A spot is empty: drag a bench part in, or click it to forge a part there."
+	elif Game.has_weapon():
+		if not Game.fitting.is_empty():
+			_hint.text = "A slot glows: click it to place the weapon."
+		elif _needs_pristine():
+			_hint.text = "It matches a Pristine slot, but has a bench or shop part."
+		else:
+			_hint.text = "No slot fits. Reroll parts, or forge again to sell it."
+	elif Game.free_forge:
+		_hint.text = "Weapon placed: your next forge is free."
+	elif Game.forge_short():
+		_hint.text = "You're short: forging takes your last %d gold." % Game.gold
+	else:
+		_hint.text = "Forge a weapon for %d gold." % cost
+
+
+func _needs_pristine() -> bool:
+	for i in Game.shelf.size():
+		if Game.slot_needs_pristine(i):
+			return true
+	return false
+
+
+func _process(delta: float) -> void:
+	_time.text = clock(Game.elapsed)
+	if _quake > 0.0:
+		_quake = maxf(0.0, _quake - delta)
+		var k := _quake_power * (_quake / 0.45)
+		position = Vector2(randf_range(-k, k), randf_range(-k, k)).round()
+		if _quake <= 0.0:
+			position = Vector2.ZERO
+			_quake_power = 0.0
+	if _toast_t > 0.0:
+		_toast_t -= delta
+		_toast.modulate.a = clampf(_toast_t / 0.4, 0.0, 1.0)
+
+
+func _gold_pos() -> Vector2:
+	return _gold.position + Vector2(_gold.size.x * 0.5, 0)
+
+
+func _on_sold(amount: int) -> void:
+	FloatText.spawn(_fx, _gold_pos() + Vector2(0, 40), "+%d" % amount, Cfg.GOLD, 40)
+	Sfx.gold_pop()
+	_gold.modulate = Color(1.6, 1.4, 0.8)
+	create_tween().tween_property(_gold, "modulate", Color.WHITE, 0.4)
+
+
+## The forge's cost: a red number under the counter, after the sale's "+N".
+func _on_paid(amount: int) -> void:
+	FloatText.spawn(_fx, _gold_pos() + Vector2(50, 96), "−%d" % amount, Cfg.BAD, 32)
+
+
+## An epic or legendary part on the anvil gets its moment (when its pop lands): sparks,
+## a ring, a title; a legendary also flashes the screen gold and shakes it.
+func _celebrate(pos: int, delay: float) -> void:
+	if not Game.has_weapon() or Game.anvil[pos] == null:
+		return
+	var p: Part = Game.anvil[pos]
+	if p.rarity < Cfg.Rarity.EPIC:
+		return
+	if delay > 0.0:
+		await get_tree().create_timer(delay + PartTile.POP_GROW).timeout
+		if not Game.has_weapon() or Game.anvil[pos] != p:
+			return
+	var tile := _anvil_tiles[pos]
+	var c := tile.position + tile.size * 0.5
+	if p.rarity == Cfg.Rarity.MYTHIC:
+		var red := Cfg.RARITY_COLORS[Cfg.Rarity.MYTHIC]
+		Burst.spawn(_fx, c, red, 120, 1.8)
+		Burst.spawn(_fx, c, Color("ffb347"), 40, 1.1)
+		FloatText.spawn(_fx, c + Vector2(0, -30), "MYTHIC!", red, 64)
+		_flash.color = Color(1.0, 0.12, 0.15, 0.45)
+		var tw := create_tween()
+		tw.tween_property(_flash, "color:a", 0.0, 0.9)
+		tw.tween_callback(func() -> void: _flash.color = Color(1, 0.8, 0.3, 0))
+		_quake = 0.45
+		_quake_power = 22.0
+	elif p.rarity == Cfg.Rarity.LEGENDARY:
+		Burst.spawn(_fx, c, Cfg.RARITY_COLORS[4], 70, 1.4)
+		FloatText.spawn(_fx, c + Vector2(0, -30), "LEGENDARY!", Cfg.RARITY_COLORS[4], 56)
+		_flash.color.a = 0.35
+		create_tween().tween_property(_flash, "color:a", 0.0, 0.6)
+		_quake = 0.45
+		_quake_power = 14.0
+	else:
+		Burst.spawn(_fx, c, Cfg.RARITY_COLORS[3], 26, 0.8)
+		FloatText.spawn(_fx, c + Vector2(0, -30), "Epic", Cfg.RARITY_COLORS[3], 36)
+		_quake = maxf(_quake, 0.15)
+		_quake_power = maxf(_quake_power, 4.0)
+
+
+func _on_denied(reason: String, where: String) -> void:
+	_toast.text = reason
+	_toast_t = 1.6
+	if where.begins_with("anvil:"):
+		_anvil_tiles[int(where.get_slice(":", 1))].shake()
+		Main.shake(_gold)
+	elif where.begins_with("bench:"):
+		var i := int(where.get_slice(":", 1))
+		if i < _bench_tiles.size():
+			_bench_tiles[i].shake()
+
+
+func _unhandled_input(e: InputEvent) -> void:
+	if e is InputEventKey and e.pressed and not e.echo:
+		match e.keycode:
+			KEY_SPACE:
+				if not Game.shop_is_open and not Game.is_won and not Game.stage_done:
+					Game.forge()
+				get_viewport().set_input_as_handled()
+			KEY_ENTER, KEY_KP_ENTER:
+				if Game.stage_done:
+					Game.next_stage()
+					get_viewport().set_input_as_handled()
+			KEY_F1:
+				_debug.toggle()
+			KEY_F11:
+				var w := get_window()
+				w.mode = Window.MODE_WINDOWED if w.mode == Window.MODE_FULLSCREEN or w.mode == Window.MODE_EXCLUSIVE_FULLSCREEN else Window.MODE_FULLSCREEN
+
+
+## Ten diamonds: cleared stages gold, the current one bright and outlined, the rest dim.
+class StageTrack extends Control:
+	func _init() -> void:
+		size = Vector2(616, 30)
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+	func _process(_d: float) -> void:
+		queue_redraw()
+
+	func _draw() -> void:
+		var n := Stages.COUNT
+		var step := size.x / n
+		for i in n:
+			var c := Vector2(roundf(step * (i + 0.5)), 15)
+			if i < n - 1:
+				var col := Cfg.GOLD if i + 1 < Game.stage else Color("2e2c3a")
+				draw_rect(Rect2(c.x + 10, 14, step - 20, 2), Color(col, 0.6))
+			var s := 9.0 if i + 1 == Game.stage else 7.0
+			var pts := PackedVector2Array([c + Vector2(0, -s), c + Vector2(s, 0), c + Vector2(0, s), c + Vector2(-s, 0)])
+			if i + 1 < Game.stage or (i + 1 == Game.stage and Game.stage_done):
+				draw_colored_polygon(pts, Cfg.GOLD)
+			elif i + 1 == Game.stage:
+				var pulse := 0.5 + 0.5 * sin(Time.get_ticks_msec() / 1000.0 * 3.0)
+				draw_colored_polygon(pts, Color(Cfg.GOLD, 0.25 + 0.2 * pulse))
+				pts.append(pts[0])
+				draw_polyline(pts, Cfg.GOLD, 2.0, true)
+			else:
+				draw_colored_polygon(pts, Color("2e2c3a"))

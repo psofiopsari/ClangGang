@@ -1,0 +1,197 @@
+class_name PartDraw
+extends RefCounted
+## Draws parts procedurally on any CanvasItem: tile, rarity frame and glow, shapes,
+## rainbow swirl (a hue fan that turns with time), doubles side by side.
+
+
+static func time() -> float:
+	return Time.get_ticks_msec() / 1000.0
+
+
+## The whole part inside `rect` (a square tile). `part` may be null (an empty tile).
+static func draw_part(ci: CanvasItem, rect: Rect2, part: Part, dim := false, pop := 1.0) -> void:
+	# Tile: dark, a touch lighter at the top.
+	ci.draw_rect(rect, Color("191820"))
+	ci.draw_rect(Rect2(rect.position, Vector2(rect.size.x, rect.size.y * 0.45)), Color(1, 1, 1, 0.025))
+	if part == null:
+		_frame(ci, rect, Color("2c2c36"), 2)
+		return
+	draw_rarity(ci, rect, part.rarity)
+	var c := rect.get_center()
+	var s := rect.size.x
+	if part.is_double():
+		var r := s * 0.2 * pop
+		draw_shape(ci, part.shape, part.color, c + Vector2(-s * 0.22, 0), r)
+		draw_shape(ci, part.shape2, part.color2, c + Vector2(s * 0.22, 0), r)
+	else:
+		draw_shape(ci, part.shape, part.color, c, s * 0.32 * pop)
+	if dim:
+		ci.draw_rect(rect, Color(0, 0, 0, 0.55))
+
+
+static func draw_rarity(ci: CanvasItem, rect: Rect2, rarity: int) -> void:
+	var col := Cfg.RARITY_COLORS[rarity]
+	match rarity:
+		Cfg.Rarity.COMMON:
+			_frame(ci, rect, col, 2)
+		Cfg.Rarity.UNCOMMON:
+			_frame(ci, rect, col, 2)
+		Cfg.Rarity.RARE:
+			_glow(ci, rect, col, 3, 0.18)
+			_frame(ci, rect, col, 3)
+		Cfg.Rarity.EPIC:
+			_glow(ci, rect, col, 6, 0.28)
+			_frame(ci, rect, col, 4)
+		Cfg.Rarity.LEGENDARY:
+			var t := time()
+			var pulse := 0.5 + 0.5 * sin(t * 4.0)
+			var bright := col.lerp(Color.WHITE, 0.45 * pulse)
+			# A warm gold wash inside, a wide breathing glow outside, a thick bright frame.
+			ci.draw_rect(rect.grow(-4), Color(col, 0.10 + 0.08 * pulse))
+			_glow(ci, rect, col, 10 + roundi(6 * pulse), 0.35 + 0.25 * pulse)
+			_frame(ci, rect, bright, 5)
+			_sparkles(ci, rect, col, t)
+		Cfg.Rarity.MYTHIC:
+			var t := time()
+			# A heartbeat: two quick pulses, then a rest.
+			var ph := fposmod(t * 1.1, 1.0)
+			var beat := maxf(exp(-pow((ph - 0.08) * 14.0, 2.0)), 0.7 * exp(-pow((ph - 0.3) * 14.0, 2.0)))
+			var bright := col.lerp(Color.WHITE, 0.5 * beat)
+			ci.draw_rect(rect.grow(-4), Color(col, 0.12 + 0.12 * beat))
+			_glow(ci, rect, col, 14 + roundi(8 * beat), 0.45 + 0.35 * beat)
+			_frame(ci, rect, Color("2a0004"), 7)
+			_frame(ci, rect.grow(-1), bright, 5)
+			_embers(ci, rect, col, t)
+
+
+## Little gold twinkles around a legendary tile: plus-shaped pixels popping in and out.
+static func _sparkles(ci: CanvasItem, rect: Rect2, col: Color, t: float) -> void:
+	for i in 6:
+		var phase := fposmod(t * 0.9 + i * 0.37, 1.0)
+		var a := sin(phase * PI)
+		if a <= 0.05:
+			continue
+		var seed_ := floori(t * 0.9 + i * 0.37) * 7 + i * 13
+		var side := seed_ % 4
+		var k := fposmod(seed_ * 0.618, 1.0)
+		var p: Vector2
+		match side:
+			0: p = Vector2(rect.position.x + rect.size.x * k, rect.position.y - 6)
+			1: p = Vector2(rect.end.x + 6, rect.position.y + rect.size.y * k)
+			2: p = Vector2(rect.position.x + rect.size.x * k, rect.end.y + 6)
+			_: p = Vector2(rect.position.x - 6, rect.position.y + rect.size.y * k)
+		p = p.round()
+		var arm := roundf(2.0 + 3.0 * a)
+		var c := col.lerp(Color.WHITE, 0.6)
+		c.a = a
+		ci.draw_rect(Rect2(p.x - arm, p.y - 1, arm * 2 + 1, 3), c)
+		ci.draw_rect(Rect2(p.x - 1, p.y - arm, 3, arm * 2 + 1), c)
+
+
+## Filled rect border, whole pixels, drawn inside the rect.
+static func _frame(ci: CanvasItem, r: Rect2, col: Color, w: int) -> void:
+	ci.draw_rect(Rect2(r.position, Vector2(r.size.x, w)), col)
+	ci.draw_rect(Rect2(r.position + Vector2(0, r.size.y - w), Vector2(r.size.x, w)), col)
+	ci.draw_rect(Rect2(r.position + Vector2(0, w), Vector2(w, r.size.y - 2 * w)), col)
+	ci.draw_rect(Rect2(r.position + Vector2(r.size.x - w, w), Vector2(w, r.size.y - 2 * w)), col)
+
+
+## Soft glow: rings outside the rect, fading out.
+static func _glow(ci: CanvasItem, r: Rect2, col: Color, depth: int, alpha: float) -> void:
+	for i in depth:
+		var k := 1.0 - float(i) / depth
+		var c := Color(col, alpha * k * k)
+		_frame(ci, r.grow(i + 1), c, 1)
+
+
+static func shape_points(shape: int, center: Vector2, r: float) -> PackedVector2Array:
+	var pts := PackedVector2Array()
+	match shape:
+		Cfg.Shape.CIRCLE:
+			for i in 32:
+				var a := TAU * i / 32.0
+				pts.append(center + Vector2(cos(a), sin(a)) * r)
+		Cfg.Shape.SQUARE:
+			var h := r * 0.84
+			pts.append_array([center + Vector2(-h, -h), center + Vector2(h, -h), center + Vector2(h, h), center + Vector2(-h, h)])
+		Cfg.Shape.TRIANGLE:
+			var c := center + Vector2(0, r * 0.12)
+			for i in 3:
+				var a := -PI / 2 + TAU * i / 3.0
+				pts.append(c + Vector2(cos(a), sin(a)) * r * 1.08)
+		Cfg.Shape.STAR:
+			var c := center + Vector2(0, r * 0.06)
+			for i in 10:
+				var a := -PI / 2 + TAU * i / 10.0
+				var rr := r * 1.1 if i % 2 == 0 else r * 0.47
+				pts.append(c + Vector2(cos(a), sin(a)) * rr)
+	return pts
+
+
+static func draw_shape(ci: CanvasItem, shape: int, color: int, center: Vector2, r: float) -> void:
+	var pts := shape_points(shape, center, r)
+	var mid := center
+	if shape == Cfg.Shape.TRIANGLE:
+		mid = center + Vector2(0, r * 0.12)
+	var t := time()
+	var n := pts.size()
+	var rainbow := color == Cfg.Col.RAINBOW
+	var base := Cfg.PART_COLORS[mini(color, 3)]
+	if r < 1.0:
+		return
+	# A soft shadow under the shape instead of an outline.
+	var shadow := PackedVector2Array()
+	for p in pts:
+		shadow.append(p + Vector2(0, maxf(2.0, r * 0.09)))
+	ci.draw_colored_polygon(shadow, Color(0, 0, 0, 0.35))
+	# Fan of triangles from the middle: lighter centre, or a turning hue swirl.
+	for i in n:
+		var a := pts[i]
+		var b := pts[(i + 1) % n]
+		var ca: Color
+		var cb: Color
+		var cm: Color
+		if rainbow:
+			ca = _hue(mid, a, t)
+			cb = _hue(mid, b, t)
+			cm = Color.from_hsv(fposmod(t * 0.25, 1.0), 0.25, 1.0)
+		else:
+			# Lit from above: lighter toward the top, deeper toward the bottom.
+			ca = _shade(base, a, mid, r)
+			cb = _shade(base, b, mid, r)
+			cm = base.lightened(0.22)
+		ci.draw_polygon(PackedVector2Array([mid, a, b]), PackedColorArray([cm, ca, cb]))
+
+
+static func _shade(base: Color, p: Vector2, mid: Vector2, r: float) -> Color:
+	var k := clampf((p.y - mid.y) / r, -1.0, 1.0)
+	return base.darkened(0.18 * k) if k > 0.0 else base.lightened(-0.12 * k)
+
+
+static func _hue(mid: Vector2, p: Vector2, t: float) -> Color:
+	var a := (p - mid).angle() / TAU
+	return Color.from_hsv(fposmod(a + t * 0.35, 1.0), 0.8, 1.0)
+
+
+## A weapon as a small column of three tiles inside `rect` (the shelf shows placed weapons this way).
+static func draw_weapon(ci: CanvasItem, rect: Rect2, weapon: Array) -> void:
+	var tile := minf(rect.size.x, rect.size.y / 3.0)
+	var x := rect.position.x + (rect.size.x - tile) * 0.5
+	var y := rect.position.y + (rect.size.y - tile * 3.0) * 0.5
+	for i in 3:
+		var p: Part = weapon[i] if i < weapon.size() else null
+		draw_part(ci, Rect2(x, y + i * tile, tile, tile).grow(-2), p)
+
+
+## Embers rising off a mythic tile: small red-orange squares drifting up and fading.
+static func _embers(ci: CanvasItem, rect: Rect2, col: Color, t: float) -> void:
+	for i in 10:
+		var life := fposmod(t * 0.7 + i * 0.137, 1.0)
+		var seed_ := floori(t * 0.7 + i * 0.137) * 11 + i * 17
+		var x := rect.position.x + rect.size.x * fposmod(seed_ * 0.6180339, 1.0)
+		x += sin(t * 3.0 + i) * 4.0
+		var y := rect.position.y + 6 - life * 46.0
+		var c := col.lerp(Color("ffb347"), fposmod(seed_ * 0.37, 1.0) * 0.7)
+		c.a = (1.0 - life) * 0.9
+		var s := 2.0 + 3.0 * (1.0 - life)
+		ci.draw_rect(Rect2(Vector2(x, y).round(), Vector2(s, s)), c)

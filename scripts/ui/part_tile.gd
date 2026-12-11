@@ -1,0 +1,234 @@
+class_name PartTile
+extends Control
+## One part on screen. Roles:
+##   "anvil"   a part of the weapon on the anvil: click rerolls, drag to the bench, drop a bench part to swap
+##   "bench"   a bench slot: drag onto a weapon part to swap, drop an anvil part to save it
+##   "shop"    a part for sale (fixed_part)
+##   "preview" a picture only (drag previews, debug rolls)
+
+var role := "preview"
+var index := 0
+var fixed_part: Part = null
+
+var _pressed := false
+var _hover := false
+var _shake := 0.0
+
+
+func _init(r: String = "preview", i: int = 0, px: int = 128, p: Part = null) -> void:
+	role = r
+	index = i
+	fixed_part = p
+	custom_minimum_size = Vector2(px, px)
+	size = Vector2(px, px)
+	tooltip_text = " "
+	mouse_filter = Control.MOUSE_FILTER_IGNORE if r == "preview" else Control.MOUSE_FILTER_STOP
+	mouse_entered.connect(func() -> void: _hover = true)
+	mouse_exited.connect(func() -> void: _hover = false)
+	if r == "anvil":
+		Game.forged.connect(func(_w: Array) -> void: pop(index * POP_STAGGER))
+		Game.rerolled.connect(func(pos: int) -> void:
+			if pos == index:
+				pop(0.0))
+
+
+# --- Pop: a new part slams in (scale 0, overshoot, settle) with a white flash ---
+const POP_GROW := 0.13       # 0 -> overshoot
+const POP_SETTLE := 0.2      # overshoot -> 1
+const POP_OVER := 1.22
+const POP_STAGGER := 0.07    # top part first, then the next ones
+const POP_FLASH := 0.22
+var _pop_t := 10.0
+
+
+func pop(delay: float) -> void:
+	_pop_t = -delay
+
+
+## The shapes' scale right now (1 when no pop is running).
+func _pop_scale() -> float:
+	var t := _pop_t
+	if t < 0.0:
+		return 0.0
+	if t < POP_GROW:
+		var k := t / POP_GROW
+		return POP_OVER * (1.0 - pow(1.0 - k, 3.0))
+	if t < POP_GROW + POP_SETTLE:
+		var k := (t - POP_GROW) / POP_SETTLE
+		return lerpf(POP_OVER, 1.0, k * k * (3.0 - 2.0 * k))
+	return 1.0
+
+
+func part() -> Part:
+	match role:
+		"anvil":
+			return Game.anvil[index] if Game.has_weapon() else null
+		"bench":
+			return Game.bench[index] if index < Game.bench.size() else null
+	return fixed_part
+
+
+func shake() -> void:
+	_shake = 0.3
+
+
+func _process(delta: float) -> void:
+	if _shake > 0.0:
+		_shake = maxf(0.0, _shake - delta)
+	if _pop_t < 10.0:
+		_pop_t += delta
+	queue_redraw()  # rainbow and legendary parts animate
+
+
+func _draw() -> void:
+	var off := Vector2.ZERO
+	if _shake > 0.0:
+		off.x = roundf(sin(_shake * 70.0) * 8.0 * _shake / 0.3)
+	var r := Rect2(off, size)
+	var p := part()
+	if role == "anvil" and not Game.has_weapon():
+		draw_rect(r, Color("15151b"))
+		PartDraw._frame(self, r, Color("26262f"), 2)
+		return
+	var ps := _pop_scale()
+	if _pop_t >= 0.0 and _pop_t < POP_GROW:
+		r.position.y -= roundf(8.0 * (1.0 - _pop_t / POP_GROW))
+	PartDraw.draw_part(self, r, p, false, ps)
+	if _pop_t >= 0.0 and _pop_t < POP_FLASH:
+		draw_rect(r, Color(1, 1, 1, 0.45 * (1.0 - _pop_t / POP_FLASH)))
+	if p != null and size.x >= CHANCE_MIN_SIZE and ps > 0.0:
+		_draw_chance(r, Odds.notable_chance(p, Game.mods()))
+		if p.rarity >= Cfg.Rarity.RARE:
+			_draw_rarity_word(r, p.rarity)
+	if _hover and role in ["anvil", "bench"] and not Game.shop_is_open:
+		PartDraw._frame(self, r.grow(-6), Color(1, 1, 1, 0.35), 2)
+
+
+## Tiles at least this big write the part's chance to roll along their bottom edge.
+const CHANCE_MIN_SIZE := 90.0
+
+
+func _draw_chance(r: Rect2, chance: float) -> void:
+	var font := get_theme_default_font()
+	var fs := 16 if size.x >= 130.0 else 14
+	var t := Odds.pct(chance)
+	var w := font.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+	var at := Vector2(r.position.x + roundf((r.size.x - w) * 0.5), r.end.y - 9)
+	draw_string_outline(font, at, t, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, 4, Color(0, 0, 0, 0.9))
+	draw_string(font, at, t, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(1, 1, 1, 0.85))
+
+
+## Rare and better parts name their rarity in a small pill at the top of the tile.
+func _draw_rarity_word(r: Rect2, rarity: int) -> void:
+	var font := get_theme_default_font()
+	var fs := 14 if size.x >= 130.0 else 12
+	var t := Cfg.RARITY_NAMES[rarity].to_upper()
+	var col := Cfg.RARITY_COLORS[rarity]
+	if rarity >= Cfg.Rarity.LEGENDARY:
+		col = col.lerp(Color.WHITE, 0.3 * (0.5 + 0.5 * sin(PartDraw.time() * 4.0)))
+	var w := font.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+	var pill := Rect2(r.position.x + roundf((r.size.x - w) * 0.5) - 6, r.position.y + 8, roundf(w) + 12, fs + 6)
+	draw_rect(pill, Color(0, 0, 0, 0.75))
+	PartDraw._frame(self, pill, Color(col, 0.6), 1)
+	draw_string(font, Vector2(pill.position.x + 6, pill.end.y - 5), t, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, col)
+
+
+func _get_tooltip(_at: Vector2) -> String:
+	var t := _tooltip_body()
+	var p := part()
+	if p != null and t != "":
+		t += "\n" + Odds.chance_text(p, Game.mods())
+	return t
+
+
+## The designed tooltip card (the plain text above only switches the tooltip on).
+func _make_custom_tooltip(_for_text: String) -> Object:
+	var p := part()
+	var reroll := "Reroll · %s" % ("free" if Game.charges > 0 else "%d gold" % Game.gold_reroll_cost())
+	match role:
+		"anvil":
+			if p == null:
+				return TooltipCard.build({"title": "Empty spot", "color": Cfg.MUTED,
+					"sections": [[{"text": "Forge a single part into this spot."}]],
+					"controls": [["Click", "Forge a part · %s" % reroll.get_slice("· ", 1)], ["Drag", "Drop a bench part here"]]})
+			return TooltipCard.build(TooltipCard.part_spec(p, [["Click", reroll], ["Drag", "Save it on the bench"]]))
+		"bench":
+			if p == null:
+				return TooltipCard.build({"title": "Empty bench slot", "color": Cfg.MUTED,
+					"sections": [[{"text": "Keep one part here for later."}]],
+					"controls": [["Drag", "Drop a weapon part here to save it"]]})
+			return TooltipCard.build(TooltipCard.part_spec(p, [["Drag", "Onto a weapon part to swap"]]))
+		"shop":
+			if p != null:
+				return TooltipCard.build(TooltipCard.part_spec(p))
+	return null
+
+
+func _tooltip_body() -> String:
+	var p := part()
+	match role:
+		"anvil":
+			if not Game.has_weapon():
+				return ""
+			if p == null:
+				return "Empty spot\nClick to forge a part here (%s)" % Game.reroll_text().to_lower()
+			return "%s\n%s\nDrag onto the bench to save it." % [p.describe(), Game.reroll_text()]
+		"bench":
+			if p == null:
+				return "Bench slot: empty\nDrag a part of the weapon here to save it."
+			return "%s\nDrag onto a part of the weapon to swap them." % p.describe()
+		"shop":
+			return p.describe() if p != null else ""
+	return ""
+
+
+func _gui_input(e: InputEvent) -> void:
+	if role != "anvil":
+		return
+	if e is InputEventMouseButton and e.button_index == MOUSE_BUTTON_LEFT:
+		if e.pressed:
+			_pressed = true
+		elif _pressed:
+			_pressed = false
+			if Game.has_weapon() and Rect2(Vector2.ZERO, size).has_point(e.position):
+				Game.reroll(index)
+
+
+func _get_drag_data(_at: Vector2) -> Variant:
+	if Game.shop_is_open or Game.is_won:
+		return null
+	if role not in ["anvil", "bench"]:
+		return null
+	var p := part()
+	if p == null:
+		return null
+	_pressed = false
+	var holder := Control.new()
+	var pic := PartTile.new("preview", 0, int(size.x), p)
+	pic.position = -size * 0.5
+	pic.modulate = Color(1, 1, 1, 0.85)
+	holder.add_child(pic)
+	set_drag_preview(holder)
+	return {"src": role, "i": index}
+
+
+func _can_drop_data(_at: Vector2, data: Variant) -> bool:
+	if not (data is Dictionary) or not data.has("src"):
+		return false
+	match role:
+		"bench":
+			return data.src == "anvil" or (data.src == "bench" and data.i != index)
+		"anvil":
+			return Game.has_weapon() and data.src == "bench"
+	return false
+
+
+func _drop_data(_at: Vector2, data: Variant) -> void:
+	match role:
+		"bench":
+			if data.src == "anvil":
+				Game.anvil_to_bench(data.i, index)
+			else:
+				Game.bench_move(data.i, index)
+		"anvil":
+			Game.bench_to_anvil(data.i, index)

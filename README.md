@@ -1,0 +1,90 @@
+# The Forge (Godot 4.7, 2D)
+
+Built from `../FORGE_HANDOFF.md`. Open this folder in Godot 4.7 and press Play (starts fullscreen; F11 toggles).
+
+Keys: Space forge, click a part to reroll it, drag parts to/from the bench, M mute, F1 debug panel, Esc closes the shop.
+
+## Files
+- `scripts/cfg.gd` every number (chances, prices, relic values, colours) and the flags `STAR_IS_WILDCARD`, `BENCH_SHOP_PARTS_ONLY`. All text is built from these.
+- `scripts/part.gd`, `scripts/roller.gd` parts and rolls (seeded: one forge stream and one shop stream per run).
+- `scripts/shelf_data.gd` data-driven slots (conditions combined with AND), their text and matching.
+- `scripts/odds.gd` exact odds per slot (see note below).
+- `scripts/game.gd` (autoload `Game`) all run state and rules. `scripts/sfx.gd` (autoload `Sfx`) synthesised sounds.
+- `scripts/ui/` the screen, built in code.
+
+## Tests
+    Godot_console.exe --headless --path . -s res://tests/roll_test.gd
+    Godot_console.exe --headless --path . -s res://tests/smoke_test.gd
+Without `--headless` and with `-- --shot=C:/abs/path.png` the smoke test also saves screenshots.
+
+## Changes from the handoff
+- Odds are computed EXACTLY (all part outcomes, grouped by what each slot cares about) instead of
+  60,000-sample Monte Carlo: Monte Carlo took about 11 s at startup in GDScript and could never see
+  "3 legendary parts" (1 in 1,000,000). Exact takes about 0.5 s. The debug panel's
+  "Check odds by sampling" still runs the 60,000-sample check side by side.
+- Saving a part to the bench leaves its anvil spot empty; click the empty spot to forge a part there
+  (costs a reroll), or drag a bench part into it.
+- Double: the second shape rolls its own shape and colour, rarity is shared (as proposed).
+
+## Economy and chances (added after the first build)
+- Forging costs `FORGE_COST` (6) gold; an average weapon sells for about 7. Start gold is 30.
+  The forge right after placing a weapon on the shelf is free. If gold plus the weapon's sale
+  can't cover a forge, it takes what you have, so you are never stuck.
+- Slot odds show as exact percentages with 2 decimals (tiny ones keep 2 significant digits,
+  e.g. 0.0001%); the tooltip adds "about 1 in N".
+- Every part tile (anvil, bench, shop) writes its own chance to roll on its bottom edge:
+  rarity x colour x shape x (single, or double x second colour x second shape), with your
+  relics (Star Seeker, Prism) included. The tooltip shows the breakdown.
+
+## Feel pass (rarity, tooltips, sounds)
+- Tooltips are designed cards (`scripts/ui/tooltip_card.gd`): accent line and title in the
+  rarity colour, tag line, sell value and chance to roll with their breakdowns, notes, and
+  key hints (Click / Drag). Used by parts, shelf slots, relics and the reroll meter.
+- Rare, epic and legendary tiles name their rarity in a pill at the top. Legendary tiles have
+  a gold wash, a wide breathing glow and twinkles. The right column has a rarity legend
+  (per part, and per forge = at least one of the 3 parts).
+- Forging plays one of 5 hammer strikes (`clang_0..4` in `sfx.gd`, some "cling-CLANG" double
+  hits), never the same twice in a row, with a random pitch.
+- Epic parts: sparks, a ring, "Epic", a small shake. Legendary parts: a deep double clang
+  and a chime run, a gold screen flash, a strong shake, a big spark burst and "LEGENDARY!".
+  Also when a reroll lands one.
+
+## Stages and Pristine
+- A run is 10 stages (`scripts/stages.gd`). Each stage's shelf is a pyramid: 1 top slot,
+  2 middle, 3 bottom. Clearing a stage pays 20 + 10 x stage gold and deals the next;
+  gold, relics and the bench stay. Clearing stage 10 wins. Enter continues.
+- Every seed deals different slots, but each row draws from a fixed difficulty band
+  (d = -log10 of the chance per forge; `BAND_FIRST` at stage 1, `BAND_LAST` at stage 10,
+  straight line between). Stage 1 is about 1 in 3 / 1 in 10 / 1 in 50; stage 10 about
+  1 in 100-300 / 1 in 2,000-5,000 / 1 in 100,000.
+- Candidate slots and their exact odds are in `data/slot_pool.json`, built by
+  `tools/build_pool.gd` (about 2 minutes; re-run after changing roll chances in cfg.gd).
+  A slot never asks about the same thing twice, and a stage never repeats a condition.
+- PRISTINE: the weapon came straight from the forge (rerolls are fine; a part that has been
+  on the bench or bought in the shop is not). Top slots are Pristine from stage 3, the
+  middle row from 6, one bottom slot from 9; a Pristine slot's band is 0.4 easier. The
+  anvil shows whether the weapon is Pristine; slots show a PRISTINE tab.
+- Slot text: same-part conditions merge ("an epic+ blue part on top"); "+" = or better.
+- Look: `scripts/ui/ui.gd` holds the shared styles (panels, cards, pills, chunky buttons,
+  difficulty colours). Shapes have no outline (soft shadow and shading instead) and pop
+  in when forged or rerolled (`PartTile.pop`).
+
+## Mythic
+- A sixth rarity above Legendary: red (`ff2a3d`), 0.1% per part (1 in 1,000; common went
+  59.9%), worth 40 gold, shop chance 0.5% at 250 gold. "Legendary+" now includes Mythic.
+- Look: a crimson frame with a heartbeat glow and embers rising off the tile. Rolling one:
+  a red screen flash, a heavy shake, a big red-and-orange burst, "MYTHIC!" and a deep boom
+  under the legendary strike. F1 debug has a "Mythic" button to force one.
+- The slot pool was rebuilt with Mythic in it, so seeds now deal different shelves than before.
+
+## Prices, Mythic odds, Pristine placement (update)
+- Sell value = 1 / sqrt(how rare the part is) (`Cfg.VALUE_SCALE`, `Part.value_of`), using the
+  base odds so relics don't change prices: common 1, rare 3, legendary 10, mythic 14,
+  legendary star 45, legendary double 141. Shop parts cost 4x their value (at least 6).
+- Mythic is 0.5% per part (1 in 200); common 59.5%.
+- Pristine slots: a number per stage (`Stages.PRISTINE_COUNT`: 0, 0, 1, 1, 2, 2, 2, 3, 3, 3)
+  on RANDOM slots, so an easy bottom slot can be Pristine too.
+
+## Economy (update)
+- Forge cost 4 (was 6): a typical weapon sells for 5, the average for 8, so forging is a small steady earner.
+- Stage reward 20 + 10 x stage (30 at stage 1, 120 at stage 10), about one relic per shop visit.

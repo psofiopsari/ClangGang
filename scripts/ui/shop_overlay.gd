@@ -1,0 +1,165 @@
+class_name ShopOverlay
+extends Control
+## The shop that opens every N forges: 3 relics and 3 parts, a Close button.
+
+var _cards: Dictionary = {}   # "relic:i" / "part:i" -> Control
+var _gold: Label
+var _bench: Label
+var _box: VBoxContainer
+
+
+func _init() -> void:
+	size = Vector2(1920, 1080)
+	visible = false
+	var dim := ColorRect.new()
+	dim.color = Color(0, 0, 0, 0.72)
+	dim.size = size
+	add_child(dim)
+	var panel := PanelContainer.new()
+	panel.add_theme_stylebox_override("panel", Main.box(Color("14141a"), Color("5a4a2a"), 3, 28))
+	panel.position = Vector2(330, 120)
+	panel.custom_minimum_size = Vector2(1260, 0)
+	add_child(panel)
+	_box = VBoxContainer.new()
+	_box.add_theme_constant_override("separation", 18)
+	panel.add_child(_box)
+	Game.shop_opened.connect(_rebuild)
+	Game.shop_closed.connect(func() -> void: visible = false)
+	Game.changed.connect(_refresh)
+	Game.bench_changed.connect(_refresh)
+	Game.denied.connect(_on_denied)
+
+
+func _rebuild() -> void:
+	for c in _box.get_children():
+		c.queue_free()
+	_cards.clear()
+	var head := HBoxContainer.new()
+	head.add_child(Main.label("The Shop", 44, Cfg.GOLD))
+	var sp := Control.new()
+	sp.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	head.add_child(sp)
+	_gold = Main.label("", 30, Cfg.GOLD)
+	head.add_child(_gold)
+	_box.add_child(head)
+	_bench = Main.label("", 18, Cfg.MUTED)
+	_box.add_child(_bench)
+	_box.add_child(Main.label("Relics", 24, Cfg.TEXT))
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 20)
+	for i in Game.shop_relics.size():
+		var c := _relic_card(i)
+		row.add_child(c)
+		_cards["relic:%d" % i] = c
+	if Game.shop_relics.is_empty():
+		row.add_child(Main.label("You own every relic.", 20, Cfg.MUTED))
+	_box.add_child(row)
+	_box.add_child(Main.label("Parts (go to your bench)", 24, Cfg.TEXT))
+	var row2 := HBoxContainer.new()
+	row2.add_theme_constant_override("separation", 20)
+	for i in Game.shop_parts.size():
+		var c := _part_card(i)
+		row2.add_child(c)
+		_cards["part:%d" % i] = c
+	_box.add_child(row2)
+	var close := Button.new()
+	close.text = "Close   (Esc)"
+	close.focus_mode = Control.FOCUS_NONE
+	close.custom_minimum_size = Vector2(260, 64)
+	close.add_theme_font_size_override("font_size", 26)
+	close.size_flags_horizontal = Control.SIZE_SHRINK_END
+	close.pressed.connect(Game.close_shop)
+	_box.add_child(close)
+	visible = true
+	_refresh()
+
+
+func _card() -> PanelContainer:
+	var p := PanelContainer.new()
+	p.custom_minimum_size = Vector2(390, 0)
+	p.add_theme_stylebox_override("panel", Main.box(Cfg.PANEL, Cfg.PANEL_LINE, 2, 16))
+	return p
+
+
+func _relic_card(i: int) -> Control:
+	var o := Game.shop_relics[i]
+	var r := Cfg.relic(o.id)
+	var c := _card()
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 8)
+	c.add_child(v)
+	var h := HBoxContainer.new()
+	h.add_theme_constant_override("separation", 12)
+	h.add_child(RelicIcon.new(o.id, 48))
+	h.add_child(Main.label(r.name, 26, Cfg.TEXT))
+	v.add_child(h)
+	var t := Main.label(Cfg.relic_text(o.id), 18, Cfg.MUTED)
+	t.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	t.custom_minimum_size = Vector2(358, 52)
+	v.add_child(t)
+	var b := Button.new()
+	b.focus_mode = Control.FOCUS_NONE
+	b.name = "Buy"
+	b.custom_minimum_size = Vector2(0, 46)
+	b.add_theme_font_size_override("font_size", 22)
+	b.pressed.connect(func() -> void: Game.buy_relic(i))
+	v.add_child(b)
+	return c
+
+
+func _part_card(i: int) -> Control:
+	var o := Game.shop_parts[i]
+	var c := _card()
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 8)
+	c.add_child(v)
+	var h := HBoxContainer.new()
+	h.add_theme_constant_override("separation", 14)
+	h.add_child(PartTile.new("shop", i, 112, o.part))
+	var t := Main.label("%s\nRarity: %s" % [(o.part as Part).describe(), Odds.pct(Odds.notable_chance(o.part, Game.mods()))], 17, Cfg.TEXT)
+	t.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	t.custom_minimum_size = Vector2(230, 0)
+	t.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	h.add_child(t)
+	v.add_child(h)
+	var b := Button.new()
+	b.focus_mode = Control.FOCUS_NONE
+	b.name = "Buy"
+	b.custom_minimum_size = Vector2(0, 46)
+	b.add_theme_font_size_override("font_size", 22)
+	b.pressed.connect(func() -> void: Game.buy_part(i))
+	v.add_child(b)
+	return c
+
+
+func _refresh() -> void:
+	if not visible or _gold == null:
+		return
+	_gold.text = "Gold %d" % Game.gold
+	var free := 0
+	for p in Game.bench:
+		if p == null:
+			free += 1
+	_bench.text = "Bench: %d of %d slots free%s" % [free, Game.bench.size(), "" if free > 0 else " (bench full: free a slot to buy parts)"]
+	for key: String in _cards:
+		var i := int(key.get_slice(":", 1))
+		var o: Dictionary = Game.shop_relics[i] if key.begins_with("relic") else Game.shop_parts[i]
+		var b: Button = _cards[key].find_child("Buy", true, false)
+		if o.sold:
+			b.text = "Bought"
+			b.disabled = true
+			_cards[key].modulate = Color(1, 1, 1, 0.45)
+		else:
+			b.text = "Buy: %d gold" % o.price
+			b.add_theme_color_override("font_color", Cfg.GOLD if Game.gold >= o.price else Cfg.BAD)
+
+
+func _on_denied(reason: String, where: String) -> void:
+	if _cards.has(where):
+		Main.shake(_cards[where])
+
+
+func _unhandled_key_input(e: InputEvent) -> void:
+	if visible and e is InputEventKey and e.pressed and e.keycode == KEY_ESCAPE:
+		Game.close_shop()
+		get_viewport().set_input_as_handled()

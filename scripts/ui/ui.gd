@@ -1,0 +1,120 @@
+class_name Ui
+extends RefCounted
+## The look: one place for panel, card, pill and button styles, so every box matches.
+## Dark slate panels with a soft shadow and a thin light edge on top, gold accents.
+
+const RADIUS := 12
+const PANEL_FILL := Color("15141c")
+const PANEL_EDGE := Color("2c2a38")
+const PANEL_TOP := Color("3a3748")       # the lit top edge
+const CARD_FILL := Color("1c1b25")
+const CARD_FILL_DONE := Color("141319")
+const WELL := Color("0d0c12")
+const PRISTINE := Color("8fe6ff")
+const EMBER := Color("e8742a")
+const EMBER_DARK := Color("8a3a12")
+
+
+static func style(fill: Color, edge: Color, radius: int = RADIUS, border: int = 1, shadow: int = 0) -> StyleBoxFlat:
+	var s := StyleBoxFlat.new()
+	s.bg_color = fill
+	s.border_color = edge
+	s.set_border_width_all(border)
+	s.set_corner_radius_all(radius)
+	s.anti_aliasing = true
+	s.anti_aliasing_size = 0.8
+	if shadow > 0:
+		s.shadow_color = Color(0, 0, 0, 0.45)
+		s.shadow_size = shadow
+		s.shadow_offset = Vector2(0, shadow * 0.35)
+	return s
+
+
+## A big section panel: dark fill, a soft shadow, a lighter top edge.
+static func panel_style() -> StyleBoxFlat:
+	var s := style(PANEL_FILL, PANEL_EDGE, RADIUS, 1, 18)
+	s.border_width_top = 2
+	s.border_color = PANEL_EDGE
+	return s
+
+
+## Draws a panel (with its lit top edge) on a CanvasItem.
+static func draw_panel(ci: CanvasItem, r: Rect2) -> void:
+	ci.draw_style_box(panel_style(), r)
+	var top := style(Color(0, 0, 0, 0), Color(PANEL_TOP, 0.7), RADIUS, 0)
+	top.border_width_top = 2
+	ci.draw_style_box(top, r)
+
+
+## A rounded pill with text, centred at `c`. Returns its rect.
+static func pill(ci: CanvasItem, c: Vector2, text: String, fs: int, fg: Color, bg: Color, edge: Color = Color(0, 0, 0, 0)) -> Rect2:
+	var font := ThemeDB.fallback_font
+	var w := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+	var r := Rect2(roundf(c.x - w * 0.5 - 9), roundf(c.y - fs * 0.5 - 4), roundf(w + 18), fs + 8)
+	ci.draw_style_box(style(bg, edge, int(r.size.y * 0.5), 1 if edge.a > 0 else 0), r)
+	ci.draw_string(font, Vector2(r.position.x + 9, r.position.y + fs + 1), text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, fg)
+	return r
+
+
+## Centred text at baseline y.
+static func text_c(ci: CanvasItem, x: float, y: float, text: String, fs: int, col: Color, outline := 0) -> void:
+	var font := ThemeDB.fallback_font
+	var w := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+	var at := Vector2(roundf(x - w * 0.5), roundf(y))
+	if outline > 0:
+		ci.draw_string_outline(font, at, text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, outline, Color(0, 0, 0, 0.8))
+	ci.draw_string(font, at, text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, col)
+
+
+## How hard odds are, as a colour: easy green, then yellow, orange, red, purple.
+static func difficulty_color(odds: float) -> Color:
+	var d := -log(maxf(odds, 1e-12)) / log(10.0)
+	var stops: Array[Color] = [Color("6ee07f"), Color("c8e05a"), Color("f2c14a"), Color("f2873a"), Color("e8504a"), Color("c45cff"), Color("ff6ad5")]
+	var k := clampf(d / 1.0, 0.0, stops.size() - 1.001)
+	var i := floori(k)
+	return stops[i].lerp(stops[i + 1], k - i)
+
+
+## A chunky game button: a bevel along the bottom, lighter on hover, pushed in when pressed.
+static func chunky_button(b: Button, fill: Color, dark: Color, radius: int = 12) -> void:
+	var st := chunky_styles(fill, dark, radius)
+	for k in st:
+		b.add_theme_stylebox_override(k, st[k])
+
+
+static func chunky_styles(fill: Color, dark: Color, radius: int = 12) -> Dictionary:
+	var n := style(fill, dark, radius, 0)
+	n.border_width_bottom = 6
+	n.border_color = dark
+	n.set_content_margin_all(10)
+	var h := n.duplicate() as StyleBoxFlat
+	h.bg_color = fill.lightened(0.12)
+	var p := n.duplicate() as StyleBoxFlat
+	p.bg_color = fill.darkened(0.08)
+	p.border_width_bottom = 2
+	p.border_width_top = 4
+	p.border_color = Color(dark, 0.0)
+	var d := n.duplicate() as StyleBoxFlat
+	d.bg_color = Color("2a2830")
+	d.border_color = Color("1a1920")
+	return {"normal": n, "hover": h, "pressed": p, "disabled": d, "focus": StyleBoxEmpty.new()}
+
+
+## Section heading: small caps title with a short gold underline.
+static func heading(text: String, sub: String = "") -> Control:
+	var c := Control.new()
+	c.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var t := Main.label(text.to_upper(), 22, Cfg.GOLD)
+	t.add_theme_constant_override("outline_size", 0)
+	c.add_child(t)
+	var line := ColorRect.new()
+	line.color = Color(Cfg.GOLD, 0.7)
+	line.position = Vector2(0, 34)
+	line.size = Vector2(36, 2)
+	line.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	c.add_child(line)
+	if sub != "":
+		var s := Main.label(sub, 15, Cfg.MUTED)
+		s.position = Vector2(0, 42)
+		c.add_child(s)
+	return c

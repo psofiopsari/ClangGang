@@ -1,0 +1,130 @@
+class_name Cfg
+extends RefCounted
+## Every tunable number of the game lives here. Text is built from these values.
+
+enum Shape { CIRCLE, SQUARE, TRIANGLE, STAR }
+enum Col { RED, BLUE, GREEN, YELLOW, RAINBOW }
+enum Rarity { COMMON, UNCOMMON, RARE, EPIC, LEGENDARY, MYTHIC }
+
+const SHAPE_NAMES: Array[String] = ["circle", "square", "triangle", "star"]
+const COLOR_NAMES: Array[String] = ["red", "blue", "green", "yellow", "rainbow"]
+const RARITY_NAMES: Array[String] = ["common", "uncommon", "rare", "epic", "legendary", "mythic"]
+const POS_NAMES: Array[String] = ["top", "middle", "bottom"]
+
+# --- Rolling -------------------------------------------------------------
+const STAR_CHANCE := 0.05            # the other three shapes share the rest equally
+const STAR_IS_WILDCARD := false      # true: a star matches any shape a slot asks for
+const RAINBOW_CHANCE := 0.03         # rainbow matches any colour
+const RARITY_WEIGHTS: Array[float] = [59.5, 25.0, 10.0, 4.0, 1.0, 0.5]   # mythic 1 in 200
+const DOUBLE_CHANCE := 0.005         # 1 in 200: a second shape on the same part
+
+# --- Gold ----------------------------------------------------------------
+const START_GOLD := 30
+const FORGE_COST := 4               # a typical weapon sells for 5, the average for 8
+# A part sells for VALUE_SCALE / sqrt(how rare it is): rarer parts pay much more.
+const VALUE_SCALE := 1.0
+
+# --- Forge and rerolls ---------------------------------------------------
+const FORGE_COOLDOWN := 0.7
+const FREE_CHARGES := 2
+const CHARGE_REFILL := 10.0          # seconds per free charge
+const REROLL_GOLD := 5
+
+# --- Bench ---------------------------------------------------------------
+const BENCH_START := 1
+const BENCH_SHOP_PARTS_ONLY := false
+
+# --- Shop ----------------------------------------------------------------
+const SHOP_EVERY := 10
+const SHOP_RELICS := 3
+const SHOP_PARTS := 3
+const SHOP_PRICE_MULT := 4          # a shop part costs 4x what it sells for
+const SHOP_PRICE_MIN := 6
+const SHOP_RARITY_WEIGHTS: Array[float] = [30.0, 30.0, 22.0, 11.5, 6.0, 0.5]
+const SHOP_STAR_CHANCE := 0.15
+const SHOP_RAINBOW_CHANCE := 0.12
+const SHOP_DOUBLE_CHANCE := 0.08
+
+# --- Odds ----------------------------------------------------------------
+const ODDS_SAMPLES := 60000
+
+# --- Relics --------------------------------------------------------------
+const LUCKY_ANVIL_EVERY := 3
+const ECHO_CHANCE := 0.3
+const CHEAP_HANDS_COST := 2
+const QUICK_HANDS_REFILL := 5.0
+const DEEP_BENCH_SLOTS := 1
+const STAR_SEEKER_CHANCE := 0.10
+const PRISM_CHANCE := 0.08
+
+const RELICS: Array[Dictionary] = [
+	{"id": &"lucky_anvil", "name": "Lucky Anvil", "price": 60, "odds": true},
+	{"id": &"dye_lock", "name": "Dye Lock", "price": 45},
+	{"id": &"echo", "name": "Echo", "price": 50},
+	{"id": &"cheap_hands", "name": "Cheap Hands", "price": 35},
+	{"id": &"quick_hands", "name": "Quick Hands", "price": 40},
+	{"id": &"deep_bench", "name": "Deep Bench", "price": 55},
+	{"id": &"star_seeker", "name": "Star Seeker", "price": 70, "odds": true},
+	{"id": &"prism", "name": "Prism", "price": 80, "odds": true},
+]
+
+
+static func relic(id: StringName) -> Dictionary:
+	for r in RELICS:
+		if r.id == id:
+			return r
+	return {}
+
+
+static func relic_text(id: StringName) -> String:
+	match id:
+		&"lucky_anvil":
+			return "Every %s forge has at least 1 rare or better part." % ordinal(LUCKY_ANVIL_EVERY)
+		&"dye_lock":
+			return "Rerolling a part keeps its colour."
+		&"echo":
+			return "After a reroll, each neighbouring part has a %d%% chance to copy its colour." % roundi(ECHO_CHANCE * 100)
+		&"cheap_hands":
+			return "Gold rerolls cost %d gold (was %d)." % [CHEAP_HANDS_COST, REROLL_GOLD]
+		&"quick_hands":
+			return "Free charges refill every %s s (was %s s)." % [num(QUICK_HANDS_REFILL), num(CHARGE_REFILL)]
+		&"deep_bench":
+			return "+%d bench slot." % DEEP_BENCH_SLOTS
+		&"star_seeker":
+			return "Star chance %d%% (was %d%%)." % [roundi(STAR_SEEKER_CHANCE * 100), roundi(STAR_CHANCE * 100)]
+		&"prism":
+			return "Rainbow chance %d%% (was %d%%)." % [roundi(PRISM_CHANCE * 100), roundi(RAINBOW_CHANCE * 100)]
+	return ""
+
+
+static func ordinal(n: int) -> String:
+	var suffix := "th"
+	if n % 100 < 11 or n % 100 > 13:
+		match n % 10:
+			1: suffix = "st"
+			2: suffix = "nd"
+			3: suffix = "rd"
+	return "%d%s" % [n, suffix]
+
+
+static func num(x: float) -> String:
+	if is_equal_approx(x, roundf(x)):
+		return str(int(roundf(x)))
+	return "%.1f" % x
+
+
+# --- Look ----------------------------------------------------------------
+const PART_COLORS: Array[Color] = [
+	Color("e8453c"), Color("3d7cf0"), Color("3fbf5a"), Color("f2c933"), Color.WHITE,
+]
+const RARITY_COLORS: Array[Color] = [
+	Color("4a4a56"), Color("c9cbe0"), Color("3fd4ff"), Color("c45cff"), Color("ffc83a"), Color("ff2a3d"),
+]
+const BG := Color("0e0e12")
+const PANEL := Color("17171e")
+const PANEL_LINE := Color("33333f")
+const TEXT := Color("e6e3da")
+const MUTED := Color("8a8794")
+const GOLD := Color("ffcf4a")
+const GOOD := Color("5ee07a")
+const BAD := Color("ff5a5a")
