@@ -411,6 +411,16 @@ func _relics() -> void:
 		var p := Roller.roll_part(rng, m)
 		gild = gild and (not p.is_double() or p.rarity >= Cfg.Rarity.UNCOMMON)
 	_check("gilded edge: doubles are never common", gild)
+	var dbl := 0
+	var myth := 0
+	for k in 400000:
+		var p := Roller.roll_part(rng, m)
+		if p.is_double():
+			dbl += 1
+			if p.rarity == Cfg.Rarity.MYTHIC:
+				myth += 1
+	var want := Odds.rarity_p(Part.make(S.CIRCLE, C.RED, Cfg.Rarity.MYTHIC, S.STAR, C.RED), m)
+	_check("gilded mythic double: shown %s vs rolled %s" % [Odds.pct(want), Odds.pct(float(myth) / dbl)], absf(want - float(myth) / dbl) < 0.01)
 	# Mirror Anvil never on strikes; Colour Bleed spreads a colour.
 	G.set_shelf([{"conds": [{"t": "shape_at", "pos": 0, "shape": S.STAR}]}])
 	G.gain_relic(&"colour_bleed")

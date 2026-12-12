@@ -164,7 +164,7 @@ static func rarity_p(p: Part, m: Dictionary) -> float:
 		return rarity_chance(p.rarity, m)
 	var rr: Array = m.rarity
 	if p.rarity == Cfg.Rarity.MYTHIC:
-		return rr[Cfg.Rarity.EPIC] + rr[Cfg.Rarity.MYTHIC]
+		return rr[Cfg.Rarity.LEGENDARY] + rr[Cfg.Rarity.MYTHIC]
 	return rr[p.rarity - 1]
 
 

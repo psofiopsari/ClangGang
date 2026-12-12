@@ -43,7 +43,7 @@ func _init() -> void:
 ## shelf, the forges a perfect player needs on average (sum of 1/odds), the forge limit,
 ## and gold made from sales in that many forges minus their cost.
 func _per_stage(m: Dictionary, outcomes: Array, mean_sale: float) -> void:
-	var seeds := 40
+	var seeds := 8
 	print("\nper stage over %d seeds (no relics; a weapon sells for %.2f on average, forging costs %d):" % [seeds, mean_sale, Cfg.FORGE_COST])
 	print("stage | median slot | top slot (median) | shelf gold | forges needed | limit | sales - cost over those forges")
 	var per: Array = []
