@@ -190,7 +190,7 @@ static func cond_ok(w: Array, c: Dictionary) -> bool:
 	return false
 
 
-## One shape picked per part, all different (a double offers either shape; a wildcard star any).
+## One shape picked per part, all different (a double offers either shape; the wild shape any).
 static func _distinct_shapes(w: Array) -> bool:
 	var options: Array = []
 	for p: Part in w:
@@ -198,7 +198,7 @@ static func _distinct_shapes(w: Array) -> bool:
 			return false
 		var o: Array[int] = []
 		for s in p.shapes():
-			if Cfg.STAR_IS_WILDCARD and s == Cfg.Shape.STAR:
+			if s == Cfg.Shape.WILD or (Cfg.STAR_IS_WILDCARD and s == Cfg.Shape.STAR):
 				o.assign([0, 1, 2, 3])
 				break
 			if not o.has(s):

@@ -2,21 +2,31 @@ class_name Cfg
 extends RefCounted
 ## Every tunable number of the game lives here. Text is built from these values.
 
-enum Shape { CIRCLE, SQUARE, TRIANGLE, STAR }
+enum Shape { CIRCLE, SQUARE, TRIANGLE, STAR, WILD }
 enum Col { RED, BLUE, GREEN, YELLOW, RAINBOW }
 enum Rarity { COMMON, UNCOMMON, RARE, EPIC, LEGENDARY, MYTHIC }
 
-const SHAPE_NAMES: Array[String] = ["circle", "square", "triangle", "star"]
+const SHAPE_NAMES: Array[String] = ["circle", "square", "triangle", "star", "wild shape"]
 const COLOR_NAMES: Array[String] = ["red", "blue", "green", "yellow", "rainbow"]
 const RARITY_NAMES: Array[String] = ["common", "uncommon", "rare", "epic", "legendary", "mythic"]
 const POS_NAMES: Array[String] = ["top", "middle", "bottom"]
 
 # --- Rolling -------------------------------------------------------------
-const STAR_CHANCE := 0.05            # the other three shapes share the rest equally
+const STAR_CHANCE := 0.05            # the plain shapes (circle, square, triangle) share the rest equally
+const WILD_CHANCE := 0.02            # (placeholder) the wild shape counts as every shape
 const STAR_IS_WILDCARD := false      # true: a star matches any shape a slot asks for
 const RAINBOW_CHANCE := 0.03         # rainbow matches any colour
 const RARITY_WEIGHTS: Array[float] = [59.5, 25.0, 10.0, 4.0, 1.0, 0.5]   # mythic 1 in 200
 const DOUBLE_CHANCE := 0.005         # 1 in 200: a second shape on the same part
+# Chance rules: every group of chances adds up to 100%. Raising one option shrinks the
+# others in proportion; rarity relics take from common, never below COMMON_FLOOR.
+const COMMON_FLOOR := 0.10
+# The faint odds line under the forge button: how rare the weapon on the anvil is (its
+# rarities and rare extras, with the odds in effect). It fades after ODDS_LINE_HOLD s
+# unless the weapon is rarer than ODDS_LINE_SPECIAL.
+const ODDS_LINE_HOLD := 2.0
+const ODDS_LINE_FADE := 0.6
+const ODDS_LINE_SPECIAL := 0.001
 
 # --- Gold ----------------------------------------------------------------
 const START_GOLD := 30
@@ -43,6 +53,7 @@ const SHOP_PRICE_MIN := 6
 const SHOP_VALUE_MAX := 60           # a shop part sells for at most 60, so it costs at most 240
 const SHOP_RARITY_WEIGHTS: Array[float] = [30.0, 30.0, 22.0, 11.5, 6.0, 0.5]
 const SHOP_STAR_CHANCE := 0.15
+const SHOP_WILD_CHANCE := 0.05
 const SHOP_RAINBOW_CHANCE := 0.12
 const SHOP_DOUBLE_CHANCE := 0.08
 
@@ -55,8 +66,8 @@ const ECHO_CHANCE := 0.3
 const CHEAP_HANDS_COST := 2
 const QUICK_HANDS_REFILL := 5.0
 const DEEP_BENCH_SLOTS := 1
-const STAR_SEEKER_CHANCE := 0.10
-const PRISM_CHANCE := 0.08
+const STAR_SEEKER_POINTS := 0.05     # star chance +5 points, the other shapes shrink
+const PRISM_POINTS := 0.05           # rainbow chance +5 points, the other colours shrink
 const THIRD_HAND_CHARGES := 1
 const HAGGLER_DISCOUNT := 0.25
 const SHOP_BELL_EVERY := 7
@@ -104,9 +115,9 @@ static func relic_text(id: StringName) -> String:
 		&"deep_bench":
 			return "+%d bench slot." % DEEP_BENCH_SLOTS
 		&"star_seeker":
-			return "Star chance %d%% (was %d%%)." % [roundi(STAR_SEEKER_CHANCE * 100), roundi(STAR_CHANCE * 100)]
+			return "Star chance +%s points (%s to %s). The other shapes shrink to make room." % [num(STAR_SEEKER_POINTS * 100), pct0(STAR_CHANCE), pct0(STAR_CHANCE + STAR_SEEKER_POINTS)]
 		&"prism":
-			return "Rainbow chance %d%% (was %d%%)." % [roundi(PRISM_CHANCE * 100), roundi(RAINBOW_CHANCE * 100)]
+			return "Rainbow chance +%s points (%s to %s). The other colours shrink to make room." % [num(PRISM_POINTS * 100), pct0(RAINBOW_CHANCE), pct0(RAINBOW_CHANCE + PRISM_POINTS)]
 		&"mould":
 			return "Striking a part keeps its shape."
 		&"whetstone":
@@ -134,6 +145,11 @@ static func ordinal(n: int) -> String:
 			2: suffix = "nd"
 			3: suffix = "rd"
 	return "%d%s" % [n, suffix]
+
+
+## A share as a short percentage: 0.05 -> "5%", 0.025 -> "2.5%".
+static func pct0(x: float) -> String:
+	return num(snappedf(x * 100.0, 0.1)) + "%"
 
 
 static func num(x: float) -> String:

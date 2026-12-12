@@ -7,29 +7,28 @@ extends RefCounted
 ## top slot at all; `sample()` keeps it for checking.)
 
 
-## Every possible part with its chance: [[Part, chance], ...] (about 2,100 entries).
+## Every possible part with its chance: [[Part, chance], ...] (about 3,900 entries).
 static func part_outcomes(m: Dictionary) -> Array:
-	var sp: Array[float] = []
-	for s in 3:
-		sp.append((1.0 - m.star_chance) / 3.0)
-	sp.append(m.star_chance)
-	var cp: Array[float] = []
-	for c in 4:
-		cp.append((1.0 - m.rainbow_chance) / 4.0)
-	cp.append(m.rainbow_chance)
-	var total := 0.0
-	for w in Cfg.RARITY_WEIGHTS:
-		total += w
+	var sp: Array = m.shape
+	var cp: Array = m.color
+	var rr: Array = m.rarity
+	var dbl: float = m.double
 	var out: Array = []
-	for r in Cfg.RARITY_WEIGHTS.size():
-		var rp := Cfg.RARITY_WEIGHTS[r] / total
-		for s in 4:
-			for c in 5:
-				var base := rp * sp[s] * cp[c]
-				out.append([Part.make(s, c, r), base * (1.0 - Cfg.DOUBLE_CHANCE)])
-				for s2 in 4:
-					for c2 in 5:
-						out.append([Part.make(s, c, r, s2, c2), base * Cfg.DOUBLE_CHANCE * sp[s2] * cp[c2]])
+	for r in rr.size():
+		if rr[r] <= 0.0:
+			continue
+		for s in sp.size():
+			for c in cp.size():
+				var base: float = rr[r] * sp[s] * cp[c]
+				if base <= 0.0:
+					continue
+				out.append([Part.make(s, c, r), base * (1.0 - dbl)])
+				if dbl <= 0.0:
+					continue
+				for s2 in sp.size():
+					for c2 in cp.size():
+						if sp[s2] * cp[c2] > 0.0:
+							out.append([Part.make(s, c, r, s2, c2), base * dbl * sp[s2] * cp[c2]])
 	return out
 
 
@@ -73,7 +72,8 @@ static func slot_odds(conds: Array, m: Dictionary, outcomes: Array = []) -> floa
 	var g: Array = groups.values()
 	var plain := 0.0
 	var boosted := 0.0
-	var rare_w := Cfg.RARITY_WEIGHTS[2] + Cfg.RARITY_WEIGHTS[3] + Cfg.RARITY_WEIGHTS[4] + Cfg.RARITY_WEIGHTS[5]
+	var rw: Array = m.rarity
+	var rare_w: float = rw[2] + rw[3] + rw[4] + rw[5]
 	for a in g:
 		for b in g:
 			for c in g:
@@ -96,7 +96,7 @@ static func slot_odds(conds: Array, m: Dictionary, outcomes: Array = []) -> floa
 						p.rarity = r
 						lifted[j] = p
 						if ShelfData.matches(lifted, conds):
-							boosted += q / 3.0 * Cfg.RARITY_WEIGHTS[r] / rare_w
+							boosted += q / 3.0 * rw[r] / rare_w
 	if not lucky:
 		return plain
 	var every := float(Cfg.LUCKY_ANVIL_EVERY)
@@ -133,70 +133,69 @@ static func pct(p: float) -> String:
 
 
 static func shape_chance(s: int, m: Dictionary) -> float:
-	return m.star_chance if s == Cfg.Shape.STAR else (1.0 - m.star_chance) / 3.0
+	return m.shape[s]
 
 
 static func color_chance(c: int, m: Dictionary) -> float:
-	return m.rainbow_chance if c == Cfg.Col.RAINBOW else (1.0 - m.rainbow_chance) / 4.0
+	return m.color[c]
 
 
-static func rarity_chance(r: int) -> float:
-	var total := 0.0
-	for w in Cfg.RARITY_WEIGHTS:
-		total += w
-	return Cfg.RARITY_WEIGHTS[r] / total
+static func rarity_chance(r: int, m: Dictionary = {}) -> float:
+	return (m if not m.is_empty() else Chances.base()).rarity[r]
 
 
 ## The chance a forge rolls exactly this part on one position:
 ## rarity x shape x colour x (no double, or double x second shape x second colour).
 static func part_chance(p: Part, m: Dictionary) -> float:
-	var x := rarity_chance(p.rarity) * shape_chance(p.shape, m) * color_chance(p.color, m)
+	var x := rarity_chance(p.rarity, m) * shape_chance(p.shape, m) * color_chance(p.color, m)
 	if p.is_double():
-		return x * Cfg.DOUBLE_CHANCE * shape_chance(p.shape2, m) * color_chance(p.color2, m)
-	return x * (1.0 - Cfg.DOUBLE_CHANCE)
+		return x * m.double * shape_chance(p.shape2, m) * color_chance(p.color2, m)
+	return x * (1.0 - m.double)
 
 
 ## "Chance to roll: 4.49% (common 60.00% x red 23.75% x circle 31.67% x single 99.50%)"
 static func chance_text(p: Part, m: Dictionary) -> String:
 	var bits: Array[String] = [
-		"%s %s" % [Cfg.RARITY_NAMES[p.rarity], pct(rarity_chance(p.rarity))],
+		"%s %s" % [Cfg.RARITY_NAMES[p.rarity], pct(rarity_chance(p.rarity, m))],
 		"%s %s" % [Cfg.COLOR_NAMES[p.color], pct(color_chance(p.color, m))],
 		"%s %s" % [Cfg.SHAPE_NAMES[p.shape], pct(shape_chance(p.shape, m))],
 	]
 	if p.is_double():
-		bits.append("double %s" % pct(Cfg.DOUBLE_CHANCE))
+		bits.append("double %s" % pct(m.double))
 		bits.append("%s %s" % [Cfg.COLOR_NAMES[p.color2], pct(color_chance(p.color2, m))])
 		bits.append("%s %s" % [Cfg.SHAPE_NAMES[p.shape2], pct(shape_chance(p.shape2, m))])
 	else:
-		bits.append("single %s" % pct(1.0 - Cfg.DOUBLE_CHANCE))
+		bits.append("single %s" % pct(1.0 - m.double))
 	return "Chance to roll: %s (%s)" % [pct(part_chance(p, m)), " × ".join(bits)]
 
 
 ## How rare a part this good is: only what matters in play. Its rarity, plus each star,
-## rainbow and the double it has. Plain shapes and colours don't count (any red circle is
+## wild shape, rainbow and the double it has. Plain shapes and colours don't count (any red circle is
 ## as good as any blue square). A common plain part is simply 60%.
 static func notable_chance(p: Part, m: Dictionary) -> float:
-	var x := rarity_chance(p.rarity)
+	var x := rarity_chance(p.rarity, m)
 	for i in p.shapes().size():
 		var s: int = p.shapes()[i]
 		var c: int = p.colors()[i]
-		if s == Cfg.Shape.STAR:
-			x *= m.star_chance
+		if s == Cfg.Shape.STAR or s == Cfg.Shape.WILD:
+			x *= m.shape[s]
 		if c == Cfg.Col.RAINBOW:
-			x *= m.rainbow_chance
+			x *= m.color[c]
 	if p.is_double():
-		x *= Cfg.DOUBLE_CHANCE
+		x *= m.double
 	return x
 
 
 ## The factors of notable_chance as [name, chance] pairs, for tooltips.
 static func notable_factors(p: Part, m: Dictionary) -> Array:
-	var f: Array = [[Cfg.RARITY_NAMES[p.rarity].capitalize(), rarity_chance(p.rarity)]]
+	var f: Array = [[Cfg.RARITY_NAMES[p.rarity].capitalize(), rarity_chance(p.rarity, m)]]
 	for i in p.shapes().size():
 		if p.shapes()[i] == Cfg.Shape.STAR:
-			f.append(["Star", m.star_chance])
+			f.append(["Star", m.shape[Cfg.Shape.STAR]])
+		if p.shapes()[i] == Cfg.Shape.WILD:
+			f.append(["Wild shape", m.shape[Cfg.Shape.WILD]])
 		if p.colors()[i] == Cfg.Col.RAINBOW:
-			f.append(["Rainbow", m.rainbow_chance])
+			f.append(["Rainbow", m.color[Cfg.Col.RAINBOW]])
 	if p.is_double():
-		f.append(["Double", Cfg.DOUBLE_CHANCE])
+		f.append(["Double", m.double])
 	return f

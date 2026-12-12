@@ -76,6 +76,7 @@ func _run() -> void:
 		total += Odds.part_chance(o[0], G.mods())
 	_check("every part's chance adds up to 100%% (%.6f)" % total, absf(total - 1.0) < 1e-9)
 	print("    ", Odds.chance_text(Part.make(0, 0, 0), G.mods()))
+	_chance_rules()
 	# Step 3: strikes
 	_check("a fresh weapon is a straight forge", G.is_straight())
 	G.gold = 10
@@ -164,6 +165,7 @@ func _stage_screenshot(path: String) -> void:
 	G.gain_relic(&"third_hand")
 	G.gain_relic(&"mould")
 	G.gain_relic(&"shop_bell")
+	G.gain_relic(&"star_seeker")
 	G.bench[0] = Part.make(S.STAR, C.YELLOW, 3)
 	G.bench_changed.emit()
 	_forge([Part.make(S.CIRCLE, C.RAINBOW, 4, S.TRIANGLE, C.RED), Part.make(S.STAR, C.RED, 2), Part.make(S.TRIANGLE, C.GREEN, 1)])
@@ -173,7 +175,7 @@ func _stage_screenshot(path: String) -> void:
 	var main: Control = root.get_node("Main")
 	var TC = load("res://scripts/ui/tooltip_card.gd")
 	var tips: Array = [
-		[TC.part_spec(G.anvil[0], [["Click", "Strike · free"], ["Drag", "Save it on the bench"]]), Vector2(1256, 330)],
+		[TC.part_spec(G.anvil[0], [["Click", "Strike · free"], ["Drag", "Save it on the bench"]]), Vector2(40, 330)],
 	]
 	for tip in tips:
 		var panel := PanelContainer.new()
@@ -182,6 +184,7 @@ func _stage_screenshot(path: String) -> void:
 		panel.position = tip[1]
 		main.add_child(panel)
 	G.anvil[2] = Part.make(Cfg.Shape.STAR, Cfg.Col.RED, Cfg.Rarity.MYTHIC)
+	G.anvil[1] = Part.make(Cfg.Shape.WILD, Cfg.Col.BLUE, Cfg.Rarity.EPIC)
 	G.changed.emit()
 	for i in 90:
 		await process_frame
@@ -371,3 +374,39 @@ func _safety() -> void:
 	_check("no fit: presses go straight through", G.fitting.is_empty() and G.try_forge())
 	if G.shop_is_open:
 		G.close_shop()
+
+
+## Handoff 2 step 2: the chance rules, the wild shape and the weapon odds line.
+func _chance_rules() -> void:
+	var b := Chances.base()
+	for g in ["rarity", "shape", "color"]:
+		var s := 0.0
+		for x in b[g]:
+			s += x
+		_check("base %s adds up to 100%%" % g, absf(s - 1.0) < 1e-9)
+	var raised := Chances.raise(b.shape, Cfg.Shape.STAR, 0.05)
+	var sum := 0.0
+	for x in raised:
+		sum += x
+	_check("raising star keeps shapes at 100%%", absf(sum - 1.0) < 1e-9)
+	_check("raising star: +5 points", is_equal_approx(raised[Cfg.Shape.STAR], Cfg.STAR_CHANCE + 0.05))
+	_check("the others shrink in proportion", is_equal_approx(raised[0] / raised[Cfg.Shape.WILD], b.shape[0] / b.shape[Cfg.Shape.WILD]))
+	var res := Chances.from_common(b.rarity, 0.03, [0, 1, 0, 0, 0])
+	_check("rarity relic takes from common", is_equal_approx(res[0][0], b.rarity[0] - 0.03) and is_equal_approx(res[0][2], b.rarity[2] + 0.03))
+	var big := Chances.from_common(b.rarity, 0.9, [1, 1, 1, 1, 1])
+	_check("common never drops below the floor", is_equal_approx(big[0][0], Cfg.COMMON_FLOOR) and big[1] < 0.9)
+	_check("maxed shows at the floor", Chances.common_maxed({"rarity": big[0]}))
+	var w := Part.make(Cfg.Shape.WILD, Cfg.Col.RED, 0)
+	_check("the wild shape counts as every shape", w.shape_count(Cfg.Shape.CIRCLE) == 1 and w.shape_count(Cfg.Shape.STAR) == 1)
+	var S := Cfg.Shape
+	_check("wild fills in for 3 different shapes", ShelfData.matches([Part.make(S.CIRCLE, 0, 0), Part.make(S.SQUARE, 1, 0), w], [{"t": "different_shapes"}]))
+	_check("but not for a second circle", not ShelfData.matches([Part.make(S.CIRCLE, 0, 0), Part.make(S.CIRCLE, 1, 0), w], [{"t": "different_shapes"}]))
+	_check("a wild part is worth more than a plain one", w.value() > Part.make(S.CIRCLE, 0, 0).value())
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 5
+	var wilds := 0
+	for i in 20000:
+		if Roller.roll_part(rng, b).shape == S.WILD:
+			wilds += 1
+	_check("wild rolls about %s of parts (%d / 20000)" % [Cfg.pct0(Cfg.WILD_CHANCE), wilds], absf(wilds / 20000.0 - Cfg.WILD_CHANCE) < 0.005)
+	_check("one in: readable", G.one_in(1.0 / 4123.0) == "4,100" and G.one_in(1.0 / 2.0e6) == "2 million")

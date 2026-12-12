@@ -133,9 +133,9 @@ func has_relic(id: StringName) -> bool:
 func mods() -> Dictionary:
 	var m := Roller.default_mods()
 	if has_relic(&"star_seeker"):
-		m.star_chance = Cfg.STAR_SEEKER_CHANCE
+		m.shape = Chances.raise(m.shape, Cfg.Shape.STAR, Cfg.STAR_SEEKER_POINTS)
 	if has_relic(&"prism"):
-		m.rainbow_chance = Cfg.PRISM_CHANCE
+		m.color = Chances.raise(m.color, Cfg.Col.RAINBOW, Cfg.PRISM_POINTS)
 	m.lucky = has_relic(&"lucky_anvil")
 	return m
 
@@ -563,19 +563,38 @@ func _exit_tree() -> void:
 func odds_text(p: float) -> String:
 	if p <= 0.0:
 		return "impossible"
-	var n := 1.0 / p
-	if n < 1.5:
+	if 1.0 / p < 1.5:
 		return "almost every forge"
-	var r: int
+	return "about 1 in %s per forge" % one_in(p)
+
+
+## 1 / p rounded for reading: 7, 35, 3,200, 1,000,000 (two significant figures from 200).
+static func one_in(p: float) -> String:
+	var n := 1.0 / maxf(p, 1e-18)
+	var r: float
 	if n < 20:
-		r = roundi(n)
+		r = roundf(n)
 	elif n < 200:
-		r = roundi(n / 5.0) * 5
+		r = roundf(n / 5.0) * 5
 	else:
-		# Two significant figures: 1 in 3,200, 1 in 1,000,000.
 		var step := pow(10.0, floorf(log(n) / log(10.0)) - 1.0)
-		r = roundi(roundf(n / step) * step)
-	return "about 1 in %s per forge" % _grouped(r)
+		r = roundf(n / step) * step
+	if r >= 1e9:
+		return "%s billion" % Cfg.num(snappedf(r / 1e9, 0.1))
+	if r >= 1e6:
+		return "%s million" % Cfg.num(snappedf(r / 1e6, 0.1))
+	return _grouped(int(r))
+
+
+## How rare the weapon on the anvil is: each part's rarity and rare extras (star, wild,
+## rainbow, double) with the odds in effect now. 1.0 with no weapon.
+func weapon_odds() -> float:
+	var x := 1.0
+	var m := mods()
+	for p: Part in anvil:
+		if p != null:
+			x *= Odds.notable_chance(p, m)
+	return x
 
 
 static func _grouped(n: int) -> String:

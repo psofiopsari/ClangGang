@@ -149,3 +149,19 @@ Player presses go through `Game.try_forge` / `try_strike` (`forge()` / `strike()
   A second press within 1.5 s goes ahead. (`FIT_CONFIRM`, signal `fit_warned`)
 - A fitting slot pops up with a small overshoot, then stays 6 px higher and 3.5% bigger
   with a wider, brighter green glow and a soft shadow on the shelf (`ShelfSlot._animate_fit`).
+
+## Chance rules, wild shape and odds (Handoff 2, step 2)
+- Every chance group adds up to 100% (`scripts/chances.gd`, a "mods" dictionary: rarity,
+  shape, colour, double, lucky). Shape and colour relics RAISE one option and the others
+  SHRINK IN PROPORTION (`Chances.raise`): Star Seeker and Prism now give +5 points.
+  Rarity relics take from common (`Chances.from_common`), never below `COMMON_FLOOR` 10%.
+- WILD SHAPE (`WILD_CHANCE` 2%, placeholder; shop 5%): counts as every shape. Drawn as a
+  wobbling, glowing blob that morphs circle, square, triangle, star, always a bit rounder
+  than the real shape so it never passes for one (`PartDraw.wild_points`).
+- CHANCES panel (right, `OddsPanel`): live rarity / shape / colour chances per part, double
+  as its own line; raised = green ▲, shrunk = dim ▼, common shows "floor" when maxed.
+  Hover a line: chance without relics and at least one in a forge of 3.
+- ODDS LINE under the Forge button (`OddsLine`): how rare the anvil weapon is ("One in
+  4,100": its rarities and rare extras with the odds in effect). Fades after 2 s unless
+  rarer than 1 in 1,000, then it stays in gold.
+- `data/slot_pool.json` was rebuilt with the wild shape (`tools/build_pool.gd`, about 4.5 min).

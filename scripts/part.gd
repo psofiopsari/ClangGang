@@ -39,11 +39,12 @@ func colors() -> Array[int]:
 	return a
 
 
-## How many of its shapes count as shape `s` (a double counts as both shapes).
+## How many of its shapes count as shape `s` (a double counts as both shapes; the wild
+## shape counts as every shape).
 func shape_count(s: int) -> int:
 	var n := 0
 	for x in shapes():
-		if x == s or (Cfg.STAR_IS_WILDCARD and x == Cfg.Shape.STAR):
+		if x == s or x == Cfg.Shape.WILD or (Cfg.STAR_IS_WILDCARD and x == Cfg.Shape.STAR):
 			n += 1
 	return n
 
@@ -65,6 +66,10 @@ func rainbow_count() -> int:
 	return colors().count(Cfg.Col.RAINBOW)
 
 
+func wild_count() -> int:
+	return shapes().count(Cfg.Shape.WILD)
+
+
 func value() -> int:
 	var v := Part.value_of(rare_chance())
 	# A shop part sells for at most SHOP_VALUE_MAX, so its price stays in reach
@@ -72,7 +77,7 @@ func value() -> int:
 	return mini(v, Cfg.SHOP_VALUE_MAX) if from_shop else v
 
 
-## How rare a part this good is (rarity, star, rainbow, double), at the base odds:
+## How rare a part this good is (rarity, star, wild shape, rainbow, double), at the base odds:
 ## relics that change the odds don't change prices.
 func rare_chance() -> float:
 	return Odds.notable_chance(self, Roller.default_mods())
@@ -89,6 +94,8 @@ func special_count() -> int:
 	if star_count() > 0:
 		n += 1
 	if rainbow_count() > 0:
+		n += 1
+	if wild_count() > 0:
 		n += 1
 	if is_double():
 		n += 1
@@ -121,6 +128,8 @@ func describe() -> String:
 	lines.append("Worth %d gold (%s rare)" % [value(), Odds.pct(rare_chance())])
 	if rainbow_count() > 0:
 		lines.append("Rainbow counts as any colour.")
+	if wild_count() > 0:
+		lines.append("The wild shape counts as every shape.")
 	if is_double():
 		lines.append("A double counts as both shapes.")
 	return "\n".join(lines)

@@ -1,7 +1,7 @@
 class_name Main
 extends Control
 ## Builds the screen in three panels: the shelf (this stage's pyramid) on the left; the
-## stats bar, anvil and forge in the centre; bench, relics and rarities on the right.
+## stats bar, anvil and forge in the centre; bench, live chances and relics on the right.
 ## Overlays: shop, stage cleared, win, debug (F1).
 
 const SCREEN := Vector2(1920, 1080)
@@ -249,7 +249,11 @@ func _build_centre() -> void:
 	add_child(_forge_btn)
 	_forge_btn.size = _forge_btn.custom_minimum_size
 	_forge_btn.set_base(Vector2(cx - _forge_btn.size.x * 0.5, top + 694))
-	_toast = _place(label("", 22, Cfg.BAD), Vector2(CENTRE.position.x, top + 826)) as Label
+	var odds_line := OddsLine.new()
+	odds_line.position = Vector2(CENTRE.position.x, top + 812)
+	odds_line.size = Vector2(CENTRE.size.x, 22)
+	add_child(odds_line)
+	_toast = _place(label("", 22, Cfg.BAD), Vector2(CENTRE.position.x, top + 840)) as Label
 	_toast.size = Vector2(CENTRE.size.x, 32)
 	_toast.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	var help := label("Click a part to strike it  ·  Drag parts to and from the bench\nSpace forge   Enter continue   M mute   F1 debug   F11 fullscreen", 14, Cfg.MUTED)
@@ -266,14 +270,14 @@ func _build_right() -> void:
 	_bench_row.add_theme_constant_override("separation", 14)
 	_bench_row.position = Vector2(x, RIGHT.position.y + 92)
 	add_child(_bench_row)
-	_place(Ui.heading("Relics", "They change the rules. Hover one to read it."), Vector2(x, RIGHT.position.y + 278))
+	_place(Ui.heading("Chances", "For each part of a forge. Relics change them live; hover a line."), Vector2(x, RIGHT.position.y + 278))
+	_place(OddsPanel.new(), Vector2(x, RIGHT.position.y + 340))
+	_place(Ui.heading("Relics", "They change the rules. Hover one to read it."), Vector2(x, RIGHT.position.y + 622))
 	_relic_row = HFlowContainer.new()
-	_relic_row.position = Vector2(x, RIGHT.position.y + 350)
+	_relic_row.position = Vector2(x, RIGHT.position.y + 694)
 	_relic_row.size = Vector2(RIGHT.size.x - 48, 60)
 	_relic_row.add_theme_constant_override("h_separation", 10)
 	add_child(_relic_row)
-	_place(Ui.heading("Rarity", "Drop chances: for one part, and for at least one in a forge of 3."), Vector2(x, RIGHT.position.y + 450))
-	_place(RarityLegend.new(), Vector2(x - 10, RIGHT.position.y + 514))
 	_seed = _place(label("", 14, Cfg.MUTED), Vector2(RIGHT.end.x - 160, RIGHT.end.y - 34)) as Label
 	_seed.size = Vector2(140, 20)
 	_seed.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT

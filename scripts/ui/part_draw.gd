@@ -126,18 +126,23 @@ static func shape_points(shape: int, center: Vector2, r: float) -> PackedVector2
 				var a := -PI / 2 + TAU * i / 10.0
 				var rr := r * 1.1 if i % 2 == 0 else r * 0.47
 				pts.append(c + Vector2(cos(a), sin(a)) * rr)
+		Cfg.Shape.WILD:
+			pts = wild_points(center, r, time())
 	return pts
 
 
-static func draw_shape(ci: CanvasItem, shape: int, color: int, center: Vector2, r: float) -> void:
+## `tint` (if not transparent) replaces the part colour, e.g. a neutral grey for legends.
+static func draw_shape(ci: CanvasItem, shape: int, color: int, center: Vector2, r: float, tint := Color(0, 0, 0, 0)) -> void:
 	var pts := shape_points(shape, center, r)
+	if shape == Cfg.Shape.WILD:
+		_wild_glow(ci, pts, center, color)
 	var mid := center
 	if shape == Cfg.Shape.TRIANGLE:
 		mid = center + Vector2(0, r * 0.12)
 	var t := time()
 	var n := pts.size()
-	var rainbow := color == Cfg.Col.RAINBOW
-	var base := Cfg.PART_COLORS[mini(color, 3)]
+	var rainbow := color == Cfg.Col.RAINBOW and tint.a <= 0.0
+	var base := tint if tint.a > 0.0 else Cfg.PART_COLORS[mini(color, 3)]
 	if r < 1.0:
 		return
 	# A soft shadow under the shape instead of an outline.
@@ -196,3 +201,63 @@ static func _embers(ci: CanvasItem, rect: Rect2, col: Color, t: float) -> void:
 		c.a = (1.0 - life) * 0.9
 		var s := 2.0 + 3.0 * (1.0 - life)
 		ci.draw_rect(Rect2(Vector2(x, y).round(), Vector2(s, s)), c)
+
+
+# --- The wild shape --------------------------------------------------------
+# A blob that slowly morphs circle -> square -> triangle -> star and round again,
+# WILD_HOLD s on each shape plus WILD_MORPH s of melting between them, with a soft glow.
+
+const WILD_ORDER := [Cfg.Shape.CIRCLE, Cfg.Shape.SQUARE, Cfg.Shape.TRIANGLE, Cfg.Shape.STAR]
+const WILD_HOLD := 1.4
+const WILD_MORPH := 0.8
+const WILD_RAYS := 48
+const WILD_BLOB := 0.3     # always this much rounder than the real shape, so it never passes for one
+const WILD_WOBBLE := 0.05
+
+
+static func wild_points(center: Vector2, r: float, t: float) -> PackedVector2Array:
+	var step := WILD_HOLD + WILD_MORPH
+	var k := fposmod(t, step * WILD_ORDER.size())
+	var i := floori(k / step)
+	var into := k - i * step
+	var w := 0.0 if into < WILD_HOLD else (into - WILD_HOLD) / WILD_MORPH
+	w = w * w * (3.0 - 2.0 * w)  # ease in and out
+	var a := _radial(WILD_ORDER[i], center, r)
+	var b := _radial(WILD_ORDER[(i + 1) % WILD_ORDER.size()], center, r)
+	var round_ := _radial(Cfg.Shape.CIRCLE, center, r * 0.95)
+	var out := PackedVector2Array()
+	for j in WILD_RAYS:
+		# A wobble so it never sits still: it is alive.
+		var wob := 1.0 + WILD_WOBBLE * sin(t * 3.0 + j * 0.9) * sin(t * 1.7 + j * 0.37)
+		var p := a[j].lerp(b[j], w).lerp(round_[j], WILD_BLOB)
+		out.append(center + (p - center) * wob)
+	return out
+
+
+## The shape's outline as WILD_RAYS points, one per ray from the centre, so any two
+## shapes line up point for point and can be blended.
+static func _radial(shape: int, center: Vector2, r: float) -> PackedVector2Array:
+	var poly := shape_points(shape, center, r)
+	var out := PackedVector2Array()
+	for j in WILD_RAYS:
+		var ang := -PI / 2 + TAU * j / WILD_RAYS
+		var d := Vector2(cos(ang), sin(ang))
+		var best := INF
+		for e in poly.size():
+			var hit = Geometry2D.segment_intersects_segment(center, center + d * r * 3.0, poly[e], poly[(e + 1) % poly.size()])
+			if hit != null:
+				best = minf(best, (hit as Vector2).distance_to(center))
+		out.append(center + d * (r if best == INF else best))
+	return out
+
+
+## A soft halo in the part's colour behind the wild shape, breathing slowly.
+static func _wild_glow(ci: CanvasItem, pts: PackedVector2Array, center: Vector2, color: int) -> void:
+	var t := time()
+	var col := Color.from_hsv(fposmod(t * 0.25, 1.0), 0.5, 1.0) if color == Cfg.Col.RAINBOW else Cfg.PART_COLORS[mini(color, 3)]
+	for ring in 4:
+		var grow := 1.08 + 0.07 * ring + 0.03 * sin(t * 2.2)
+		var halo := PackedVector2Array()
+		for p in pts:
+			halo.append(center + (p - center) * grow)
+		ci.draw_colored_polygon(halo, Color(col, 0.09 - 0.02 * ring))
