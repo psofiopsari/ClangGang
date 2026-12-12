@@ -1,0 +1,72 @@
+class_name BinZone
+extends Control
+## The bin: shows up only while a bench part is being dragged. Drop the part in to sell it
+## at its normal value. Hovering with a part shows what it sells for.
+
+var _hot := false          # a bench part is over it
+var _price := 0
+var _show := 0.0           # 0 hidden .. 1 shown (eases)
+
+
+func _init(px: int = 96) -> void:
+	custom_minimum_size = Vector2(px, px)
+	size = custom_minimum_size
+	mouse_filter = Control.MOUSE_FILTER_STOP
+	tooltip_text = " "
+
+
+func _process(delta: float) -> void:
+	var dragging := _dragging_bench_part()
+	_show = move_toward(_show, 1.0 if dragging else 0.0, delta * 8.0)
+	if not dragging or not get_global_rect().has_point(get_global_mouse_position()):
+		_hot = false
+	mouse_filter = Control.MOUSE_FILTER_STOP if _show > 0.0 else Control.MOUSE_FILTER_IGNORE
+	queue_redraw()
+
+
+func _dragging_bench_part() -> bool:
+	if not get_viewport().gui_is_dragging():
+		return false
+	var d: Variant = get_viewport().gui_get_drag_data()
+	return d is Dictionary and d.get("src", "") == "bench"
+
+
+func _draw() -> void:
+	if _show <= 0.0:
+		return
+	var a := _show
+	var r := Rect2(Vector2.ZERO, size).grow(-4)
+	var line := Cfg.BAD if _hot else Color("6a6478")
+	draw_rect(r, Color(0.42, 0.08, 0.08, 0.35 * a) if _hot else Color(0.1, 0.1, 0.13, 0.9 * a))
+	PartDraw._frame(self, r, Color(line, a), 2)
+	# A simple bin: lid, body with three slats.
+	var c := r.get_center() + Vector2(0, -8)
+	var body := Rect2(c.x - 16, c.y - 8, 32, 34)
+	var col := Color(Cfg.BAD if _hot else Cfg.MUTED, a)
+	var lift := -5.0 if _hot else 0.0
+	draw_rect(Rect2(c.x - 21, c.y - 16 + lift, 42, 5), col)
+	draw_rect(Rect2(c.x - 6, c.y - 21 + lift, 12, 5), col)
+	PartDraw._frame(self, body, col, 3)
+	for k in 3:
+		draw_rect(Rect2(body.position.x + 8 + k * 7, body.position.y + 7, 2, body.size.y - 14), col)
+	var font := get_theme_default_font()
+	var t := "Sell %d" % _price if _hot else "Bin"
+	var fs := 15
+	var w := font.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+	draw_string(font, Vector2(roundf(r.get_center().x - w * 0.5), r.end.y - 6), t, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(Cfg.GOLD if _hot else Cfg.MUTED, a))
+
+
+func _can_drop_data(_at: Vector2, data: Variant) -> bool:
+	var ok: bool = data is Dictionary and data.get("src", "") == "bench" and int(data.i) < Game.bench.size() and Game.bench[data.i] != null
+	_hot = ok
+	_price = (Game.bench[data.i] as Part).value() if ok else 0
+	return ok
+
+
+func _drop_data(_at: Vector2, data: Variant) -> void:
+	_hot = false
+	Game.bin_bench(int(data.i))
+
+
+func _get_tooltip(_at: Vector2) -> String:
+	return "Bin: drop a bench part here to sell it for its full value." if _show > 0.0 else ""

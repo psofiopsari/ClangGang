@@ -1,11 +1,13 @@
 class_name ShopOverlay
 extends Control
-## The shop that opens every N forges: 3 relics and 3 parts, a Close button.
+## The shop that opens every N forges: 3 relics and 3 parts, your bench with the bin, a
+## Peek button (hold, or hold Tab) and Close.
 
 var _cards: Dictionary = {}   # "relic:i" / "part:i" -> Control
 var _gold: Label
 var _bench: Label
 var _box: VBoxContainer
+var _peek := false      # held: the shop fades so you can see the shelf, bench and bin behind it
 
 
 func _init() -> void:
@@ -17,14 +19,17 @@ func _init() -> void:
 	add_child(dim)
 	var panel := PanelContainer.new()
 	panel.add_theme_stylebox_override("panel", Main.box(Color("14141a"), Color("5a4a2a"), 3, 28))
-	panel.position = Vector2(330, 120)
+	panel.position = Vector2(330, 80)
 	panel.custom_minimum_size = Vector2(1260, 0)
 	add_child(panel)
 	_box = VBoxContainer.new()
-	_box.add_theme_constant_override("separation", 18)
+	_box.add_theme_constant_override("separation", 14)
 	panel.add_child(_box)
 	Game.shop_opened.connect(_rebuild)
-	Game.shop_closed.connect(func() -> void: visible = false)
+	Game.shop_closed.connect(func() -> void:
+		visible = false
+		_peek = false
+		modulate.a = 1.0)
 	Game.changed.connect(_refresh)
 	Game.bench_changed.connect(_refresh)
 	Game.denied.connect(_on_denied)
@@ -39,6 +44,18 @@ func _rebuild() -> void:
 	var sp := Control.new()
 	sp.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	head.add_child(sp)
+	var peek := Button.new()
+	peek.text = "Peek (hold Tab)"
+	peek.focus_mode = Control.FOCUS_NONE
+	peek.custom_minimum_size = Vector2(220, 48)
+	peek.add_theme_font_size_override("font_size", 20)
+	peek.tooltip_text = "Hold to see the shelf behind the shop."
+	peek.button_down.connect(func() -> void: _peek = true)
+	peek.button_up.connect(func() -> void: _peek = false)
+	head.add_child(peek)
+	var gap := Control.new()
+	gap.custom_minimum_size = Vector2(24, 0)
+	head.add_child(gap)
 	_gold = Main.label("", 30, Cfg.GOLD)
 	head.add_child(_gold)
 	_box.add_child(head)
@@ -62,14 +79,25 @@ func _rebuild() -> void:
 		row2.add_child(c)
 		_cards["part:%d" % i] = c
 	_box.add_child(row2)
+	# Bottom row: your bench and the bin (usable here, to make room before buying), then Close.
+	var bottom := HBoxContainer.new()
+	var bv := VBoxContainer.new()
+	bv.add_theme_constant_override("separation", 8)
+	bv.add_child(Main.label("Your bench: drag a part into the bin to sell it", 18, Cfg.MUTED))
+	bv.add_child(BenchRow.new(88, 700))
+	bottom.add_child(bv)
+	var fill := Control.new()
+	fill.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	bottom.add_child(fill)
 	var close := Button.new()
 	close.text = "Close   (Esc)"
 	close.focus_mode = Control.FOCUS_NONE
 	close.custom_minimum_size = Vector2(260, 64)
 	close.add_theme_font_size_override("font_size", 26)
-	close.size_flags_horizontal = Control.SIZE_SHRINK_END
+	close.size_flags_vertical = Control.SIZE_SHRINK_END
 	close.pressed.connect(Game.close_shop)
-	_box.add_child(close)
+	bottom.add_child(close)
+	_box.add_child(bottom)
 	visible = true
 	_refresh()
 
@@ -155,6 +183,13 @@ func _refresh() -> void:
 func _on_denied(reason: String, where: String) -> void:
 	if _cards.has(where):
 		Main.shake(_cards[where])
+
+
+func _process(delta: float) -> void:
+	if not visible:
+		return
+	var held := _peek or Input.is_key_pressed(KEY_TAB)
+	modulate.a = move_toward(modulate.a, 0.06 if held else 1.0, delta * 9.0)
 
 
 func _unhandled_key_input(e: InputEvent) -> void:

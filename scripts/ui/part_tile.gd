@@ -151,13 +151,13 @@ func _make_custom_tooltip(_for_text: String) -> Object:
 				return TooltipCard.build({"title": "Empty spot", "color": Cfg.MUTED,
 					"sections": [[{"text": "Forge a single part into this spot."}]],
 					"controls": [["Click", "Forge a part · %s" % strike.get_slice("· ", 1)], ["Drag", "Drop a bench part here"]]})
-			return TooltipCard.build(TooltipCard.part_spec(p, [["Click", strike], ["Drag", "Save it on the bench"]]))
+			return TooltipCard.build(TooltipCard.part_spec(p, [["Click", strike], ["Drag", "To the bench · %s" % strike.get_slice("· ", 1)]]))
 		"bench":
 			if p == null:
 				return TooltipCard.build({"title": "Empty bench slot", "color": Cfg.MUTED,
 					"sections": [[{"text": "Keep one part here for later."}]],
 					"controls": [["Drag", "Drop a weapon part here to save it"]]})
-			return TooltipCard.build(TooltipCard.part_spec(p, [["Drag", "Onto a weapon part to swap"]]))
+			return TooltipCard.build(TooltipCard.part_spec(p, [["Drag", "Onto the weapon · %s" % strike.get_slice("· ", 1)], ["Drag", "Into the bin · sell for %d" % p.value()]]))
 		"shop":
 			if p != null:
 				return TooltipCard.build(TooltipCard.part_spec(p))
@@ -195,7 +195,7 @@ func _gui_input(e: InputEvent) -> void:
 
 
 func _get_drag_data(_at: Vector2) -> Variant:
-	if Game.shop_is_open or Game.is_won:
+	if Game.is_won or (Game.shop_is_open and role != "bench"):
 		return null
 	if role not in ["anvil", "bench"]:
 		return null
@@ -219,7 +219,7 @@ func _can_drop_data(_at: Vector2, data: Variant) -> bool:
 		"bench":
 			return data.src == "anvil" or (data.src == "bench" and data.i != index)
 		"anvil":
-			return Game.has_weapon() and data.src == "bench"
+			return Game.has_weapon() and data.src == "bench" and not Game.shop_is_open
 	return false
 
 

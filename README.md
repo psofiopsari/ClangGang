@@ -165,3 +165,16 @@ Player presses go through `Game.try_forge` / `try_strike` (`forge()` / `strike()
   4,100": its rarities and rare extras with the odds in effect). Fades after 2 s unless
   rarer than 1 in 1,000, then it stays in gold.
 - `data/slot_pool.json` was rebuilt with the wild shape (`tools/build_pool.gd`, about 4.5 min).
+
+## Strikes, bench, bin and shop peek (Handoff 2, step 3)
+- A STRIKE rerolls one part or MOVES a part to or from the bench (`Game._pay_strike`):
+  a free charge first, then gold. Each paid strike on the same weapon costs more:
+  `STRIKE_PRICES` 5, 7, 10, 14, then x`STRIKE_PRICE_GROWTH` 1.4 (20, 27, ...); a new forge
+  resets it (`paid_strikes`). Cheap Hands: each paid strike 3 less (at least 1).
+  Rearranging the bench itself is free.
+- The BENCH sits right under the Forge button (`BenchRow`); the right column is Chances
+  and Relics. Anvil tiles are 128 px.
+- The BIN (`BinZone`) appears at the end of the bench row while a bench part is dragged;
+  drop it in to sell the part at its full value (`Game.bin_bench`, signal `binned`).
+- SHOP: your bench and the bin are in the shop too (drag bench parts and bin them there,
+  to make room before buying). PEEK: hold the Peek button or Tab and the shop fades out.

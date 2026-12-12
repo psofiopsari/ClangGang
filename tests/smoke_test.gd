@@ -83,11 +83,12 @@ func _run() -> void:
 	_check("free strike 1", G.strike(0) and G.charges == 1 and G.gold == 10)
 	_check("a struck weapon is not a straight forge, but still pristine", not G.is_straight() and ShelfData.pristine(G.anvil))
 	_check("free strike 2", G.strike(1) and G.charges == 0)
-	_check("gold strike", G.strike(2) and G.gold == 10 - Cfg.STRIKE_GOLD)
+	_check("gold strike", G.strike(2) and G.gold == 10 - Cfg.strike_price(0))
 	G.gold = 1
 	_check("denied without gold", not G.strike(0) and G.gold == 1)
 	G._process(Cfg.CHARGE_REFILL + 0.01)
 	_check("charge refills", G.charges == 1)
+	_strikes_and_bin()
 	# Step 4: shelf
 	var S := Cfg.Shape
 	var C := Cfg.Col
@@ -119,7 +120,7 @@ func _run() -> void:
 	for r in Cfg.RELICS:
 		G.gain_relic(r.id)
 	_check("deep bench", G.bench.size() == Cfg.BENCH_START + Cfg.DEEP_BENCH_SLOTS)
-	_check("cheap hands", G.gold_strike_cost() == Cfg.CHEAP_HANDS_COST)
+	_check("cheap hands", G.gold_strike_cost() == Cfg.strike_price(G.paid_strikes, Cfg.CHEAP_HANDS_OFF))
 	_check("quick hands", is_equal_approx(G.refill_time(), Cfg.QUICK_HANDS_REFILL))
 	_forge([Part.make(S.CIRCLE, C.GREEN, 0), Part.make(S.SQUARE, C.YELLOW, 0), Part.make(S.SQUARE, C.BLUE, 0)])
 	G.charges = 2
@@ -410,3 +411,36 @@ func _chance_rules() -> void:
 			wilds += 1
 	_check("wild rolls about %s of parts (%d / 20000)" % [Cfg.pct0(Cfg.WILD_CHANCE), wilds], absf(wilds / 20000.0 - Cfg.WILD_CHANCE) < 0.005)
 	_check("one in: readable", G.one_in(1.0 / 4123.0) == "4,100" and G.one_in(1.0 / 2.0e6) == "2 million")
+
+
+## Handoff 2 step 3: rising strike prices, bench moves as strikes, the bin.
+func _strikes_and_bin() -> void:
+	var S := Cfg.Shape
+	var C := Cfg.Col
+	var keep_bench: Array = G.bench.duplicate()
+	_check("strike prices rise: %s" % str(Cfg.strike_prices(6)), Cfg.strike_prices(4) == [5, 7, 10, 14] and Cfg.strike_price(4) > 14)
+	_forge([Part.make(S.CIRCLE, C.RED, 0), Part.make(S.SQUARE, C.RED, 0), Part.make(S.SQUARE, C.BLUE, 0)])
+	G.charges = 0
+	G.gold = 100
+	var paid := 0
+	for i in 3:
+		paid += Cfg.strike_price(i)
+		G.strike(0)
+	_check("three paid strikes cost %d" % paid, G.gold == 100 - paid and G.paid_strikes == 3)
+	_forge()
+	_check("a new forge resets the price", G.paid_strikes == 0 and G.gold_strike_cost() == Cfg.strike_price(0))
+	G.bench = [null]
+	G.charges = 1
+	_check("moving to the bench is a strike (free charge)", G.anvil_to_bench(0, 0) and G.charges == 0)
+	var g: int = G.gold
+	_check("moving back costs gold when out of charges", G.bench_to_anvil(0, 0) and G.gold == g - Cfg.strike_price(0))
+	G.gold = 0
+	G.anvil_to_bench(1, 0) # denied: no charge, no gold
+	_check("no gold, no move", G.bench[0] == null and G.anvil[1] != null)
+	G.bench = [Part.make(S.STAR, C.RAINBOW, 3)]
+	var v: int = (G.bench[0] as Part).value()
+	G.open_shop()
+	_check("the bin sells a bench part at full value (%d), even in the shop" % v, G.bin_bench(0) and G.gold == v and G.bench[0] == null)
+	G.close_shop()
+	G.bench = keep_bench
+	G.bench_changed.emit()

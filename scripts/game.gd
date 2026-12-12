@@ -21,6 +21,7 @@ signal stage_cleared(stage: int, bonus: int)
 signal slot_paid(slot: int, amount: int)
 signal fit_warned            # a press that would throw away a fitting weapon was held back
 signal stage_started(stage: int)
+signal binned(slot: int, amount: int)
 
 var seed_value := 0
 var rng_forge := RandomNumberGenerator.new()
@@ -42,6 +43,7 @@ var timing := false
 
 var anvil: Array = []            # [] = nothing on the anvil, else 3 entries (Part or null)
 var anvil_struck := false       # a strike or bench move touched this weapon (not a straight forge)
+var paid_strikes := 0           # gold strikes on this weapon (each one costs more); 0 after a forge
 var cooldown_left := 0.0
 var charges := 0
 var charge_progress := 0.0       # seconds toward the next free charge
@@ -144,8 +146,28 @@ func refill_time() -> float:
 	return Cfg.QUICK_HANDS_REFILL if has_relic(&"quick_hands") else Cfg.CHARGE_REFILL
 
 
+## The gold price of the next paid strike on this weapon (rises with each one).
 func gold_strike_cost() -> int:
-	return Cfg.CHEAP_HANDS_COST if has_relic(&"cheap_hands") else Cfg.STRIKE_GOLD
+	return Cfg.strike_price(paid_strikes, Cfg.CHEAP_HANDS_OFF if has_relic(&"cheap_hands") else 0)
+
+
+## Pay for one strike: a free charge, else gold at the rising price. False (and a "Not
+## enough gold" denial at `where`) when neither is there.
+func _pay_strike(where: String) -> bool:
+	if charges > 0:
+		if charges >= max_charges():
+			charge_progress = 0.0
+		charges -= 1
+		return true
+	var cost := gold_strike_cost()
+	if gold >= cost:
+		gold -= cost
+		paid_strikes += 1
+		paid.emit(cost)
+		return true
+	Sfx.denied()
+	denied.emit("Not enough gold", where)
+	return false
 
 
 func strike_text() -> String:
@@ -228,6 +250,7 @@ func forge(forced: Array = []) -> bool:
 	else:
 		anvil = forced
 	anvil_struck = false
+	paid_strikes = 0
 	Sfx.forge()
 	var best := 0
 	var special := false
@@ -305,15 +328,7 @@ func _guard_ok() -> bool:
 func strike(pos: int) -> bool:
 	if not has_weapon() or is_won or stage_done or shop_is_open:
 		return false
-	if charges > 0:
-		if charges >= max_charges():
-			charge_progress = 0.0
-		charges -= 1
-	elif gold >= gold_strike_cost():
-		gold -= gold_strike_cost()
-	else:
-		Sfx.denied()
-		denied.emit("Not enough gold", "anvil:%d" % pos)
+	if not _pay_strike("anvil:%d" % pos):
 		return false
 	var old: Part = anvil[pos]
 	var p := Roller.roll_part(rng_forge, mods())
@@ -617,6 +632,9 @@ func anvil_to_bench(pos: int, b: int) -> bool:
 		Sfx.denied()
 		denied.emit("Only shop parts go on the bench", "bench:%d" % b)
 		return false
+	# Moving a part to the bench is a strike.
+	if not _pay_strike("bench:%d" % b):
+		return false
 	var old: Part = bench[b]
 	p.benched = true
 	anvil_struck = true
@@ -635,6 +653,9 @@ func anvil_to_bench(pos: int, b: int) -> bool:
 func bench_to_anvil(b: int, pos: int) -> bool:
 	if not has_weapon() or bench[b] == null or shop_is_open:
 		return false
+	# Moving a part from the bench onto the weapon is a strike.
+	if not _pay_strike("bench:%d" % b):
+		return false
 	var old: Part = anvil[pos]
 	anvil[pos] = bench[b]
 	anvil_struck = true
@@ -652,6 +673,23 @@ func bench_to_anvil(b: int, pos: int) -> bool:
 	return true
 
 
+## Drag a bench part into the bin: sell it at its normal value. Works while the shop is
+## open too, so a full bench never locks you out of buying.
+func bin_bench(b: int) -> bool:
+	if b < 0 or b >= bench.size() or bench[b] == null or is_won:
+		return false
+	var price := (bench[b] as Part).value()
+	bench[b] = null
+	gold += price
+	Sfx.sell()
+	sold.emit(price)
+	binned.emit(b, price)
+	bench_changed.emit()
+	changed.emit()
+	return true
+
+
+## Rearrange the bench (free: nothing leaves or joins the weapon).
 func bench_move(a: int, b: int) -> void:
 	if a == b:
 		return

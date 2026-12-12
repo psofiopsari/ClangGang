@@ -1,7 +1,7 @@
 class_name Main
 extends Control
 ## Builds the screen in three panels: the shelf (this stage's pyramid) on the left; the
-## stats bar, anvil and forge in the centre; bench, live chances and relics on the right.
+## stats bar, anvil, forge and bench in the centre; live chances and relics on the right.
 ## Overlays: shop, stage cleared, win, debug (F1).
 
 const SCREEN := Vector2(1920, 1080)
@@ -22,8 +22,8 @@ var _stage_title: Label
 var _filled: Label
 var _pristine_tag: Label
 var _anvil_tiles: Array[PartTile] = []
-var _bench_row: HBoxContainer
-var _bench_tiles: Array[PartTile] = []
+var _bench: BenchRow
+var _bench_tip: Label
 var _relic_row: HFlowContainer
 var _forge_btn: ForgeButton
 var _fx: Control
@@ -75,14 +75,12 @@ func _ready() -> void:
 	Game.slot_paid.connect(_on_slot_paid)
 	Game.paid.connect(_on_paid)
 	Game.denied.connect(_on_denied)
-	Game.bench_changed.connect(_rebuild_bench)
 	Game.relic_gained.connect(func(_id: StringName) -> void: _rebuild_relics())
 	Game.changed.connect(_on_changed)
 	Game.forged.connect(func(_w: Array) -> void:
 		for i in 3:
 			_celebrate(i, i * PartTile.POP_STAGGER))
 	Game.struck.connect(func(pos: int) -> void: _celebrate(pos, 0.0))
-	_rebuild_bench()
 	_rebuild_relics()
 	_on_changed()
 
@@ -225,35 +223,45 @@ func _build_centre() -> void:
 
 	# The anvil.
 	var top := CENTRE.position.y + 112
-	_panel(Rect2(CENTRE.position.x, top, CENTRE.size.x, 560))
+	_panel(Rect2(CENTRE.position.x, top, CENTRE.size.x, 470))
 	var h := Ui.heading("Anvil")
 	_place(h, Vector2(CENTRE.position.x + 22, top + 16))
 	_pristine_tag = _place(label("", 15, Ui.PRISTINE), Vector2(CENTRE.position.x + 200, top + 22)) as Label
 	_pristine_tag.size = Vector2(CENTRE.size.x - 222, 24)
 	_pristine_tag.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	var tile := 150
+	var tile := 128
 	for i in 3:
 		var t := PartTile.new("anvil", i, tile)
-		t.position = Vector2(cx - tile * 0.5, top + 64 + i * (tile + 12))
+		t.position = Vector2(cx - tile * 0.5, top + 54 + i * (tile + 10))
 		add_child(t)
 		_anvil_tiles.append(t)
 
-	_hint = _place(label("", 19, Cfg.TEXT), Vector2(CENTRE.position.x + 8, top + 576)) as Label
-	_hint.size = Vector2(CENTRE.size.x - 16, 52)
+	_hint = _place(label("", 19, Cfg.TEXT), Vector2(CENTRE.position.x + 8, top + 478)) as Label
+	_hint.size = Vector2(CENTRE.size.x - 16, 48)
 	_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	var meter := ChargeMeter.new()
-	meter.position = Vector2(cx - 170, top + 636)
+	meter.position = Vector2(cx - 170, top + 526)
 	add_child(meter)
 	_forge_btn = ForgeButton.new()
 	add_child(_forge_btn)
 	_forge_btn.size = _forge_btn.custom_minimum_size
-	_forge_btn.set_base(Vector2(cx - _forge_btn.size.x * 0.5, top + 694))
+	_forge_btn.set_base(Vector2(cx - _forge_btn.size.x * 0.5, top + 576))
 	var odds_line := OddsLine.new()
-	odds_line.position = Vector2(CENTRE.position.x, top + 812)
+	odds_line.position = Vector2(CENTRE.position.x, top + 698)
+	# The bench sits right under the forge, so dragging parts is a short move; the bin
+	# appears at its end while a bench part is dragged.
+	_bench = BenchRow.new(96, CENTRE.size.x - 32)
+	_bench.centre_x = cx
+	_bench.position = Vector2(CENTRE.position.x + 16, top + 734)
+	add_child(_bench)
+	_bench_tip = label("Bench: each move to or from it is a strike.", 14, Cfg.MUTED)
+	_bench_tip.size = Vector2(CENTRE.size.x, 20)
+	_bench_tip.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_place(_bench_tip, Vector2(CENTRE.position.x, top + 836))
 	odds_line.size = Vector2(CENTRE.size.x, 22)
 	add_child(odds_line)
-	_toast = _place(label("", 22, Cfg.BAD), Vector2(CENTRE.position.x, top + 840)) as Label
+	_toast = _place(label("", 22, Cfg.BAD), Vector2(CENTRE.position.x, top + 828)) as Label
 	_toast.size = Vector2(CENTRE.size.x, 32)
 	_toast.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	var help := label("Click a part to strike it  ·  Drag parts to and from the bench\nSpace forge   Enter continue   M mute   F1 debug   F11 fullscreen", 14, Cfg.MUTED)
@@ -265,16 +273,11 @@ func _build_centre() -> void:
 func _build_right() -> void:
 	_panel(RIGHT)
 	var x := RIGHT.position.x + 24
-	_place(Ui.heading("Bench", "Drag a part here to save it. Drag it back onto a weapon part to swap."), Vector2(x, RIGHT.position.y + 18))
-	_bench_row = HBoxContainer.new()
-	_bench_row.add_theme_constant_override("separation", 14)
-	_bench_row.position = Vector2(x, RIGHT.position.y + 92)
-	add_child(_bench_row)
-	_place(Ui.heading("Chances", "For each part of a forge. Relics change them live; hover a line."), Vector2(x, RIGHT.position.y + 278))
-	_place(OddsPanel.new(), Vector2(x, RIGHT.position.y + 340))
-	_place(Ui.heading("Relics", "They change the rules. Hover one to read it."), Vector2(x, RIGHT.position.y + 622))
+	_place(Ui.heading("Chances", "For each part of a forge. Relics change them live; hover a line."), Vector2(x, RIGHT.position.y + 18))
+	_place(OddsPanel.new(), Vector2(x, RIGHT.position.y + 80))
+	_place(Ui.heading("Relics", "They change the rules. Hover one to read it."), Vector2(x, RIGHT.position.y + 360))
 	_relic_row = HFlowContainer.new()
-	_relic_row.position = Vector2(x, RIGHT.position.y + 694)
+	_relic_row.position = Vector2(x, RIGHT.position.y + 432)
 	_relic_row.size = Vector2(RIGHT.size.x - 48, 60)
 	_relic_row.add_theme_constant_override("h_separation", 10)
 	add_child(_relic_row)
@@ -282,16 +285,6 @@ func _build_right() -> void:
 	_seed.size = Vector2(140, 20)
 	_seed.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 
-
-func _rebuild_bench() -> void:
-	for c in _bench_row.get_children():
-		_bench_row.remove_child(c)
-		c.queue_free()
-	_bench_tiles.clear()
-	for i in Game.bench.size():
-		var t := PartTile.new("bench", i, 150)
-		_bench_row.add_child(t)
-		_bench_tiles.append(t)
 
 
 func _rebuild_relics() -> void:
@@ -314,8 +307,6 @@ func _on_changed() -> void:
 		return
 	if _shelf_slots.size() != Game.shelf.size():
 		_build_slots()
-	if _bench_tiles.size() != Game.bench.size():
-		_rebuild_bench()
 	if _relic_row.get_child_count() != maxi(1, Game.relics.size()):
 		_rebuild_relics()
 	_stage_title.text = "STAGE %d" % Game.stage
@@ -376,6 +367,7 @@ func _process(delta: float) -> void:
 	if _toast_t > 0.0:
 		_toast_t -= delta
 		_toast.modulate.a = clampf(_toast_t / 0.4, 0.0, 1.0)
+	_bench_tip.visible = _toast_t <= 0.0
 
 
 func _gold_pos() -> Vector2:
@@ -449,8 +441,8 @@ func _on_denied(reason: String, where: String) -> void:
 		Main.shake(_gold)
 	elif where.begins_with("bench:"):
 		var i := int(where.get_slice(":", 1))
-		if i < _bench_tiles.size():
-			_bench_tiles[i].shake()
+		if i < _bench.tiles.size():
+			_bench.tiles[i].shake()
 
 
 func _unhandled_input(e: InputEvent) -> void:

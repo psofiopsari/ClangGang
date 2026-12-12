@@ -14,7 +14,7 @@ func _process(_d: float) -> void:
 
 
 func _get_tooltip(_at: Vector2) -> String:
-	return "Free strikes: %d / %d\nRefill 1 every %s s\nAfter that, a strike costs %d gold." % [
+	return "Free strikes: %d / %d\nRefill 1 every %s s\nAfter that, a strike costs %d gold, more for each paid strike on this weapon." % [
 		Game.charges, Game.max_charges(), Cfg.num(Game.refill_time()), Game.gold_strike_cost()]
 
 
@@ -40,5 +40,5 @@ func _make_custom_tooltip(_for_text: String) -> Object:
 			{"row": ["Charges", "%d / %d" % [Game.charges, Game.max_charges()], Cfg.GOOD]},
 			{"row": ["Next charge", next, Cfg.TEXT]},
 			{"sub": ["Refills", "1 every %s s" % Cfg.num(Game.refill_time())]},
-		], [{"text": "A strike rerolls one part of the weapon.", "color": TooltipCard.SUB}, {"text": "With no charges left, a strike costs %d gold." % Game.gold_strike_cost(), "color": TooltipCard.SUB}]],
+		], [{"text": "A strike rerolls one part, or moves a part to or from the bench.", "color": TooltipCard.SUB}, {"text": "With no charges left, the next strike costs %d gold; each paid strike on the same weapon costs more (%s ...). A new forge resets it." % [Game.gold_strike_cost(), ", ".join(PackedStringArray(Cfg.strike_prices(5, Cfg.CHEAP_HANDS_OFF if Game.has_relic(&"cheap_hands") else 0).map(func(n: int) -> String: return str(n))))], "color": TooltipCard.SUB}]],
 		"controls": [["Click", "A part on the anvil to strike it"]]})

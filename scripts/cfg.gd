@@ -38,7 +38,11 @@ const VALUE_SCALE := 1.0
 const FORGE_COOLDOWN := 0.7
 const FREE_CHARGES := 2
 const CHARGE_REFILL := 10.0          # seconds per free charge
-const STRIKE_GOLD := 5
+# A strike rerolls one part or moves a part to or from the bench. Free charges first; then
+# gold, and each paid strike on the same weapon costs more than the last: STRIKE_PRICES,
+# then x STRIKE_PRICE_GROWTH each (placeholders). The price resets with a new forge.
+const STRIKE_PRICES: Array[int] = [5, 7, 10, 14]
+const STRIKE_PRICE_GROWTH := 1.4
 
 # --- Bench ---------------------------------------------------------------
 const BENCH_START := 1
@@ -63,7 +67,7 @@ const ODDS_SAMPLES := 60000
 # --- Relics --------------------------------------------------------------
 const LUCKY_ANVIL_EVERY := 3
 const ECHO_CHANCE := 0.3
-const CHEAP_HANDS_COST := 2
+const CHEAP_HANDS_OFF := 3            # each paid strike costs 3 less (at least 1)
 const QUICK_HANDS_REFILL := 5.0
 const DEEP_BENCH_SLOTS := 1
 const STAR_SEEKER_POINTS := 0.05     # star chance +5 points, the other shapes shrink
@@ -109,7 +113,7 @@ static func relic_text(id: StringName) -> String:
 		&"echo":
 			return "After a strike, each neighbouring part has a %d%% chance to copy its colour." % roundi(ECHO_CHANCE * 100)
 		&"cheap_hands":
-			return "Gold strikes cost %d gold (was %d)." % [CHEAP_HANDS_COST, STRIKE_GOLD]
+			return "Paid strikes cost %d gold less (at least 1): %s." % [CHEAP_HANDS_OFF, ", ".join(PackedStringArray(strike_prices(5, CHEAP_HANDS_OFF).map(func(n: int) -> String: return str(n))))]
 		&"quick_hands":
 			return "Free charges refill every %s s (was %s s)." % [num(QUICK_HANDS_REFILL), num(CHARGE_REFILL)]
 		&"deep_bench":
@@ -135,6 +139,22 @@ static func relic_text(id: StringName) -> String:
 		&"hot_iron":
 			return "The forge is ready again in %s s (was %s s)." % [num(HOT_IRON_COOLDOWN), num(FORGE_COOLDOWN)]
 	return ""
+
+
+## The first `n` paid-strike prices on one weapon, less `off` (Cheap Hands), at least 1.
+static func strike_prices(n: int, off: int = 0) -> Array[int]:
+	var out: Array[int] = []
+	for i in n:
+		out.append(strike_price(i, off))
+	return out
+
+
+## The price of the paid strike number `i` (0 = first) on one weapon.
+static func strike_price(i: int, off: int = 0) -> int:
+	var p: float = STRIKE_PRICES[mini(i, STRIKE_PRICES.size() - 1)]
+	for k in maxi(0, i - STRIKE_PRICES.size() + 1):
+		p *= STRIKE_PRICE_GROWTH
+	return maxi(1, roundi(p) - off)
 
 
 static func ordinal(n: int) -> String:
