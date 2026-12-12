@@ -13,6 +13,7 @@ func _initialize() -> void:
 	await process_frame
 	await process_frame
 	G = root.get_node("Game")
+	G.odds_in_background = false
 	var t0 := Time.get_ticks_msec()
 	G.new_run(7)
 	G.set_shelf(ShelfData.default_shelf())

@@ -50,6 +50,13 @@ var shop_parts: Array[Dictionary] = []    # {part, price, sold}
 var is_won := false
 var fitting: Array[int] = []
 
+## Slot chances: worked out on a background thread when relics change them, cached
+## by slot and relic set. Tests turn the thread off to read results at once.
+var odds_in_background := true
+var _odds_cache: Dictionary = {}     # "conds|mods" -> chance
+var _odds_job := 0
+var _odds_task := -1
+
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
@@ -360,17 +367,20 @@ func next_stage() -> void:
 
 func _deal_stage() -> void:
 	var defs := Stages.generate(stage, rng_stage)
-	set_shelf(defs)
+	set_shelf(defs, true)
 	stage_started.emit(stage)
 
 
 ## Put these slot definitions on the shelf (tests use fixed ones).
-func set_shelf(defs: Array) -> void:
+func set_shelf(defs: Array, background := false) -> void:
 	shelf = []
 	for d: Dictionary in defs:
 		shelf.append({"def": d, "text": ShelfData.text_of(d), "weapon": null, "odds": 0.0})
 	fitting = []
-	compute_odds()
+	if background:
+		refresh_odds()
+	else:
+		compute_odds()
 	_anvil_changed()
 
 
@@ -402,8 +412,74 @@ func compute_odds() -> void:
 	var m := mods()
 	var outcomes := Odds.part_outcomes(m)
 	for s in shelf:
-		s.odds = Odds.slot_odds(s.def.conds, m, outcomes)
+		var key := _odds_key(s.def.conds, m)
+		if not _odds_cache.has(key):
+			_odds_cache[key] = Odds.slot_odds(s.def.conds, m, outcomes)
+		s.odds = _odds_cache[key]
 	odds_changed.emit()
+
+
+func _odds_key(conds: Array, m: Dictionary) -> String:
+	return JSON.stringify(conds) + "|" + JSON.stringify(m)
+
+
+## The same as compute_odds without freezing the game: known chances (the slot pool's,
+## or cached) show at once; the rest are worked out on a thread. Until they arrive a
+## slot keeps its old number (or the pool's chance without relics).
+func refresh_odds() -> void:
+	if not odds_in_background:
+		compute_odds()
+		return
+	var m := mods()
+	var base := Roller.default_mods()
+	var todo: Array = []
+	for s in shelf:
+		if s.def.has("odds"):
+			_odds_cache[_odds_key(s.def.conds, base)] = float(s.def.odds)
+			if s.odds <= 0.0:
+				s.odds = float(s.def.odds)
+		var key := _odds_key(s.def.conds, m)
+		if _odds_cache.has(key):
+			s.odds = _odds_cache[key]
+		elif not todo.has(s.def.conds):
+			todo.append(s.def.conds)
+	odds_changed.emit()
+	if todo.is_empty():
+		return
+	_odds_job += 1
+	var job := _odds_job
+	_wait_odds_task()
+	_odds_task = WorkerThreadPool.add_task(func() -> void:
+		var outcomes := Odds.part_outcomes(m)
+		var res: Array = []
+		for c in todo:
+			res.append(Odds.slot_odds(c, m, outcomes))
+		_apply_odds.call_deferred(job, m, todo, res))
+
+
+func _apply_odds(job: int, m: Dictionary, todo: Array, res: Array) -> void:
+	_wait_odds_task()
+	for i in todo.size():
+		_odds_cache[_odds_key(todo[i], m)] = res[i]
+	if job != _odds_job:
+		return
+	var now := mods()
+	for s in shelf:
+		var key := _odds_key(s.def.conds, now)
+		if _odds_cache.has(key):
+			s.odds = _odds_cache[key]
+	odds_changed.emit()
+	changed.emit()
+
+
+func _wait_odds_task() -> void:
+	if _odds_task >= 0:
+		WorkerThreadPool.wait_for_task_completion(_odds_task)
+		_odds_task = -1
+
+
+func _exit_tree() -> void:
+	_wait_odds_task()
 
 
 func odds_text(p: float) -> String:
@@ -554,7 +630,7 @@ func gain_relic(id: StringName) -> void:
 			if not o.sold:
 				o.price = shop_cost(o.price)
 	if Cfg.relic(id).get("odds", false):
-		compute_odds()
+		refresh_odds()
 	relic_gained.emit(id)
 	changed.emit()
 

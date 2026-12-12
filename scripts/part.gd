@@ -66,7 +66,10 @@ func rainbow_count() -> int:
 
 
 func value() -> int:
-	return Part.value_of(rare_chance())
+	var v := Part.value_of(rare_chance())
+	# A shop part sells for at most SHOP_VALUE_MAX, so its price stays in reach
+	# and it never sells for more than it cost.
+	return mini(v, Cfg.SHOP_VALUE_MAX) if from_shop else v
 
 
 ## How rare a part this good is (rarity, star, rainbow, double), at the base odds:

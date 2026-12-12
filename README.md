@@ -108,3 +108,15 @@ Prism), plus:
 None of the new ones change what a forge rolls, so the shown chances stay exact.
 With more than 9 relics the badges shrink to fit two rows. The debug panel (F1) can
 give any relic, or all of them.
+
+## Performance
+
+Working out a shelf's chances takes 0.5 s (1.4 s with Lucky Anvil), which used to freeze
+the game on a new stage and on buying Lucky Anvil, Star Seeker or Prism. Now
+(`Game.refresh_odds`): a new stage shows the slot pool's stored chances at once; when
+relics change them, the work runs on a background thread and the numbers update about
+2 s later; results are cached per slot and relic set. Tests set `odds_in_background =
+false`. `tests/perf_probe.gd` times it.
+
+A part bought in the shop sells for at most 60 gold (`SHOP_VALUE_MAX`), so shop prices
+top out at 240 and a shop part never resells for more than it cost.

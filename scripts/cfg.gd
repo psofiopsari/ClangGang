@@ -40,6 +40,7 @@ const SHOP_RELICS := 3
 const SHOP_PARTS := 3
 const SHOP_PRICE_MULT := 4          # a shop part costs 4x what it sells for
 const SHOP_PRICE_MIN := 6
+const SHOP_VALUE_MAX := 60           # a shop part sells for at most 60, so it costs at most 240
 const SHOP_RARITY_WEIGHTS: Array[float] = [30.0, 30.0, 22.0, 11.5, 6.0, 0.5]
 const SHOP_STAR_CHANCE := 0.15
 const SHOP_RAINBOW_CHANCE := 0.12

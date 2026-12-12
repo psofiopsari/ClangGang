@@ -91,7 +91,7 @@ static func generate(stage: int, rng: RandomNumberGenerator) -> Array[Dictionary
 			for c: Dictionary in pick.conds:
 				used_keys.append(JSON.stringify(c))
 				used_types.append(c.t)
-			out.append({"conds": pick.conds, "pristine": pristine, "band": b})
+			out.append({"conds": pick.conds, "pristine": pristine, "band": b, "odds": pick.odds})
 	return out
 
 
