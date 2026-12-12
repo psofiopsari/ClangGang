@@ -76,13 +76,15 @@ func _run() -> void:
 		total += Odds.part_chance(o[0], G.mods())
 	_check("every part's chance adds up to 100%% (%.6f)" % total, absf(total - 1.0) < 1e-9)
 	print("    ", Odds.chance_text(Part.make(0, 0, 0), G.mods()))
-	# Step 3: rerolls
+	# Step 3: strikes
+	_check("a fresh weapon is a straight forge", G.is_straight())
 	G.gold = 10
-	_check("free reroll 1", G.reroll(0) and G.charges == 1 and G.gold == 10)
-	_check("free reroll 2", G.reroll(1) and G.charges == 0)
-	_check("gold reroll", G.reroll(2) and G.gold == 10 - Cfg.REROLL_GOLD)
+	_check("free strike 1", G.strike(0) and G.charges == 1 and G.gold == 10)
+	_check("a struck weapon is not a straight forge, but still pristine", not G.is_straight() and ShelfData.pristine(G.anvil))
+	_check("free strike 2", G.strike(1) and G.charges == 0)
+	_check("gold strike", G.strike(2) and G.gold == 10 - Cfg.STRIKE_GOLD)
 	G.gold = 1
-	_check("denied without gold", not G.reroll(0) and G.gold == 1)
+	_check("denied without gold", not G.strike(0) and G.gold == 1)
 	G._process(Cfg.CHARGE_REFILL + 0.01)
 	_check("charge refills", G.charges == 1)
 	# Step 4: shelf
@@ -116,11 +118,11 @@ func _run() -> void:
 	for r in Cfg.RELICS:
 		G.gain_relic(r.id)
 	_check("deep bench", G.bench.size() == Cfg.BENCH_START + Cfg.DEEP_BENCH_SLOTS)
-	_check("cheap hands", G.gold_reroll_cost() == Cfg.CHEAP_HANDS_COST)
+	_check("cheap hands", G.gold_strike_cost() == Cfg.CHEAP_HANDS_COST)
 	_check("quick hands", is_equal_approx(G.refill_time(), Cfg.QUICK_HANDS_REFILL))
 	_forge([Part.make(S.CIRCLE, C.GREEN, 0), Part.make(S.SQUARE, C.YELLOW, 0), Part.make(S.SQUARE, C.BLUE, 0)])
 	G.charges = 2
-	G.reroll(1)
+	G.strike(1)
 	_check("dye lock keeps colour", (G.anvil[1] as Part).color == C.YELLOW)
 	var lucky := true
 	var rng := RandomNumberGenerator.new()
@@ -171,7 +173,7 @@ func _stage_screenshot(path: String) -> void:
 	var main: Control = root.get_node("Main")
 	var TC = load("res://scripts/ui/tooltip_card.gd")
 	var tips: Array = [
-		[TC.part_spec(G.anvil[0], [["Click", "Reroll · free"], ["Drag", "Save it on the bench"]]), Vector2(1256, 330)],
+		[TC.part_spec(G.anvil[0], [["Click", "Strike · free"], ["Drag", "Save it on the bench"]]), Vector2(1256, 330)],
 	]
 	for tip in tips:
 		var panel := PanelContainer.new()
@@ -268,8 +270,8 @@ func _stages() -> void:
 	G.bench_to_anvil(0, 1)
 	_check("a part back from the bench is not pristine", not ShelfData.pristine(G.anvil) and not G.slot_fits(0) and G.slot_needs_pristine(0) and G.slot_fits(1))
 	G.charges = 2
-	G.reroll(1)
-	_check("rerolling the benched part makes it pristine again", ShelfData.pristine(G.anvil) and G.slot_fits(0))
+	G.strike(1)
+	_check("striking the benched part makes it pristine again", ShelfData.pristine(G.anvil) and G.slot_fits(0))
 	# Clearing a stage
 	var g0: int = G.gold
 	var pays: int = G.shelf[0].gold + G.shelf[1].gold
@@ -290,22 +292,22 @@ func _stages() -> void:
 func _new_relics() -> void:
 	var S := Cfg.Shape
 	var C := Cfg.Col
-	_check("third hand: +1 free reroll", G.max_charges() == Cfg.FREE_CHARGES + Cfg.THIRD_HAND_CHARGES)
+	_check("third hand: +1 free strike", G.max_charges() == Cfg.FREE_CHARGES + Cfg.THIRD_HAND_CHARGES)
 	_check("hot iron: faster forge", is_equal_approx(G.forge_cooldown(), Cfg.HOT_IRON_COOLDOWN))
 	_check("shop bell: shop every %d" % Cfg.SHOP_BELL_EVERY, G.shop_every() == Cfg.SHOP_BELL_EVERY)
 	_check("haggler: cheaper shop", G.shop_cost(40) == 30)
-	# Mould + Whetstone: a reroll keeps the shape and never drops rarity.
+	# Mould + Whetstone: a strike keeps the shape and never drops rarity.
 	var kept := true
 	for k in 40:
 		if G.shop_is_open:
 			G.close_shop()
 		_forge([Part.make(S.TRIANGLE, C.GREEN, 0), Part.make(S.SQUARE, C.YELLOW, Cfg.Rarity.EPIC), Part.make(S.CIRCLE, C.BLUE, 0)])
 		G.charges = 1
-		G.reroll(1)
+		G.strike(1)
 		var p: Part = G.anvil[1]
 		kept = kept and p.shape == S.SQUARE and p.rarity >= Cfg.Rarity.EPIC
 	_check("mould keeps shape, whetstone keeps rarity", kept)
-	# Showcase + Second Wind: placing pays the sell value and refills free rerolls.
+	# Showcase + Second Wind: placing pays the sell value and refills free strikes.
 	if G.shop_is_open:
 		G.close_shop()
 	G.set_shelf(ShelfData.default_shelf())
@@ -323,7 +325,7 @@ func _new_relics() -> void:
 	if slot >= 0:
 		G.place(slot)
 		_check("showcase pays %d on placing (with the slot gold)" % price, G.gold == before + price)
-		_check("second wind refills rerolls", G.charges == G.max_charges())
+		_check("second wind refills strikes", G.charges == G.max_charges())
 	# Shop Bell: the shop opens after 7 forges.
 	if G.shop_is_open:
 		G.close_shop()
@@ -362,8 +364,8 @@ func _safety() -> void:
 	_forge([Part.make(S.CIRCLE, C.RED, 0), Part.make(S.SQUARE, C.RED, 0), Part.make(S.SQUARE, C.BLUE, 0)])
 	G._fit_pause_until = 0
 	G.charges = 2
-	_check("a reroll on a fitting weapon warns first", not G.try_reroll(0) and (G.anvil[0] as Part).shape == S.CIRCLE)
-	_check("then rerolls", G.try_reroll(0))
+	_check("a strike on a fitting weapon warns first", not G.try_strike(0) and (G.anvil[0] as Part).shape == S.CIRCLE)
+	_check("then strikes", G.try_strike(0))
 	_forge([Part.make(S.SQUARE, C.RED, 0), Part.make(S.SQUARE, C.RED, 0), Part.make(S.SQUARE, C.BLUE, 0)])
 	G.cooldown_left = 0.0
 	_check("no fit: presses go straight through", G.fitting.is_empty() and G.try_forge())

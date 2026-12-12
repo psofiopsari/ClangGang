@@ -99,7 +99,7 @@ func _make_custom_tooltip(_for_text: String) -> Object:
 	var odds: Array = [
 		{"row": ["Chance each forge", Odds.pct(s.odds), Ui.difficulty_color(s.odds)]},
 		{"sub": ["Roughly", Game.odds_text(s.odds).replace(" per forge", "").replace("about ", "")]},
-		{"text": "Counted before rerolls" + (", with your relics." if _odds_relics() else "."), "color": TooltipCard.SUB},
+		{"text": "Counted before strikes" + (", with your relics." if _odds_relics() else "."), "color": TooltipCard.SUB},
 	]
 	var sections: Array = [odds]
 	sections.append([{"row": ["Pays when filled", "%d gold" % s.get("gold", 0), Cfg.GOLD]},
@@ -107,7 +107,7 @@ func _make_custom_tooltip(_for_text: String) -> Object:
 	if _pristine():
 		sections.append([
 			{"row": ["Pristine", "required", Ui.PRISTINE]},
-			{"text": "The weapon must come straight from the forge. Rerolls are fine; bench and shop parts don't count.", "color": TooltipCard.SUB},
+			{"text": "No bench or shop parts in the weapon. Strikes are fine.", "color": TooltipCard.SUB},
 			{"text": "A new forge is always Pristine, so its chance is the same %s." % Odds.pct(s.odds), "color": TooltipCard.SUB},
 		])
 	sections.append([status])

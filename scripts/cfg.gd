@@ -24,11 +24,11 @@ const FORGE_COST := 4               # a typical weapon sells for 5, the average 
 # A part sells for VALUE_SCALE / sqrt(how rare it is): rarer parts pay much more.
 const VALUE_SCALE := 1.0
 
-# --- Forge and rerolls ---------------------------------------------------
+# --- Forge and strikes ---------------------------------------------------
 const FORGE_COOLDOWN := 0.7
 const FREE_CHARGES := 2
 const CHARGE_REFILL := 10.0          # seconds per free charge
-const REROLL_GOLD := 5
+const STRIKE_GOLD := 5
 
 # --- Bench ---------------------------------------------------------------
 const BENCH_START := 1
@@ -94,11 +94,11 @@ static func relic_text(id: StringName) -> String:
 		&"lucky_anvil":
 			return "Every %s forge has at least 1 rare or better part." % ordinal(LUCKY_ANVIL_EVERY)
 		&"dye_lock":
-			return "Rerolling a part keeps its colour."
+			return "Striking a part keeps its colour."
 		&"echo":
-			return "After a reroll, each neighbouring part has a %d%% chance to copy its colour." % roundi(ECHO_CHANCE * 100)
+			return "After a strike, each neighbouring part has a %d%% chance to copy its colour." % roundi(ECHO_CHANCE * 100)
 		&"cheap_hands":
-			return "Gold rerolls cost %d gold (was %d)." % [CHEAP_HANDS_COST, REROLL_GOLD]
+			return "Gold strikes cost %d gold (was %d)." % [CHEAP_HANDS_COST, STRIKE_GOLD]
 		&"quick_hands":
 			return "Free charges refill every %s s (was %s s)." % [num(QUICK_HANDS_REFILL), num(CHARGE_REFILL)]
 		&"deep_bench":
@@ -108,13 +108,13 @@ static func relic_text(id: StringName) -> String:
 		&"prism":
 			return "Rainbow chance %d%% (was %d%%)." % [roundi(PRISM_CHANCE * 100), roundi(RAINBOW_CHANCE * 100)]
 		&"mould":
-			return "Rerolling a part keeps its shape."
+			return "Striking a part keeps its shape."
 		&"whetstone":
-			return "A reroll never lowers rarity: the part keeps the better of its old and new rarity."
+			return "A strike never lowers rarity: the part keeps the better of its old and new rarity."
 		&"second_wind":
-			return "Placing a weapon on the shelf refills all your free rerolls."
+			return "Placing a weapon on the shelf refills all your free strikes."
 		&"third_hand":
-			return "+%d free reroll (%d in all)." % [THIRD_HAND_CHARGES, FREE_CHARGES + THIRD_HAND_CHARGES]
+			return "+%d free strike (%d in all)." % [THIRD_HAND_CHARGES, FREE_CHARGES + THIRD_HAND_CHARGES]
 		&"showcase":
 			return "Placing a weapon on the shelf also pays its sell value."
 		&"haggler":

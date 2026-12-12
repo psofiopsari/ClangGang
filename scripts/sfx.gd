@@ -54,7 +54,7 @@ func forge() -> void:
 
 const CLANGS := 5
 var _last_clang := -1
-func reroll() -> void: play(&"reroll", randf_range(0.9, 1.2))
+func strike() -> void: play(&"strike", randf_range(0.9, 1.2))
 func sell() -> void: play(&"sell", randf_range(0.97, 1.05))
 func gold_pop() -> void: play(&"gold_pop", randf_range(0.95, 1.08))
 func place() -> void: play(&"place")
@@ -148,7 +148,7 @@ func _build() -> void:
 		var f := 900.0 + 2200.0 * minf(t / 0.8, 1.0)
 		v += sin(TAU * f * t) * _env(t, 0.25, 0.5) * 0.12
 		return v + sin(TAU * 55.0 * t) * _env(t, 0.004, 0.25) * 0.6)
-	_add(&"reroll", -14.0, 0.05, func(t: float) -> float:
+	_add(&"strike", -14.0, 0.05, func(t: float) -> float:
 		return _square(2200.0, t) * _env(t, 0.001, 0.03) * 0.5)
 	_add(&"sell", -9.0, 0.35, func(t: float) -> float:
 		return _bell(1320.0, t, 0.0) + _bell(1760.0, t, 0.06))

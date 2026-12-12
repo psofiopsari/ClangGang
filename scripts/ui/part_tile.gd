@@ -1,7 +1,7 @@
 class_name PartTile
 extends Control
 ## One part on screen. Roles:
-##   "anvil"   a part of the weapon on the anvil: click rerolls, drag to the bench, drop a bench part to swap
+##   "anvil"   a part of the weapon on the anvil: click strikes, drag to the bench, drop a bench part to swap
 ##   "bench"   a bench slot: drag onto a weapon part to swap, drop an anvil part to save it
 ##   "shop"    a part for sale (fixed_part)
 ##   "preview" a picture only (drag previews, debug rolls)
@@ -27,7 +27,7 @@ func _init(r: String = "preview", i: int = 0, px: int = 128, p: Part = null) -> 
 	mouse_exited.connect(func() -> void: _hover = false)
 	if r == "anvil":
 		Game.forged.connect(func(_w: Array) -> void: pop(index * POP_STAGGER))
-		Game.rerolled.connect(func(pos: int) -> void:
+		Game.struck.connect(func(pos: int) -> void:
 			if pos == index:
 				pop(0.0))
 
@@ -144,14 +144,14 @@ func _get_tooltip(_at: Vector2) -> String:
 ## The designed tooltip card (the plain text above only switches the tooltip on).
 func _make_custom_tooltip(_for_text: String) -> Object:
 	var p := part()
-	var reroll := "Reroll · %s" % ("free" if Game.charges > 0 else "%d gold" % Game.gold_reroll_cost())
+	var strike := "Strike · %s" % ("free" if Game.charges > 0 else "%d gold" % Game.gold_strike_cost())
 	match role:
 		"anvil":
 			if p == null:
 				return TooltipCard.build({"title": "Empty spot", "color": Cfg.MUTED,
 					"sections": [[{"text": "Forge a single part into this spot."}]],
-					"controls": [["Click", "Forge a part · %s" % reroll.get_slice("· ", 1)], ["Drag", "Drop a bench part here"]]})
-			return TooltipCard.build(TooltipCard.part_spec(p, [["Click", reroll], ["Drag", "Save it on the bench"]]))
+					"controls": [["Click", "Forge a part · %s" % strike.get_slice("· ", 1)], ["Drag", "Drop a bench part here"]]})
+			return TooltipCard.build(TooltipCard.part_spec(p, [["Click", strike], ["Drag", "Save it on the bench"]]))
 		"bench":
 			if p == null:
 				return TooltipCard.build({"title": "Empty bench slot", "color": Cfg.MUTED,
@@ -171,8 +171,8 @@ func _tooltip_body() -> String:
 			if not Game.has_weapon():
 				return ""
 			if p == null:
-				return "Empty spot\nClick to forge a part here (%s)" % Game.reroll_text().to_lower()
-			return "%s\n%s\nDrag onto the bench to save it." % [p.describe(), Game.reroll_text()]
+				return "Empty spot\nClick to forge a part here (%s)" % Game.strike_text().to_lower()
+			return "%s\n%s\nDrag onto the bench to save it." % [p.describe(), Game.strike_text()]
 		"bench":
 			if p == null:
 				return "Bench slot: empty\nDrag a part of the weapon here to save it."
@@ -191,7 +191,7 @@ func _gui_input(e: InputEvent) -> void:
 		elif _pressed:
 			_pressed = false
 			if Game.has_weapon() and Rect2(Vector2.ZERO, size).has_point(e.position):
-				Game.try_reroll(index)
+				Game.try_strike(index)
 
 
 func _get_drag_data(_at: Vector2) -> Variant:

@@ -77,7 +77,7 @@ func _init() -> void:
 		_force([Part.make(0, 0, 0, 2, 1), Part.make(1, 1, 0), Part.make(2, 2, 0)])))
 	v.add_child(frow)
 
-	v.add_child(Main.label("Chance each forge, per slot (before rerolls)", 18, Cfg.TEXT))
+	v.add_child(Main.label("Chance each forge, per slot (before strikes)", 18, Cfg.TEXT))
 	_odds = Main.label("", 16, Cfg.MUTED)
 	v.add_child(_odds)
 

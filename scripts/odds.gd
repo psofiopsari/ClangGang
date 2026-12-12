@@ -1,6 +1,6 @@
 class_name Odds
 extends RefCounted
-## Exact odds of a slot per forge (before rerolls), with the relics that change rolls.
+## Exact odds of a slot per forge (before strikes), with the relics that change rolls.
 ## Parts roll independently, so: list every possible part with its chance, group parts
 ## that look the same to this slot's conditions, then add up every triple of groups.
 ## (Monte Carlo with 60,000 samples took about 11 s in GDScript and could not see the

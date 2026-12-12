@@ -81,7 +81,7 @@ func _ready() -> void:
 	Game.forged.connect(func(_w: Array) -> void:
 		for i in 3:
 			_celebrate(i, i * PartTile.POP_STAGGER))
-	Game.rerolled.connect(func(pos: int) -> void: _celebrate(pos, 0.0))
+	Game.struck.connect(func(pos: int) -> void: _celebrate(pos, 0.0))
 	_rebuild_bench()
 	_rebuild_relics()
 	_on_changed()
@@ -252,7 +252,7 @@ func _build_centre() -> void:
 	_toast = _place(label("", 22, Cfg.BAD), Vector2(CENTRE.position.x, top + 826)) as Label
 	_toast.size = Vector2(CENTRE.size.x, 32)
 	_toast.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	var help := label("Click a part to reroll it  ·  Drag parts to and from the bench\nSpace forge   Enter continue   M mute   F1 debug   F11 fullscreen", 14, Cfg.MUTED)
+	var help := label("Click a part to strike it  ·  Drag parts to and from the bench\nSpace forge   Enter continue   M mute   F1 debug   F11 fullscreen", 14, Cfg.MUTED)
 	help.size = Vector2(CENTRE.size.x, 40)
 	help.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_place(help, Vector2(CENTRE.position.x, CENTRE.end.y - 46))
@@ -344,7 +344,7 @@ func _on_changed() -> void:
 		elif _needs_pristine():
 			_hint.text = "It matches a Pristine slot, but has a bench or shop part."
 		else:
-			_hint.text = "No slot fits. Reroll parts, or forge again to sell it."
+			_hint.text = "No slot fits. Strike parts, or forge again to sell it."
 	elif Game.free_forge:
 		_hint.text = "Weapon placed: your next forge is free."
 	elif Game.forge_short():

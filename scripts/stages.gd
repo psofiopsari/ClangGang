@@ -14,7 +14,7 @@ const ROWS := [1, 2, 3]   # top to bottom; the shelf lists the hardest slot firs
 const BAND_FIRST := [Vector2(1.5, 1.9), Vector2(0.8, 1.15), Vector2(0.25, 0.6)]
 const BAND_LAST := [Vector2(5.0, 5.5), Vector2(3.3, 3.75), Vector2(2.0, 2.45)]
 
-# PRISTINE: the weapon must come straight from the forge (rerolls are fine, bench and shop
+# PRISTINE: the weapon has no bench parts (strikes are fine; bench and shop
 # parts are not). How many of a stage's 6 slots are Pristine; WHICH ones is random per
 # seed, so an easy bottom slot can be Pristine as well as the hardest top one.
 const PRISTINE_COUNT := [0, 0, 1, 1, 2, 2, 2, 3, 3, 3]   # stage 1 .. 10

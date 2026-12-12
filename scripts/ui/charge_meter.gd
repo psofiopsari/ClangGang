@@ -1,6 +1,6 @@
 class_name ChargeMeter
 extends Control
-## Free reroll charges: one pip per charge and a thin bar filling toward the next.
+## Free strike charges: one pip per charge and a thin bar filling toward the next.
 
 
 func _init() -> void:
@@ -14,13 +14,13 @@ func _process(_d: float) -> void:
 
 
 func _get_tooltip(_at: Vector2) -> String:
-	return "Free rerolls: %d / %d\nRefill 1 every %s s\nAfter that, a reroll costs %d gold." % [
-		Game.charges, Game.max_charges(), Cfg.num(Game.refill_time()), Game.gold_reroll_cost()]
+	return "Free strikes: %d / %d\nRefill 1 every %s s\nAfter that, a strike costs %d gold." % [
+		Game.charges, Game.max_charges(), Cfg.num(Game.refill_time()), Game.gold_strike_cost()]
 
 
 func _draw() -> void:
 	var font := get_theme_default_font()
-	draw_string(font, Vector2(0, 22), "Free rerolls", HORIZONTAL_ALIGNMENT_LEFT, -1, 20, Cfg.MUTED)
+	draw_string(font, Vector2(0, 22), "Free strikes", HORIZONTAL_ALIGNMENT_LEFT, -1, 20, Cfg.MUTED)
 	var x := 140.0
 	for i in Game.max_charges():
 		var c := Vector2(x + i * 30 + 10, 15)
@@ -35,10 +35,10 @@ func _draw() -> void:
 
 func _make_custom_tooltip(_for_text: String) -> Object:
 	var next := "Full" if Game.charges >= Game.max_charges() else "in %s s" % Cfg.num(ceilf(Game.refill_time() - Game.charge_progress))
-	return TooltipCard.build({"title": "Free rerolls", "color": Cfg.GOOD, "tag": "Reroll charges",
+	return TooltipCard.build({"title": "Free strikes", "color": Cfg.GOOD, "tag": "Strike charges",
 		"sections": [[
 			{"row": ["Charges", "%d / %d" % [Game.charges, Game.max_charges()], Cfg.GOOD]},
 			{"row": ["Next charge", next, Cfg.TEXT]},
 			{"sub": ["Refills", "1 every %s s" % Cfg.num(Game.refill_time())]},
-		], [{"text": "With no charges left, a reroll costs %d gold." % Game.gold_reroll_cost(), "color": TooltipCard.SUB}]],
-		"controls": [["Click", "A part on the anvil to reroll it"]]})
+		], [{"text": "A strike rerolls one part of the weapon.", "color": TooltipCard.SUB}, {"text": "With no charges left, a strike costs %d gold." % Game.gold_strike_cost(), "color": TooltipCard.SUB}]],
+		"controls": [["Click", "A part on the anvil to strike it"]]})

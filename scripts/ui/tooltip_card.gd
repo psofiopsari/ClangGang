@@ -8,7 +8,7 @@ extends VBoxContainer
 ##   sections: [[item, ...], ...]   item = {row: [left, right, right_color]}
 ##                                         {sub: [left, right]}          (small, indented, muted)
 ##                                         {text: "...", color: c}       (wrapped paragraph)
-##   controls: [[key, action], ...]  e.g. ["Click", "Reroll · free"]
+##   controls: [[key, action], ...]  e.g. ["Click", "Strike · free"]
 ## }
 
 const WIDTH := 360.0

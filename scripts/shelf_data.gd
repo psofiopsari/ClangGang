@@ -214,7 +214,8 @@ static func _distinct_shapes(w: Array) -> bool:
 	return false
 
 
-## PRISTINE: every part came straight from the forge (rerolls count; bench and shop parts don't).
+## PRISTINE: no part has been on the bench or came from the shop (strikes are fine).
+## A STRAIGHT FORGE is stricter: no strikes either (Game.is_straight).
 static func pristine(w: Array) -> bool:
 	for p: Part in w:
 		if p == null or not p.pristine():

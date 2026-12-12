@@ -6,7 +6,7 @@ signal changed
 signal forged(weapon: Array)
 signal sold(amount: int)
 signal paid(amount: int)
-signal rerolled(pos: int)
+signal struck(pos: int)
 signal denied(reason: String, where: String)
 signal placed(slot: int)
 signal slot_started_fitting
@@ -41,6 +41,7 @@ var elapsed := 0.0
 var timing := false
 
 var anvil: Array = []            # [] = nothing on the anvil, else 3 entries (Part or null)
+var anvil_struck := false       # a strike or bench move touched this weapon (not a straight forge)
 var cooldown_left := 0.0
 var charges := 0
 var charge_progress := 0.0       # seconds toward the next free charge
@@ -143,12 +144,12 @@ func refill_time() -> float:
 	return Cfg.QUICK_HANDS_REFILL if has_relic(&"quick_hands") else Cfg.CHARGE_REFILL
 
 
-func gold_reroll_cost() -> int:
-	return Cfg.CHEAP_HANDS_COST if has_relic(&"cheap_hands") else Cfg.REROLL_GOLD
+func gold_strike_cost() -> int:
+	return Cfg.CHEAP_HANDS_COST if has_relic(&"cheap_hands") else Cfg.STRIKE_GOLD
 
 
-func reroll_text() -> String:
-	return "Reroll: free" if charges > 0 else "Reroll: %d gold" % gold_reroll_cost()
+func strike_text() -> String:
+	return "Strike: free" if charges > 0 else "Strike: %d gold" % gold_strike_cost()
 
 
 func bench_capacity() -> int:
@@ -226,6 +227,7 @@ func forge(forced: Array = []) -> bool:
 		anvil = Roller.roll_weapon(rng_forge, mods(), forges)
 	else:
 		anvil = forced
+	anvil_struck = false
 	Sfx.forge()
 	var best := 0
 	var special := false
@@ -255,10 +257,10 @@ func add_gold(n: int) -> void:
 
 
 # --- Safety net -----------------------------------------------------------
-# Player presses go through try_forge / try_reroll. While the weapon fits a slot:
+# Player presses go through try_forge / try_strike. While the weapon fits a slot:
 # for FIT_PAUSE s after the fit appears presses are ignored (spam, a held key), and
 # after that the first press only warns (fit_warned); a second press within
-# FIT_CONFIRM s goes ahead. forge() and reroll() themselves never ask.
+# FIT_CONFIRM s goes ahead. forge() and strike() themselves never ask.
 
 const FIT_PAUSE := 0.4
 const FIT_CONFIRM := 1.5
@@ -271,8 +273,8 @@ func try_forge() -> bool:
 	return _guard_ok() and forge()
 
 
-func try_reroll(pos: int) -> bool:
-	return _guard_ok() and reroll(pos)
+func try_strike(pos: int) -> bool:
+	return _guard_ok() and strike(pos)
 
 
 ## True while the next press would go ahead despite a fit (the warning was shown).
@@ -297,18 +299,18 @@ func _guard_ok() -> bool:
 	return false
 
 
-# --- Rerolls -------------------------------------------------------------
+# --- Strikes -------------------------------------------------------------
 
-## Reroll only the part at `pos` (shape, colour, rarity and double all re-roll).
-func reroll(pos: int) -> bool:
+## Strike only the part at `pos` (shape, colour, rarity and double all re-roll).
+func strike(pos: int) -> bool:
 	if not has_weapon() or is_won or stage_done or shop_is_open:
 		return false
 	if charges > 0:
 		if charges >= max_charges():
 			charge_progress = 0.0
 		charges -= 1
-	elif gold >= gold_reroll_cost():
-		gold -= gold_reroll_cost()
+	elif gold >= gold_strike_cost():
+		gold -= gold_strike_cost()
 	else:
 		Sfx.denied()
 		denied.emit("Not enough gold", "anvil:%d" % pos)
@@ -326,6 +328,7 @@ func reroll(pos: int) -> bool:
 		if p.is_double() and old.is_double():
 			p.color2 = old.color2
 	anvil[pos] = p
+	anvil_struck = true
 	if has_relic(&"echo"):
 		for n in [pos - 1, pos + 1]:
 			if n < 0 or n > 2 or anvil[n] == null:
@@ -335,9 +338,9 @@ func reroll(pos: int) -> bool:
 				q.color = p.color
 				if q.is_double():
 					q.color2 = p.color
-	Sfx.reroll()
+	Sfx.strike()
 	Sfx.forge_roll(p.rarity, p.special_count() > 0)
-	rerolled.emit(pos)
+	struck.emit(pos)
 	_anvil_changed()
 	return true
 
@@ -350,6 +353,12 @@ func slot_fits(i: int) -> bool:
 	if shelf[i].def.get("pristine", false) and not ShelfData.pristine(anvil):
 		return false
 	return ShelfData.matches(anvil, shelf[i].def.conds)
+
+
+## STRAIGHT FORGE: the weapon came right off the forge: no strikes, no bench or shop parts.
+## (Pristine allows strikes; this does not.) For the Hall of Fame, the album and relics later.
+func is_straight() -> bool:
+	return has_weapon() and not anvil_struck and ShelfData.pristine(anvil)
 
 
 ## The weapon matches the slot except that it isn't Pristine (for a hint).
@@ -469,14 +478,14 @@ func _anvil_changed() -> void:
 			new_fit = true
 	fitting = now
 	if new_fit:
-		# Safety net: a fresh fit ignores Forge and reroll presses for a moment.
+		# Safety net: a fresh fit ignores Forge and strike presses for a moment.
 		_fit_pause_until = Time.get_ticks_msec() + roundi(FIT_PAUSE * 1000.0)
 		_fit_confirm_until = 0
 		Sfx.slot_fits()
 		slot_started_fitting.emit()
 	changed.emit()
 
-## Exact odds per slot, per forge, before rerolls (relics that change rolls count).
+## Exact odds per slot, per forge, before strikes (relics that change rolls count).
 func compute_odds() -> void:
 	var m := mods()
 	var outcomes := Odds.part_outcomes(m)
@@ -591,6 +600,7 @@ func anvil_to_bench(pos: int, b: int) -> bool:
 		return false
 	var old: Part = bench[b]
 	p.benched = true
+	anvil_struck = true
 	bench[b] = p
 	anvil[pos] = old
 	if old == null:
@@ -608,6 +618,7 @@ func bench_to_anvil(b: int, pos: int) -> bool:
 		return false
 	var old: Part = anvil[pos]
 	anvil[pos] = bench[b]
+	anvil_struck = true
 	if Cfg.BENCH_SHOP_PARTS_ONLY and old != null and not old.from_shop:
 		old = null  # only shop parts may sit on the bench: the forged part is let go
 	if old != null:

@@ -2,7 +2,7 @@
 
 Built from `../FORGE_HANDOFF.md`. Open this folder in Godot 4.7 and press Play (starts fullscreen; F11 toggles).
 
-Keys: Space forge, click a part to reroll it, drag parts to/from the bench, M mute, F1 debug panel, Esc closes the shop.
+Keys: Space forge, click a part to strike it, drag parts to/from the bench, M mute, F1 debug panel, Esc closes the shop.
 
 ## Files
 - `scripts/cfg.gd` every number (chances, prices, relic values, colours) and the flags `STAR_IS_WILDCARD`, `BENCH_SHOP_PARTS_ONLY`. All text is built from these.
@@ -23,7 +23,7 @@ Without `--headless` and with `-- --shot=C:/abs/path.png` the smoke test also sa
   "3 legendary parts" (1 in 1,000,000). Exact takes about 0.5 s. The debug panel's
   "Check odds by sampling" still runs the 60,000-sample check side by side.
 - Saving a part to the bench leaves its anvil spot empty; click the empty spot to forge a part there
-  (costs a reroll), or drag a bench part into it.
+  (costs a strike), or drag a bench part into it.
 - Double: the second shape rolls its own shape and colour, rarity is shared (as proposed).
 
 ## Economy and chances (added after the first build)
@@ -39,7 +39,7 @@ Without `--headless` and with `-- --shot=C:/abs/path.png` the smoke test also sa
 ## Feel pass (rarity, tooltips, sounds)
 - Tooltips are designed cards (`scripts/ui/tooltip_card.gd`): accent line and title in the
   rarity colour, tag line, sell value and chance to roll with their breakdowns, notes, and
-  key hints (Click / Drag). Used by parts, shelf slots, relics and the reroll meter.
+  key hints (Click / Drag). Used by parts, shelf slots, relics and the strike meter.
 - Rare, epic and legendary tiles name their rarity in a pill at the top. Legendary tiles have
   a molten orange wash, a wide breathing glow and twinkles. The right column has a rarity legend
   (each part, and each forge = at least one of the 3 parts).
@@ -49,7 +49,7 @@ Without `--headless` and with `-- --shot=C:/abs/path.png` the smoke test also sa
   hits), never the same twice in a row, with a random pitch.
 - Epic parts: sparks, a ring, "Epic", a small shake. Legendary parts: a deep double clang
   and a chime run, an orange screen flash, a strong shake, a big spark burst and "LEGENDARY!".
-  Also when a reroll lands one.
+  Also when a strike lands one.
 
 ## Stages and Pristine
 - A run is 10 stages (`scripts/stages.gd`). Each stage's shelf is a pyramid: 1 top slot,
@@ -62,14 +62,16 @@ Without `--headless` and with `-- --shot=C:/abs/path.png` the smoke test also sa
 - Candidate slots and their exact odds are in `data/slot_pool.json`, built by
   `tools/build_pool.gd` (about 2 minutes; re-run after changing roll chances in cfg.gd).
   A slot never asks about the same thing twice, and a stage never repeats a condition.
-- PRISTINE: the weapon came straight from the forge (rerolls are fine; a part that has been
-  on the bench or bought in the shop is not). Top slots are Pristine from stage 3, the
+- PRISTINE: no part of the weapon has been on the bench or came from the shop (strikes
+  are fine).
+- STRAIGHT FORGE: stricter, no strikes either (`Game.is_straight()`, `anvil_struck`). Kept
+  for the Hall of Fame, the album and relics (Handoff 2). Top slots are Pristine from stage 3, the
   middle row from 6, one bottom slot from 9; a Pristine slot's band is 0.4 easier. The
   anvil shows whether the weapon is Pristine; slots show a PRISTINE tab.
 - Slot text: same-part conditions merge ("an epic+ blue part on top"); "+" = or better.
 - Look: `scripts/ui/ui.gd` holds the shared styles (panels, cards, pills, chunky buttons,
   difficulty colours). Shapes have no outline (soft shadow and shading instead) and pop
-  in when forged or rerolled (`PartTile.pop`).
+  in when forged or struck (`PartTile.pop`).
 
 ## Mythic
 - A sixth rarity above Legendary: red (`ff2a3d`), 0.1% per part (1 in 1,000; common went
@@ -96,10 +98,10 @@ Without `--headless` and with `-- --shot=C:/abs/path.png` the smoke test also sa
 16 rule-changing relics (prices 30 to 80, numbers in `cfg.gd`). The starting 8 from the
 handoff (Lucky Anvil, Dye Lock, Echo, Cheap Hands, Quick Hands, Deep Bench, Star Seeker,
 Prism), plus:
-- **Mould** (45): rerolling a part keeps its shape.
-- **Whetstone** (75): a reroll never lowers rarity.
-- **Second Wind** (45): placing a weapon refills all free rerolls.
-- **Third Hand** (50): +1 free reroll (3 in all).
+- **Mould** (45): striking a part keeps its shape.
+- **Whetstone** (75): a strike never lowers rarity.
+- **Second Wind** (45): placing a weapon refills all free strikes.
+- **Third Hand** (50): +1 free strike (3 in all).
 - **Showcase** (55): placing a weapon also pays its sell value.
 - **Haggler** (40): shop prices -25% (offers already on display are re-priced).
 - **Shop Bell** (35): the shop opens every 7 forges instead of 10.
@@ -139,10 +141,10 @@ top out at 240 and a shop part never resells for more than it cost.
 
 ## Safety net for fitting weapons
 
-Player presses go through `Game.try_forge` / `try_reroll` (`forge()` / `reroll()` never ask):
-- For 0.4 s after a weapon starts fitting a slot, Forge and reroll presses are ignored
+Player presses go through `Game.try_forge` / `try_strike` (`forge()` / `strike()` never ask):
+- For 0.4 s after a weapon starts fitting a slot, Forge and strike presses are ignored
   (spam clicks, a held Space). Nothing is shown. (`FIT_PAUSE`)
-- After that, while it fits, the first Forge or reroll press only warns: the fitting slots
+- After that, while it fits, the first Forge or strike press only warns: the fitting slots
   hop and flare, and the Forge button's second line reads "Fits a slot · press again".
   A second press within 1.5 s goes ahead. (`FIT_CONFIRM`, signal `fit_warned`)
 - A fitting slot pops up with a small overshoot, then stays 6 px higher and 3.5% bigger
