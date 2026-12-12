@@ -126,7 +126,7 @@ top out at 240 and a shop part never resells for more than it cost.
 - **Every slot pays when you fill it**: 2 + 5 x d gold, d = how hard it is (d 1 = 1 in 10
   per forge, d 3 = 1 in 1,000), from its chance without relics. A coin and the amount show
   in the slot's top-left corner; the tooltip says "Pays when filled". (`Stages.SLOT_GOLD`)
-- **Forge target per stage** (placeholders 12, 14, 16, 18, 20, 23, 26, 29, 32, 36,
+- **Forge target per stage** (30, 32, 35, 38, 42, 46, 50, 55, 60, 65 after a playtest averaging about 38 forges a stage;
   `Stages.FORGE_TARGET`): the top bar shows "forges this stage / target" (red when over).
   Clearing a stage under target pays 3 gold per forge saved (`TARGET_BONUS`); over target
   costs nothing. Clearing a stage no longer pays a flat reward.

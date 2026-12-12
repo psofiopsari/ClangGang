@@ -25,7 +25,7 @@ const PRISTINE_EASE := 0.4          # a Pristine slot's band is this much easier
 const SLOT_GOLD := [2.0, 5.0]
 # FORGE TARGET per stage (placeholders, tune by playtest). Clearing a stage in fewer
 # forges pays TARGET_BONUS gold for each forge under it; going over costs nothing.
-const FORGE_TARGET := [12, 14, 16, 18, 20, 23, 26, 29, 32, 36]   # stage 1 .. 10
+const FORGE_TARGET := [30, 32, 35, 38, 42, 46, 50, 55, 60, 65]   # stage 1 .. 10 (playtest: about 38 a stage)
 const TARGET_BONUS := 3
 
 static var _pool: Array = []
