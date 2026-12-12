@@ -11,6 +11,7 @@ const RIGHT := Rect2(1232, 24, 664, 1032)
 
 var _gold: Label
 var _forges: Label
+var _stage_forges: Label
 var _time: Label
 var _shop_in: Label
 var _seed: Label
@@ -190,13 +191,13 @@ func _build_slots() -> void:
 
 func _build_centre() -> void:
 	var cx := CENTRE.get_center().x
-	# Stats bar: four blocks, number over caption.
+	# Stats bar: five blocks, number over caption.
 	var bar := _panel(Rect2(CENTRE.position, Vector2(CENTRE.size.x, 96)))
 	bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var blocks: Array[Label] = []
-	var captions := ["GOLD", "FORGES / TARGET", "TIME", "SHOP IN"]
-	var bw := CENTRE.size.x / 4.0
-	for i in 4:
+	var captions := ["GOLD", "FORGES", "STAGE TARGET", "TIME", "SHOP IN"]
+	var bw := CENTRE.size.x / float(captions.size())
+	for i in captions.size():
 		var x := CENTRE.position.x + bw * i
 		var n := label("", 30 if i == 0 else 26, Cfg.GOLD if i == 0 else Cfg.TEXT)
 		n.position = Vector2(x, CENTRE.position.y + 14)
@@ -218,8 +219,9 @@ func _build_centre() -> void:
 			add_child(div)
 	_gold = blocks[0]
 	_forges = blocks[1]
-	_time = blocks[2]
-	_shop_in = blocks[3]
+	_stage_forges = blocks[2]
+	_time = blocks[3]
+	_shop_in = blocks[4]
 
 	# The anvil.
 	var top := CENTRE.position.y + 112
@@ -316,8 +318,9 @@ func _on_changed() -> void:
 	_gold.text = str(Game.gold)
 	# This stage's forges against its target; red once over it.
 	var target := Stages.target(Game.stage)
-	_forges.text = "%d / %d" % [Game.stage_forges(), target]
-	_forges.add_theme_color_override("font_color", Cfg.BAD if Game.stage_forges() > target else Cfg.TEXT)
+	_forges.text = str(Game.forges)
+	_stage_forges.text = "%d / %d" % [Game.stage_forges(), target]
+	_stage_forges.add_theme_color_override("font_color", Cfg.BAD if Game.stage_forges() > target else Cfg.TEXT)
 	_shop_in.text = "Open" if Game.shop_is_open else str(Game.forges_to_shop())
 	_seed.text = "Run #%d" % Game.seed_value
 	_filled.text = "%d / %d filled" % [Game.filled_count(), Game.shelf.size()]
