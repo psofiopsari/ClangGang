@@ -15,6 +15,8 @@ func _initialize() -> void:
 	G = root.get_node("Game")
 	G.odds_in_background = false
 	G.save_records = false
+	Hall.enabled = false
+	Hall.reset()
 	var t0 := Time.get_ticks_msec()
 	G.new_run(7)
 	G.set_shelf(ShelfData.default_shelf())
@@ -122,6 +124,7 @@ func _run() -> void:
 	G.close_shop()
 	_check("shop closed", not G.shop_is_open)
 	_relics()
+	_halls()
 	_safety()
 	# Win
 	for i in G.shelf.size() - 1:
@@ -218,6 +221,19 @@ func _stage_screenshot(path: String) -> void:
 		await process_frame
 	root.get_texture().get_image().save_png(path.replace(".png", "_lost.png"))
 	_limit_on = false
+	# A fluke and the Hall of Fame.
+	G.new_run(10)
+	_forge([Part.make(Cfg.Shape.STAR, Cfg.Col.RAINBOW, 5), Part.make(Cfg.Shape.STAR, Cfg.Col.RAINBOW, 5), Part.make(Cfg.Shape.STAR, Cfg.Col.RAINBOW, 5)])
+	for i in 50:
+		await process_frame
+	root.get_texture().get_image().save_png(path.replace(".png", "_fluke.png"))
+	G.save_fluke()
+	main._fluke._close()
+	main._fluke._queue.clear()
+	main._hall.open()
+	for i in 20:
+		await process_frame
+	root.get_texture().get_image().save_png(path.replace(".png", "_hall.png"))
 
 
 ## Stages: generated shelves, Pristine, clearing and moving on.
@@ -598,3 +614,43 @@ func _forge_limit() -> void:
 	_limit_on = false
 	G.new_run(5)
 	_check("a new run clears the loss", not G.lost and G.forges_left() == Stages.limit(1))
+
+
+## Handoff 2 step 6: the halls.
+func _halls() -> void:
+	var S := Cfg.Shape
+	var C := Cfg.Col
+	Hall.reset()
+	G.new_run(40)
+	var found: Array = []
+	G.album_found.connect(func(list: Array) -> void: found.append_array(list))
+	var flukes: Array = []
+	G.fluke.connect(func(_w: Array, o: float) -> void: flukes.append(o))
+	_check("album data: %d combos" % Hall.combos().size(), Hall.combos().size() == 10)
+	for c: Dictionary in Hall.combos():
+		print("    album %s: one in %s" % [c.name, G.one_in(Hall.combo_odds(c, G.mods()))])
+	_forge([Part.make(S.SQUARE, C.RED, 0), Part.make(S.SQUARE, C.RED, 1), Part.make(S.SQUARE, C.RED, 0)])
+	_check("a straight red tower fills the album", found.size() == 1 and found[0].id == "red_tower" and Hall.is_found("red_tower"))
+	_check("an album unlock opens at 1 found", Hall.unlocked("theme_ember") and not Hall.unlocked("anvil_gold"))
+	_forge([Part.make(S.SQUARE, C.RED, 0), Part.make(S.SQUARE, C.RED, 1), Part.make(S.SQUARE, C.RED, 0)])
+	_check("only once", found.size() == 1)
+	_forge([Part.make(S.SQUARE, C.BLUE, 0), Part.make(S.SQUARE, C.BLUE, 1), Part.make(S.CIRCLE, C.BLUE, 0)])
+	G.charges = 3
+	var tries := 0
+	while not Hall.combo_fits(G.anvil, Hall.combos()[1]) and tries < 0:
+		tries += 1
+	_check("a double never fills a single-part entry", not Hall.part_fits(Part.make(S.SQUARE, C.RED, 0, S.CIRCLE, C.RED), {"shape": "square", "color": "red"}))
+	_check("the wild shape only fills wild", not Hall.part_fits(Part.make(S.WILD, C.RED, 0), {"shape": "square", "color": "red"}))
+	# A fluke: three mythic rainbow stars.
+	_forge([Part.make(S.STAR, C.RAINBOW, 5), Part.make(S.STAR, C.RAINBOW, 5), Part.make(S.STAR, C.RAINBOW, 5)])
+	_check("a fluke is spotted (one in %s)" % (G.one_in(flukes[0]) if not flukes.is_empty() else "-"), flukes.size() == 1 and flukes[0] < Cfg.HALL_ODDS)
+	_check("and fills Rainbow Trinity", Hall.is_found("rainbow_trinity"))
+	_check("saving it is optional and once", G.save_fluke() and not G.save_fluke() and Hall.flukes().size() == 1)
+	G.charges = 3
+	G.strike(0)
+	G.strike(0)
+	var n := flukes.size()
+	_check("a struck weapon is never a fluke", not G.is_straight() and n == 1)
+	_forge([Part.make(S.CIRCLE, C.RED, 0), Part.make(S.SQUARE, C.RED, 0), Part.make(S.SQUARE, C.BLUE, 0)])
+	_check("an ordinary forge is no fluke", flukes.size() == 1)
+	Hall.reset()

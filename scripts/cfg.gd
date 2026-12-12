@@ -330,6 +330,14 @@ static func num(x: float) -> String:
 	return "%.1f" % x
 
 
+# --- Hall of Fame -----------------------------------------------------
+# A straight forge rarer than this (combined odds now in effect) is a fluke: celebrate it
+# and offer Save to Hall of Fame. Bigger tiers, bigger party (placeholders).
+const HALL_ODDS := 1.0 / 100000.0
+const HALL_FIREWORKS := 1.0 / 10000000.0     # 1 in 10 million: fireworks
+const HALL_BANNER := 1.0 / 1000000000.0      # 1 in a billion: full-screen flash, banner, fanfare
+
+
 # --- Look ----------------------------------------------------------------
 const PART_COLORS: Array[Color] = [
 	Color("e8453c"), Color("3d7cf0"), Color("3fbf5a"), Color("f2c933"), Color.WHITE,

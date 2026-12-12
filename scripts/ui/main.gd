@@ -26,6 +26,12 @@ var _bench: BenchRow
 var _bench_tip: Label
 var _meter: Control
 var _colour_lock: ColourLockOverlay
+var _fluke: FlukeOverlay
+var _hall: HallScreen
+var _bg: TextureRect
+var _anvil_panel: Panel
+var _sparks: CPUParticles2D
+var _gold_frame: Control
 var _relic_row: HFlowContainer
 var _forge_btn: ForgeButton
 var _fx: Control
@@ -70,8 +76,14 @@ func _ready() -> void:
 	add_child(ShopOverlay.new())
 	_colour_lock = ColourLockOverlay.new()
 	add_child(_colour_lock)
+	_fluke = FlukeOverlay.new()
+	_hall = HallScreen.new()
 	add_child(StageOverlay.new())
 	add_child(WinOverlay.new())
+	add_child(_fluke)
+	add_child(_hall)
+	_apply_cosmetics()
+	Game.album_found.connect(func(_c: Array) -> void: _apply_cosmetics())
 	_debug = DebugPanel.new()
 	add_child(_debug)
 
@@ -158,6 +170,7 @@ func _build_background() -> void:
 	bg.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 	bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(bg)
+	_bg = bg
 
 
 func _build_shelf() -> void:
@@ -230,7 +243,7 @@ func _build_centre() -> void:
 
 	# The anvil.
 	var top := CENTRE.position.y + 112
-	_panel(Rect2(CENTRE.position.x, top, CENTRE.size.x, 470))
+	_anvil_panel = _panel(Rect2(CENTRE.position.x, top, CENTRE.size.x, 470))
 	var h := Ui.heading("Anvil")
 	_place(h, Vector2(CENTRE.position.x + 22, top + 16))
 	_pristine_tag = _place(label("", 15, Ui.PRISTINE), Vector2(CENTRE.position.x + 200, top + 22)) as Label
@@ -289,6 +302,15 @@ func _build_right() -> void:
 	_relic_row.size = Vector2(RIGHT.size.x - 48, 60)
 	_relic_row.add_theme_constant_override("h_separation", 10)
 	add_child(_relic_row)
+	# The Hall of Fame (flukes and the album), also on H.
+	var hall_btn := Button.new()
+	hall_btn.text = "Hall of Fame  (H)"
+	hall_btn.focus_mode = Control.FOCUS_NONE
+	hall_btn.add_theme_font_size_override("font_size", 20)
+	hall_btn.size = Vector2(240, 48)
+	hall_btn.position = Vector2(x, RIGHT.end.y - 70)
+	hall_btn.pressed.connect(func() -> void: _hall.open())
+	add_child(hall_btn)
 	_seed = _place(label("", 14, Cfg.MUTED), Vector2(RIGHT.end.x - 160, RIGHT.end.y - 34)) as Label
 	_seed.size = Vector2(140, 20)
 	_seed.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
@@ -435,6 +457,39 @@ func _truth_check() -> void:
 			Game.relic_fired.emit(&"triangle_truth", "anvil:%d" % i, "Counts as every shape")
 
 
+## Album unlocks (cosmetic only): the workshop theme, the anvil skin, drifting sparks and
+## the golden frame. The forge sound comes with the sounds (step 7).
+func _apply_cosmetics() -> void:
+	if Hall.unlocked("theme_ember"):
+		_bg.modulate = Color(1.3, 0.95, 0.78)
+	if Hall.unlocked("anvil_gold") and _anvil_panel != null:
+		var st: StyleBoxFlat = (Ui.panel_style() as StyleBoxFlat).duplicate()
+		st.border_color = Cfg.GOLD.darkened(0.15)
+		st.set_border_width_all(3)
+		_anvil_panel.add_theme_stylebox_override("panel", st)
+	if Hall.unlocked("bg_sparks") and _sparks == null:
+		_sparks = CPUParticles2D.new()
+		_sparks.amount = 40
+		_sparks.lifetime = 9.0
+		_sparks.preprocess = 9.0
+		_sparks.emission_shape = CPUParticles2D.EMISSION_SHAPE_RECTANGLE
+		_sparks.emission_rect_extents = Vector2(SCREEN.x * 0.5, 4)
+		_sparks.position = Vector2(SCREEN.x * 0.5, SCREEN.y + 10)
+		_sparks.direction = Vector2(0, -1)
+		_sparks.spread = 12.0
+		_sparks.gravity = Vector2.ZERO
+		_sparks.initial_velocity_min = 30.0
+		_sparks.initial_velocity_max = 80.0
+		_sparks.scale_amount_min = 2.0
+		_sparks.scale_amount_max = 4.0
+		_sparks.color = Color(1.0, 0.6, 0.2, 0.35)
+		add_child(_sparks)
+		move_child(_sparks, _bg.get_index() + 1)
+	if Hall.unlocked("golden_frame") and _gold_frame == null:
+		_gold_frame = GoldFrame.new()
+		add_child(_gold_frame)
+
+
 func _gold_pos() -> Vector2:
 	return _gold.position + Vector2(_gold.size.x * 0.5, 0)
 
@@ -513,8 +568,13 @@ func _on_denied(reason: String, where: String) -> void:
 func _unhandled_input(e: InputEvent) -> void:
 	if e is InputEventKey and e.pressed and not e.echo:
 		match e.keycode:
+			KEY_H:
+				if not _fluke.visible:
+					_hall.visible = not _hall.visible
+					if _hall.visible:
+						_hall.open()
 			KEY_SPACE:
-				if not Game.shop_is_open and not Game.is_won and not Game.stage_done:
+				if not Game.shop_is_open and not Game.is_won and not Game.stage_done and not _fluke.visible and not _hall.visible:
 					Game.try_forge()
 				get_viewport().set_input_as_handled()
 			KEY_ENTER, KEY_KP_ENTER:
@@ -526,6 +586,16 @@ func _unhandled_input(e: InputEvent) -> void:
 			KEY_F11:
 				var w := get_window()
 				w.mode = Window.MODE_WINDOWED if w.mode == Window.MODE_FULLSCREEN or w.mode == Window.MODE_EXCLUSIVE_FULLSCREEN else Window.MODE_FULLSCREEN
+
+
+## Finishing the album: a thin golden frame around the whole workshop.
+class GoldFrame extends Control:
+	func _init() -> void:
+		size = Main.SCREEN
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+	func _draw() -> void:
+		PartDraw._frame(self, Rect2(Vector2(4, 4), size - Vector2(8, 8)), Cfg.GOLD, 4)
 
 
 ## Ten diamonds: cleared stages gold, the current one bright and outlined, the rest dim.

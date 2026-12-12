@@ -1,0 +1,32 @@
+{
+	"_about": "The album: fixed, named weapons. Only a straight forge fills one. parts = top, middle, bottom. Each part: shape (circle/square/triangle/star/wild or any), color (red/blue/green/yellow/rainbow or any), min (lowest rarity: common..mythic), and single parts only unless double is true. unlocks: cosmetic rewards by entries found.",
+	"combos": [
+		{"id": "rainbow_trinity", "name": "Rainbow Trinity", "parts": [
+			{"shape": "star", "color": "rainbow"}, {"shape": "star", "color": "rainbow"}, {"shape": "star", "color": "rainbow"}]},
+		{"id": "red_tower", "name": "Red Tower", "parts": [
+			{"shape": "square", "color": "red"}, {"shape": "square", "color": "red"}, {"shape": "square", "color": "red"}]},
+		{"id": "sunrise", "name": "Sunrise", "parts": [
+			{"shape": "circle", "color": "rainbow"}, {"shape": "circle", "color": "yellow"}, {"shape": "circle", "color": "red"}]},
+		{"id": "golden_crown", "name": "Golden Crown", "parts": [
+			{"shape": "star", "color": "yellow"}, {"shape": "star", "color": "yellow"}, {"shape": "star", "color": "yellow"}]},
+		{"id": "blue_moon", "name": "Blue Moon", "parts": [
+			{"shape": "circle", "color": "blue", "min": "rare"}, {"shape": "circle", "color": "blue", "min": "rare"}, {"shape": "circle", "color": "blue", "min": "rare"}]},
+		{"id": "green_pyramid", "name": "Green Pyramid", "parts": [
+			{"shape": "triangle", "color": "green"}, {"shape": "square", "color": "green"}, {"shape": "square", "color": "green"}]},
+		{"id": "hourglass", "name": "Hourglass", "parts": [
+			{"shape": "triangle", "color": "blue"}, {"shape": "circle", "color": "blue"}, {"shape": "triangle", "color": "blue"}]},
+		{"id": "chaos", "name": "Chaos", "parts": [
+			{"shape": "wild", "color": "any"}, {"shape": "wild", "color": "any"}, {"shape": "wild", "color": "any"}]},
+		{"id": "ember", "name": "Ember", "parts": [
+			{"shape": "triangle", "color": "red"}, {"shape": "triangle", "color": "yellow"}, {"shape": "triangle", "color": "red"}]},
+		{"id": "mythic_throne", "name": "Mythic Throne", "parts": [
+			{"shape": "any", "color": "any", "min": "mythic"}, {"shape": "any", "color": "any", "min": "mythic"}, {"shape": "any", "color": "any", "min": "mythic"}]}
+	],
+	"unlocks": [
+		{"at": 1, "id": "theme_ember", "name": "Ember workshop", "kind": "theme"},
+		{"at": 3, "id": "anvil_gold", "name": "Gilded anvil", "kind": "anvil"},
+		{"at": 5, "id": "bg_sparks", "name": "Drifting sparks", "kind": "background"},
+		{"at": 7, "id": "forge_chime", "name": "Chiming forge", "kind": "sound"},
+		{"at": -1, "id": "golden_frame", "name": "Golden frame (whole album)", "kind": "frame"}
+	]
+}

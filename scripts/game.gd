@@ -27,6 +27,8 @@ signal run_lost                 # out of forges with slots unfilled (Stages.LIMI
 ## ("gold", "anvil:i", "slot:i", "bench:i", "charges", "forges", ""); `text` is that number.
 signal relic_fired(id: StringName, where: String, text: String)
 signal colour_lock_wanted       # Colour Lock: a stage started, pick a colour
+signal fluke(weapon: Array, odds: float)      # a straight forge rarer than Cfg.HALL_ODDS
+signal album_found(combos: Array)               # album entries this forge filled
 
 var seed_value := 0
 var rng_forge := RandomNumberGenerator.new()
@@ -48,6 +50,7 @@ var wild_card_used := false    # Wild Card: used this stage
 var wild_card_armed := false   # Wild Card: clicked, waiting for a part
 var pitch_pending := false     # Perfect Pitch: the weapon filled one slot and can fill another
 var head_start: Array = []     # [{slot, cond}] requirements Head Start met this stage
+var last_fluke := {}             # {weapon, odds, saved}: the latest fluke, for its pop-up
 var carry := 0                 # forges carried into this stage (Stages.LIMIT_CARRIES)
 
 var gold := 0
@@ -397,9 +400,33 @@ func forge(forced: Array = []) -> bool:
 	Sfx.forge_roll(best, special)
 	forged.emit(anvil)
 	_anvil_changed()
+	_hall_check()
 	since_shop += 1
 	if since_shop >= shop_every():
 		open_shop()
+	return true
+
+
+## The halls: a straight forge can be a fluke (rarer than Cfg.HALL_ODDS with the odds in
+## effect for this roll) and can fill album entries. Trophies only: nothing changes in play.
+func _hall_check() -> void:
+	if not is_straight():
+		return
+	var odds := weapon_odds()
+	if odds < Cfg.HALL_ODDS:
+		last_fluke = {"weapon": anvil.map(func(p: Part) -> Part: return p.copy()), "odds": odds, "saved": false}
+		fluke.emit(last_fluke.weapon, odds)
+	var filled := Hall.fill(anvil)
+	if not filled.is_empty():
+		album_found.emit(filled)
+
+
+## Save the last fluke to the Hall of Fame (optional, from its pop-up).
+func save_fluke() -> bool:
+	if last_fluke.is_empty() or last_fluke.saved:
+		return false
+	Hall.save_fluke(last_fluke.weapon, last_fluke.odds, seed_value)
+	last_fluke.saved = true
 	return true
 
 
@@ -890,6 +917,11 @@ static func one_in(p: float) -> String:
 	else:
 		var step := pow(10.0, floorf(log(n) / log(10.0)) - 1.0)
 		r = roundf(n / step) * step
+	const BIG := [[1e18, "quintillion"], [1e15, "quadrillion"], [1e12, "trillion"]]
+	for b: Array in BIG:
+		if r >= b[0]:
+			var v: float = r / b[0]
+			return "%s %s" % [Cfg.num(snappedf(v, 0.1)) if v < 1000.0 else _grouped(int(v)), b[1]]
 	if r >= 1e9:
 		return "%s billion" % Cfg.num(snappedf(r / 1e9, 0.1))
 	if r >= 1e6:

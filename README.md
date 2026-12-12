@@ -223,3 +223,23 @@ Player presses go through `Game.try_forge` / `try_strike` (`forge()` / `strike()
 - The old relics are in `Cfg.RELICS_DISABLED` and still work if moved back: Lucky Anvil
   (old: every 3rd forge rare+), Star Seeker (old: +5 points), Prism, Dye Lock, Echo, Cheap
   Hands, Quick Hands, Mould, Whetstone, Second Wind, Third Hand, Showcase, Shop Bell, Hot Iron.
+
+## Hall of Fame and the album (Handoff 2, step 6)
+Trophies only: no gold, no power, nothing changes in play. Both are saved between sessions
+(`user://forge_hall.json`, `user://forge_album.json`; tests never touch them, `Hall.enabled`).
+- FLUKES: a STRAIGHT forge (no strikes, no bench parts) rarer than `Cfg.HALL_ODDS` (1 in
+  100,000), with the odds in effect for that roll (relics that helped make it less rare),
+  gets a pop-up: the weapon, "That was a one in 190,000 forge!" and an optional Save to
+  Hall of Fame. The party grows with the odds: a sparkle burst; fireworks below
+  `HALL_FIREWORKS` (1 in 10 million); a full-screen flash and banner below `HALL_BANNER`
+  (1 in a billion). The fanfare comes with the sounds (step 7). A saved entry keeps the
+  weapon, its odds, the date and the run; the weapon still sells as normal.
+- THE ALBUM: fixed, named weapons in `data/album.json` (10 starters; 40 more proposed in
+  `docs/ALBUM_PROPOSALS.md`, not built). Only a straight forge fills one, matching each
+  part exactly (shape, colour, lowest rarity; singles only unless the entry says double;
+  the wild shape and rainbow only fill entries asking for them). Unfound entries show
+  silhouettes: the shapes in grey, "?" where any shape fits; hover shows the chance per forge.
+- UNLOCKS (cosmetic, by entries found, in the same file): 1 Ember workshop (warmer
+  background), 3 Gilded anvil (gold anvil frame), 5 Drifting sparks (background), 7 Chiming
+  forge (step 7, sounds), the whole album a golden frame around the screen.
+- The Hall of Fame button (bottom of the right panel) or H opens both.
