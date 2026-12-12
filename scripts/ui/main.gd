@@ -415,6 +415,8 @@ func _process(delta: float) -> void:
 
 ## A relic did something: its number or marker pops where it acted.
 func _on_relic_fired(id: StringName, where: String, text: String) -> void:
+	if id != &"wild_card":
+		Sfx.relic_flash()
 	if text == "":
 		return
 	var at := _where_pos(where)

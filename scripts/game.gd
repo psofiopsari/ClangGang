@@ -398,6 +398,9 @@ func forge(forced: Array = []) -> bool:
 		best = maxi(best, p.rarity)
 		special = special or p.special_count() > 0
 	Sfx.forge_roll(best, special)
+	var left := forges_left()
+	if left == Stages.LOW_FORGES or left == 1:
+		Sfx.forge_limit_warning()
 	forged.emit(anvil)
 	_anvil_changed()
 	_hall_check()
@@ -690,6 +693,7 @@ func _check_win() -> void:
 		return
 	stage_done = true
 	Sfx.win()
+	Sfx.stage_clear()
 	stage_cleared.emit(stage, b)
 	changed.emit()
 
@@ -701,6 +705,9 @@ func next_stage() -> void:
 	stage_done = false
 	stage += 1
 	_deal_stage()
+	Sfx.stage_start()
+	if has_relic(&"wild_card"):
+		Sfx.relic_active_ready()
 	changed.emit()
 
 
@@ -775,7 +782,7 @@ func use_wild_card(pos: int) -> bool:
 	if Cfg.WILD_CARD_BREAKS_STRAIGHT:
 		anvil_struck = true
 	relic_fired.emit(&"wild_card", "anvil:%d" % pos, "Wild")
-	Sfx.strike()
+	Sfx.relic_active_use()
 	struck.emit(pos)
 	_anvil_changed()
 	return true
@@ -969,9 +976,9 @@ func anvil_to_bench(pos: int, b: int) -> bool:
 	bench[b] = p
 	anvil[pos] = old
 	if old == null:
-		Sfx.bench_save()
+		Sfx.bench_move()
 	else:
-		Sfx.bench_swap()
+		Sfx.bench_move()
 	bench_changed.emit()
 	_anvil_changed()
 	return true
@@ -993,9 +1000,9 @@ func bench_to_anvil(b: int, pos: int) -> bool:
 		old.benched = true
 	bench[b] = old
 	if old == null:
-		Sfx.place()
+		Sfx.bench_move()
 	else:
-		Sfx.bench_swap()
+		Sfx.bench_move()
 	bench_changed.emit()
 	_anvil_changed()
 	return true
@@ -1009,7 +1016,7 @@ func bin_bench(b: int) -> bool:
 	var base := (bench[b] as Part).value()
 	bench[b] = null
 	var price := _pay_sale(base, "bench:%d" % b)
-	Sfx.sell()
+	Sfx.bin_sell()
 	sold.emit(price)
 	binned.emit(b, price)
 	bench_changed.emit()
@@ -1024,7 +1031,7 @@ func bench_move(a: int, b: int) -> void:
 	var t = bench[a]
 	bench[a] = bench[b]
 	bench[b] = t
-	Sfx.bench_swap()
+	Sfx.bench_move()
 	bench_changed.emit()
 
 

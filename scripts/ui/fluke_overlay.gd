@@ -98,13 +98,12 @@ func _show(item: Dictionary) -> void:
 		_box.add_child(row)
 		_add(Main.label("Trophies only: it still sells as normal.", 15, Cfg.MUTED))
 		Burst.spawn(self, size * 0.5 + Vector2(0, -180), gold, 70, 1.4)
-		Sfx.win()
+		Sfx.hall_fireworks(tier)
 		if tier >= 2:
 			_fireworks = 2.5
 		if tier >= 3:
 			_flash_t = 0.6
 			_banner.text = "ONE IN %s" % Game.one_in(odds).to_upper()
-			Sfx.win()
 		else:
 			_banner.text = ""
 	else:
@@ -121,7 +120,7 @@ func _show(item: Dictionary) -> void:
 				_add(Main.label("Unlocked: %s" % u.name, 20, gold))
 		_box.add_child(_button("Nice  (Enter)", Cfg.GOOD, _close))
 		Burst.spawn(self, size * 0.5 + Vector2(0, -160), Cfg.GOOD, 60, 1.2)
-		Sfx.win()
+		Sfx.album_found()
 	_card.scale = Vector2.ONE * 0.85
 	create_tween().tween_property(_card, "scale", Vector2.ONE, 0.25).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 

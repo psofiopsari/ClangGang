@@ -243,3 +243,13 @@ Trophies only: no gold, no power, nothing changes in play. Both are saved betwee
   background), 3 Gilded anvil (gold anvil frame), 5 Drifting sparks (background), 7 Chiming
   forge (step 7, sounds), the whole album a golden frame around the screen.
 - The Hall of Fame button (bottom of the right panel) or H opens both.
+
+## Sounds (Handoff 2, step 7)
+All synthesised in `scripts/sfx.gd`; repeating ones vary in pitch, are quiet, and are capped
+(3 copies of one sound at once; relic_flash also at most every 0.06 s). New: bench_move (a
+part to or from the bench, or rearranging), bin_sell, relic_flash (any relic acting),
+relic_active_ready (Wild Card at a stage start), relic_active_use, hall_fireworks (a fanfare
+in three layers that stack with the fluke's tier, fireworks crackle from tier 2, a boom at
+tier 3), album_found, stage_clear, stage_start, forge_limit_warning (at 5 forges left and at
+1), and forge_chime (the album's Chiming forge unlock). `strike` already existed.
+Listen: `--headless --path . -s res://tools/export_sfx.gd` writes every sound to `.sfx_preview/`.

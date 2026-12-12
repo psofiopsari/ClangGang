@@ -51,6 +51,8 @@ func forge() -> void:
 	_last_clang = i
 	play(StringName("clang_%d" % i), randf_range(0.94, 1.07))
 	play(&"forge", randf_range(0.9, 1.1))
+	if Hall.unlocked("forge_chime"):     # album unlock: the Chiming forge
+		play(&"forge_chime", randf_range(0.97, 1.04))
 
 const CLANGS := 5
 var _last_clang := -1
@@ -68,6 +70,27 @@ func denied() -> void: play(&"denied")
 func charge_ready() -> void: play(&"charge_ready")
 func relic_gain() -> void: play(&"relic_gain")
 func win() -> void: play(&"win")
+
+# Handoff 2 sounds. Repeating ones vary in pitch and stay quiet.
+func bench_move() -> void: play(&"bench_move", randf_range(0.92, 1.1))
+func bin_sell() -> void: play(&"bin_sell", randf_range(0.95, 1.06))
+func relic_flash() -> void: play(&"relic_flash", randf_range(0.93, 1.1), 0.06)
+func relic_active_ready() -> void: play(&"relic_active_ready")
+func relic_active_use() -> void: play(&"relic_active_use")
+func album_found() -> void: play(&"album_found")
+func stage_clear() -> void: play(&"stage_clear")
+func stage_start() -> void: play(&"stage_start")
+func forge_limit_warning() -> void: play(&"forge_limit_warning")
+## The fluke fanfare grows with the odds: 1 a short flourish, 2 with a second rising
+## phrase and crackling fireworks, 3 the full fanfare with a low boom.
+func hall_fireworks(tier: int) -> void:
+	play(&"hall_fanfare_1")
+	if tier >= 2:
+		play(&"hall_fanfare_2")
+		play(&"fireworks")
+	if tier >= 3:
+		play(&"hall_fanfare_3")
+		play(&"mythic_boom", 1.2)
 
 
 ## The roll's sound by its best rarity; a rainbow, star or double adds a sparkle.
@@ -87,9 +110,16 @@ func forge_roll(best_rarity: int, special: bool) -> void:
 		play(&"sparkle")
 
 
-func play(name: StringName, pitch := 1.0) -> void:
+var _last_play: Dictionary = {}   # name -> time (s), for sounds with a minimum gap
+
+
+func play(name: StringName, pitch := 1.0, min_gap := 0.0) -> void:
 	if not _clips.has(name):
 		return
+	var now := Time.get_ticks_msec() / 1000.0
+	if min_gap > 0.0 and now - float(_last_play.get(name, -99.0)) < min_gap:
+		return
+	_last_play[name] = now
 	var same := 0
 	var free: AudioStreamPlayer = null
 	var oldest: AudioStreamPlayer = null
@@ -193,6 +223,68 @@ func _build() -> void:
 		for i in notes.size():
 			v += _bell(notes[i], t, i * 0.07) * 0.6
 		return v + _bell(2093.0, t, 0.45) * 0.8)
+	# --- Handoff 2 sounds ---
+	# A part sliding to or from the bench: a soft woody slide and a light tick.
+	_add(&"bench_move", -15.0, 0.16, func(t: float) -> float:
+		return _noise() * _env(t, 0.03, 0.08) * 0.35 + _tone(740.0, t, 0.06, 0.06) * 0.6)
+	# Into the bin: a low drop, then a coin.
+	_add(&"bin_sell", -12.0, 0.4, func(t: float) -> float:
+		var thud := sin(TAU * (160.0 - 80.0 * minf(t / 0.1, 1.0)) * t) * _env(t, 0.002, 0.08)
+		return thud * 0.7 + _bell(1568.0, t, 0.09) * 0.6)
+	# A relic acted: a tiny bright plink (quiet, it repeats).
+	_add(&"relic_flash", -17.0, 0.22, func(t: float) -> float:
+		return _bell(2349.0, t, 0.0) * 0.6 + _bell(3136.0, t, 0.03) * 0.3)
+	# An active relic is ready: two soft rising notes.
+	_add(&"relic_active_ready", -12.0, 0.5, func(t: float) -> float:
+		return _bell(880.0, t, 0.0) * 0.7 + _bell(1319.0, t, 0.12) * 0.7)
+	# An active relic used: a magic swoosh into a chord.
+	_add(&"relic_active_use", -9.0, 0.7, func(t: float) -> float:
+		var f := 400.0 + 1600.0 * minf(t / 0.18, 1.0)
+		var sweep := sin(TAU * f * t) * _env(t, 0.02, 0.15) * 0.35 + _noise() * _env(t, 0.05, 0.12) * 0.2
+		return sweep + _bell(1047.0, t, 0.16) * 0.6 + _bell(1319.0, t, 0.16) * 0.5 + _bell(1568.0, t, 0.16) * 0.5)
+	# An album entry: a sticker slap and a bright arpeggio.
+	_add(&"album_found", -8.0, 1.1, func(t: float) -> float:
+		var slap := _noise() * _env(t, 0.001, 0.03) * 0.6
+		var v := 0.0
+		var notes := [784.0, 988.0, 1175.0, 1568.0]
+		for i in notes.size():
+			v += _bell(notes[i], t, 0.05 + i * 0.09) * 0.6
+		return slap + v)
+	# Stage cleared: a short brass-like cadence.
+	_add(&"stage_clear", -8.0, 1.0, func(t: float) -> float:
+		return _tone(392.0, t, 0.0, 0.16) + _tone(523.0, t, 0.16, 0.16) + _tone(659.0, t, 0.32, 0.55) \
+			+ _tone(523.0, t, 0.32, 0.55) * 0.5 + _metal(t, 660.0, 0.32, 0.5, 0.3))
+	# Stage start: the forge roars up (a rising filtered rumble and one clang).
+	_add(&"stage_start", -10.0, 0.9, func(t: float) -> float:
+		var roar := _noise() * _env(t, 0.35, 0.4) * 0.3 * (0.5 + 0.5 * sin(TAU * 7.0 * t))
+		var rise := sin(TAU * (80.0 + 90.0 * minf(t / 0.5, 1.0)) * t) * _env(t, 0.3, 0.4) * 0.5
+		return roar + rise + _metal(t, 880.0, 0.5, 0.35, 0.6))
+	# Few forges left: two low warning knocks.
+	_add(&"forge_limit_warning", -9.0, 0.5, func(t: float) -> float:
+		var a := (_square(196.0, t) * 0.4 + sin(TAU * 98.0 * t) * 0.5) * _env(t, 0.003, 0.12)
+		var t2 := t - 0.2
+		var b := 0.0 if t2 < 0.0 else (_square(185.0, t2) * 0.4 + sin(TAU * 92.0 * t2) * 0.5) * _env(t2, 0.003, 0.18)
+		return a + b)
+	# Fluke fanfares (stacked by tier) and fireworks crackle.
+	_add(&"hall_fanfare_1", -8.0, 1.2, func(t: float) -> float:
+		return _tone(523.0, t, 0.0, 0.12) + _tone(659.0, t, 0.12, 0.12) + _tone(784.0, t, 0.24, 0.12) \
+			+ _tone(1047.0, t, 0.36, 0.6) + _bell(2093.0, t, 0.36) * 0.5)
+	_add(&"hall_fanfare_2", -9.0, 1.9, func(t: float) -> float:
+		return _tone(784.0, t, 0.9, 0.12) + _tone(988.0, t, 1.02, 0.12) + _tone(1175.0, t, 1.14, 0.12) \
+			+ _tone(1568.0, t, 1.26, 0.55) + _tone(1175.0, t, 1.26, 0.55) * 0.5)
+	_add(&"hall_fanfare_3", -8.0, 3.0, func(t: float) -> float:
+		var v := _tone(523.0, t, 1.9, 0.9) + _tone(659.0, t, 1.9, 0.9) * 0.7 + _tone(784.0, t, 1.9, 0.9) * 0.7
+		return v + _bell(2093.0, t, 1.9) * 0.6 + _bell(2637.0, t, 2.0) * 0.5 + _bell(3136.0, t, 2.1) * 0.4)
+	_add(&"fireworks", -13.0, 2.4, func(t: float) -> float:
+		var v := 0.0
+		for k in 7:
+			var at := 0.15 + k * 0.31
+			if t >= at:
+				v += _noise() * _env(t - at, 0.001, 0.05) * 0.8 + _noise() * _env(t - at - 0.06, 0.01, 0.25) * 0.15 * (1.0 if t - at > 0.06 else 0.0)
+		return v)
+	# Album unlock "Chiming forge": a high bell over every forge (quiet).
+	_add(&"forge_chime", -17.0, 0.6, func(t: float) -> float:
+		return _bell(1760.0, t, 0.02) * 0.7 + _bell(2637.0, t, 0.05) * 0.35)
 	_add(&"sparkle", -15.0, 0.5, func(t: float) -> float:
 		var v := 0.0
 		for i in 6:
