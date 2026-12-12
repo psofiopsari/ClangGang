@@ -14,7 +14,9 @@ func _init() -> void:
 	custom_minimum_size = Vector2(380, 118)
 	Ui.chunky_button(self, Ui.EMBER, Ui.EMBER_DARK, 14)
 	pressed.connect(func() -> void:
-		if not Game.forge():
+		if not Game.try_forge():
+			if Game.last_guarded:
+				return
 			if Game.shop_is_open or Game.is_won or Game.stage_done:
 				return
 			shake())
@@ -47,7 +49,11 @@ func _draw() -> void:
 	if Game.has_weapon():
 		parts.append("Sell +%d" % Game.weapon_price())
 	parts.append("Free" if cost == 0 else "Pay %d" % cost)
-	Ui.text_c(self, cx, 86 + push, "   ·   ".join(parts), 19, Color(ink, 0.9), 4)
+	if Game.fit_confirm_waiting():
+		# The safety net: one quiet line instead of the price.
+		Ui.text_c(self, cx, 86 + push, "Fits a slot  ·  press again", 19, Color("eaffe9"), 4)
+	else:
+		Ui.text_c(self, cx, 86 + push, "   ·   ".join(parts), 19, Color(ink, 0.9), 4)
 	Ui.text_c(self, size.x - 40, 26 + push, "Space", 12, Color(ink, 0.55))
 	# Cooldown: a dark cover sinking from the top.
 	var k := Game.cooldown_left / Game.forge_cooldown() if Game.forge_cooldown() > 0.0 else 0.0

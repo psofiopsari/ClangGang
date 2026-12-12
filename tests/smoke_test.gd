@@ -133,6 +133,7 @@ func _run() -> void:
 			lucky = lucky and best >= Cfg.Rarity.RARE
 	_check("lucky anvil every 3rd forge", lucky)
 	_new_relics()
+	_safety()
 	# Win
 	for i in G.shelf.size() - 1:
 		G.shelf[i].weapon = [Part.make(0, 0, 0), Part.make(0, 0, 0), Part.make(0, 0, 0)]
@@ -185,6 +186,12 @@ func _stage_screenshot(path: String) -> void:
 	var img := root.get_texture().get_image()
 	img.save_png(path)
 	print("saved ", path, " ", img.get_size())
+	# The safety net: a held-back press (slot hops, Forge says press again).
+	G._fit_pause_until = 0
+	G.try_forge()
+	for i in 9:
+		await process_frame
+	root.get_texture().get_image().save_png(path.replace(".png", "_warn.png"))
 	G.open_shop()
 	for i in 20:
 		await process_frame
@@ -332,3 +339,33 @@ func _new_relics() -> void:
 		cheap = cheap and o.price == G.shop_cost(Roller.shop_price(o.part))
 	_check("haggler prices in the shop", cheap)
 	G.close_shop()
+
+
+## The safety net: a weapon that fits a slot isn't thrown away by a stray press.
+func _safety() -> void:
+	var S := Cfg.Shape
+	var C := Cfg.Col
+	if G.shop_is_open:
+		G.close_shop()
+	G.set_shelf([{"conds": [{"t": "shape_at", "pos": 0, "shape": S.CIRCLE}]}])
+	_forge([Part.make(S.CIRCLE, C.RED, 0), Part.make(S.SQUARE, C.RED, 0), Part.make(S.SQUARE, C.BLUE, 0)])
+	G.cooldown_left = 0.0
+	var n: int = G.forges
+	var warned := [0]
+	var count := func() -> void: warned[0] += 1
+	G.fit_warned.connect(count)
+	_check("a press right after a fit is ignored", not G.try_forge() and G.forges == n and warned[0] == 0)
+	G._fit_pause_until = 0
+	_check("the next press only warns", not G.try_forge() and G.forges == n and warned[0] == 1 and G.fit_confirm_waiting())
+	_check("a second press goes ahead", G.try_forge() and G.forges == n + 1)
+	G.fit_warned.disconnect(count)
+	_forge([Part.make(S.CIRCLE, C.RED, 0), Part.make(S.SQUARE, C.RED, 0), Part.make(S.SQUARE, C.BLUE, 0)])
+	G._fit_pause_until = 0
+	G.charges = 2
+	_check("a reroll on a fitting weapon warns first", not G.try_reroll(0) and (G.anvil[0] as Part).shape == S.CIRCLE)
+	_check("then rerolls", G.try_reroll(0))
+	_forge([Part.make(S.SQUARE, C.RED, 0), Part.make(S.SQUARE, C.RED, 0), Part.make(S.SQUARE, C.BLUE, 0)])
+	G.cooldown_left = 0.0
+	_check("no fit: presses go straight through", G.fitting.is_empty() and G.try_forge())
+	if G.shop_is_open:
+		G.close_shop()

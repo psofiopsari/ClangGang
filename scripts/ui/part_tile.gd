@@ -191,7 +191,7 @@ func _gui_input(e: InputEvent) -> void:
 		elif _pressed:
 			_pressed = false
 			if Game.has_weapon() and Rect2(Vector2.ZERO, size).has_point(e.position):
-				Game.reroll(index)
+				Game.try_reroll(index)
 
 
 func _get_drag_data(_at: Vector2) -> Variant:

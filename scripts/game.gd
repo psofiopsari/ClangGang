@@ -19,6 +19,7 @@ signal bench_changed
 signal odds_changed
 signal stage_cleared(stage: int, bonus: int)
 signal slot_paid(slot: int, amount: int)
+signal fit_warned            # a press that would throw away a fitting weapon was held back
 signal stage_started(stage: int)
 
 var seed_value := 0
@@ -253,6 +254,49 @@ func add_gold(n: int) -> void:
 	changed.emit()
 
 
+# --- Safety net -----------------------------------------------------------
+# Player presses go through try_forge / try_reroll. While the weapon fits a slot:
+# for FIT_PAUSE s after the fit appears presses are ignored (spam, a held key), and
+# after that the first press only warns (fit_warned); a second press within
+# FIT_CONFIRM s goes ahead. forge() and reroll() themselves never ask.
+
+const FIT_PAUSE := 0.4
+const FIT_CONFIRM := 1.5
+var _fit_pause_until := 0
+var _fit_confirm_until := 0
+var last_guarded := false     # the last try_ was held back by the safety net
+
+
+func try_forge() -> bool:
+	return _guard_ok() and forge()
+
+
+func try_reroll(pos: int) -> bool:
+	return _guard_ok() and reroll(pos)
+
+
+## True while the next press would go ahead despite a fit (the warning was shown).
+func fit_confirm_waiting() -> bool:
+	return not fitting.is_empty() and Time.get_ticks_msec() < _fit_confirm_until
+
+
+func _guard_ok() -> bool:
+	last_guarded = false
+	if fitting.is_empty() or is_won or stage_done or shop_is_open:
+		return true
+	var now := Time.get_ticks_msec()
+	if now < _fit_pause_until:
+		last_guarded = true
+		return false
+	if now < _fit_confirm_until:
+		_fit_confirm_until = 0
+		return true
+	_fit_confirm_until = now + roundi(FIT_CONFIRM * 1000.0)
+	last_guarded = true
+	fit_warned.emit()
+	return false
+
+
 # --- Rerolls -------------------------------------------------------------
 
 ## Reroll only the part at `pos` (shape, colour, rarity and double all re-roll).
@@ -425,6 +469,9 @@ func _anvil_changed() -> void:
 			new_fit = true
 	fitting = now
 	if new_fit:
+		# Safety net: a fresh fit ignores Forge and reroll presses for a moment.
+		_fit_pause_until = Time.get_ticks_msec() + roundi(FIT_PAUSE * 1000.0)
+		_fit_confirm_until = 0
 		Sfx.slot_fits()
 		slot_started_fitting.emit()
 	changed.emit()

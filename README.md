@@ -136,3 +136,14 @@ top out at 240 and a shop part never resells for more than it cost.
 - **Run records** for leaderboards later: every win is saved to `user://forge_runs.json`
   (last 100): forges, time, run number, date, each stage {forges, target, bonus} and the
   relics owned (`Game.save_run`, `load_runs`). Tests don't write it (`save_records`).
+
+## Safety net for fitting weapons
+
+Player presses go through `Game.try_forge` / `try_reroll` (`forge()` / `reroll()` never ask):
+- For 0.4 s after a weapon starts fitting a slot, Forge and reroll presses are ignored
+  (spam clicks, a held Space). Nothing is shown. (`FIT_PAUSE`)
+- After that, while it fits, the first Forge or reroll press only warns: the fitting slots
+  hop and flare, and the Forge button's second line reads "Fits a slot · press again".
+  A second press within 1.5 s goes ahead. (`FIT_CONFIRM`, signal `fit_warned`)
+- A fitting slot pops up with a small overshoot, then stays 6 px higher and 3.5% bigger
+  with a wider, brighter green glow and a soft shadow on the shelf (`ShelfSlot._animate_fit`).

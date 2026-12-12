@@ -451,7 +451,7 @@ func _unhandled_input(e: InputEvent) -> void:
 		match e.keycode:
 			KEY_SPACE:
 				if not Game.shop_is_open and not Game.is_won and not Game.stage_done:
-					Game.forge()
+					Game.try_forge()
 				get_viewport().set_input_as_handled()
 			KEY_ENTER, KEY_KP_ENTER:
 				if Game.stage_done:

@@ -8,6 +8,17 @@ var index := 0
 var _text: RichTextLabel
 var _hover := false
 var _placed_t := 10.0     # seconds since a weapon was placed here (a little stamp)
+var _base := Vector2.INF  # where main put it; the lift moves it from here
+var _was_fitting := false
+var _fit_t := 10.0         # seconds since it started fitting (the pop)
+var _nudge_t := 10.0       # seconds since a held-back press (the hop)
+var _lift := 0.0           # eased 0..1 while it fits
+
+const LIFT_PX := 6.0       # how far a fitting slot rises
+const LIFT_SCALE := 0.035  # and how much it grows
+const POP_TIME := 0.35
+const NUDGE_TIME := 0.32
+const NUDGE_PX := 10.0
 
 const TEXT_H := 78
 const WELL_Y := 92
@@ -34,6 +45,12 @@ func _init(i: int, sz: Vector2) -> void:
 	_text.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_text)
 	Game.placed.connect(_on_placed)
+	Game.fit_warned.connect(_on_fit_warned)
+
+
+func _on_fit_warned() -> void:
+	if Game.slot_fits(index):
+		_nudge_t = 0.0
 
 
 func _on_placed(s: int) -> void:
@@ -44,6 +61,8 @@ func _on_placed(s: int) -> void:
 func _exit_tree() -> void:
 	if Game.placed.is_connected(_on_placed):
 		Game.placed.disconnect(_on_placed)
+	if Game.fit_warned.is_connected(_on_fit_warned):
+		Game.fit_warned.disconnect(_on_fit_warned)
 
 
 func _process(delta: float) -> void:
@@ -54,6 +73,7 @@ func _process(delta: float) -> void:
 	_text.add_theme_color_override("default_color", Cfg.TEXT)
 	_text.modulate.a = 0.55 if s.weapon != null else 1.0
 	_placed_t += delta
+	_animate_fit(delta)
 	queue_redraw()
 
 
@@ -142,11 +162,20 @@ func _draw() -> void:
 	var t := Time.get_ticks_msec() / 1000.0
 
 	# Glow while the weapon fits.
+	# Raised: a soft shadow left on the shelf below it.
+	if _lift > 0.0:
+		for i in 6:
+			var sh := r.grow(i - 2)
+			sh.position.y += LIFT_PX * _lift + 2.0
+			draw_style_box(Ui.style(Color(0, 0, 0, 0.07 * _lift), Color(0, 0, 0, 0), Ui.RADIUS + i, 0), sh)
+	# Glow while the weapon fits: wider and brighter than before, flaring on the pop and hop.
 	if fits:
 		var pulse := 0.5 + 0.5 * sin(t * 5.0)
-		for i in 10:
-			var k := 1.0 - i / 10.0
-			draw_style_box(Ui.style(Color(0, 0, 0, 0), Color(Cfg.GOOD, (0.12 + 0.2 * pulse) * k * k), Ui.RADIUS + i, 1), r.grow(i + 1))
+		var flare := _flare()
+		var depth := 14 + roundi(6 * flare)
+		for i in depth:
+			var k := 1.0 - float(i) / depth
+			draw_style_box(Ui.style(Color(0, 0, 0, 0), Color(Cfg.GOOD, (0.16 + 0.22 * pulse + 0.35 * flare) * k * k), Ui.RADIUS + i, 1), r.grow(i + 1))
 	# The card.
 	var fill := Ui.CARD_FILL_DONE if done else (Ui.CARD_FILL.lightened(0.04) if _hover else Ui.CARD_FILL)
 	var edge := Cfg.GOOD if fits else (Color("3a3848") if _hover else Color("2a2836"))
@@ -190,3 +219,37 @@ func _draw() -> void:
 	Ui.text_c(self, size.x * 0.5, WELL_Y + WELL_H + 34, big, 24, Color(dc, 0.5) if done else dc)
 	var sub := Game.odds_text(s.odds).replace("about ", "")
 	Ui.text_c(self, size.x * 0.5, WELL_Y + WELL_H + 56, sub, 14, Cfg.MUTED)
+
+
+## A fitting slot pops up (overshoot), then stays raised and a touch bigger while it
+## fits; a held-back press makes it hop. Drawn by moving and scaling the whole card.
+func _animate_fit(delta: float) -> void:
+	if _base == Vector2.INF:
+		_base = position
+	var fits := Game.slot_fits(index)
+	if fits and not _was_fitting:
+		_fit_t = 0.0
+	_was_fitting = fits
+	_fit_t += delta
+	_nudge_t += delta
+	_lift = move_toward(_lift, 1.0 if fits else 0.0, delta / 0.18)
+	var k := _lift * _lift * (3.0 - 2.0 * _lift)
+	var pop := 0.0
+	if fits and _fit_t < POP_TIME:
+		pop = sin(_fit_t / POP_TIME * PI) * 0.6       # a little overshoot on arrival
+	var hop := 0.0
+	if _nudge_t < NUDGE_TIME:
+		hop = sin(_nudge_t / NUDGE_TIME * PI)
+	var up := LIFT_PX * (k + pop) + NUDGE_PX * hop
+	var s := 1.0 + LIFT_SCALE * (k + pop) + 0.02 * hop
+	pivot_offset = size * 0.5
+	scale = Vector2(s, s)
+	position = Vector2(_base.x, roundf(_base.y - up))
+	z_index = 1 if k > 0.0 or hop > 0.0 else 0
+
+
+## Extra glow strength right after the pop or a hop (0..1).
+func _flare() -> float:
+	var a := 1.0 - clampf(_fit_t / 0.6, 0.0, 1.0)
+	var b := 1.0 - clampf(_nudge_t / 0.5, 0.0, 1.0)
+	return maxf(a, b)
