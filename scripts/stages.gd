@@ -20,13 +20,29 @@ const BAND_LAST := [Vector2(5.0, 5.5), Vector2(3.3, 3.75), Vector2(2.0, 2.45)]
 const PRISTINE_COUNT := [0, 0, 1, 1, 2, 2, 2, 3, 3, 3]   # stage 1 .. 10
 const PRISTINE_EASE := 0.4          # a Pristine slot's band is this much easier (d)
 
-const STAGE_REWARD := [20, 10]      # gold on clearing a stage: 20 + 10 per stage number
+# GOLD. Each slot pays when you fill it: SLOT_GOLD[0] + SLOT_GOLD[1] x d, where d is how
+# hard it is (d 1 = 1 in 10 per forge, d 3 = 1 in 1,000). Harder slots pay more.
+const SLOT_GOLD := [2.0, 5.0]
+# FORGE TARGET per stage (placeholders, tune by playtest). Clearing a stage in fewer
+# forges pays TARGET_BONUS gold for each forge under it; going over costs nothing.
+const FORGE_TARGET := [12, 14, 16, 18, 20, 23, 26, 29, 32, 36]   # stage 1 .. 10
+const TARGET_BONUS := 3
 
 static var _pool: Array = []
 
 
-static func reward(stage: int) -> int:
-	return STAGE_REWARD[0] + STAGE_REWARD[1] * stage
+static func slot_gold(odds: float) -> int:
+	var d := -log(maxf(odds, 1e-12)) / log(10.0)
+	return maxi(1, roundi(SLOT_GOLD[0] + SLOT_GOLD[1] * d))
+
+
+static func target(stage: int) -> int:
+	return FORGE_TARGET[clampi(stage - 1, 0, FORGE_TARGET.size() - 1)]
+
+
+## Bonus gold for clearing `stage` in `forges` forges.
+static func bonus(stage: int, forges: int) -> int:
+	return maxi(0, target(stage) - forges) * TARGET_BONUS
 
 
 static func pool() -> Array:

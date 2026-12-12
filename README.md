@@ -89,7 +89,7 @@ Without `--headless` and with `-- --shot=C:/abs/path.png` the smoke test also sa
 
 ## Economy (update)
 - Forge cost 4 (was 6): a typical weapon sells for 5, the average for 8, so forging is a small steady earner.
-- Stage reward 20 + 10 x stage (30 at stage 1, 120 at stage 10), about one relic per shop visit.
+- (Old: a stage paid 20 + 10 x stage. Replaced by slot gold and the forge target below.)
 
 ## Relics
 
@@ -120,3 +120,19 @@ false`. `tests/perf_probe.gd` times it.
 
 A part bought in the shop sells for at most 60 gold (`SHOP_VALUE_MAX`), so shop prices
 top out at 240 and a shop part never resells for more than it cost.
+
+## Slot gold, forge targets and the score
+
+- **Every slot pays when you fill it**: 2 + 5 x d gold, d = how hard it is (d 1 = 1 in 10
+  per forge, d 3 = 1 in 1,000), from its chance without relics. A coin and the amount show
+  in the slot's top-left corner; the tooltip says "Pays when filled". (`Stages.SLOT_GOLD`)
+- **Forge target per stage** (placeholders 12, 14, 16, 18, 20, 23, 26, 29, 32, 36,
+  `Stages.FORGE_TARGET`): the top bar shows "forges this stage / target" (red when over).
+  Clearing a stage under target pays 3 gold per forge saved (`TARGET_BONUS`); over target
+  costs nothing. Clearing a stage no longer pays a flat reward.
+- **The score is the total forges, fewer is better.** The win screen shows it big, the
+  best so far (or "New best!"), each stage's forges against its target and bonus, the
+  time and the run number. Enter plays again.
+- **Run records** for leaderboards later: every win is saved to `user://forge_runs.json`
+  (last 100): forges, time, run number, date, each stage {forges, target, bonus} and the
+  relics owned (`Game.save_run`, `load_runs`). Tests don't write it (`save_records`).

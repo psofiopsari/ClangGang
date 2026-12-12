@@ -71,6 +71,7 @@ func _ready() -> void:
 	add_child(_debug)
 
 	Game.sold.connect(_on_sold)
+	Game.slot_paid.connect(_on_slot_paid)
 	Game.paid.connect(_on_paid)
 	Game.denied.connect(_on_denied)
 	Game.bench_changed.connect(_rebuild_bench)
@@ -193,7 +194,7 @@ func _build_centre() -> void:
 	var bar := _panel(Rect2(CENTRE.position, Vector2(CENTRE.size.x, 96)))
 	bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var blocks: Array[Label] = []
-	var captions := ["GOLD", "FORGES", "TIME", "SHOP IN"]
+	var captions := ["GOLD", "FORGES / TARGET", "TIME", "SHOP IN"]
 	var bw := CENTRE.size.x / 4.0
 	for i in 4:
 		var x := CENTRE.position.x + bw * i
@@ -313,7 +314,10 @@ func _on_changed() -> void:
 		_rebuild_relics()
 	_stage_title.text = "STAGE %d" % Game.stage
 	_gold.text = str(Game.gold)
-	_forges.text = str(Game.forges)
+	# This stage's forges against its target; red once over it.
+	var target := Stages.target(Game.stage)
+	_forges.text = "%d / %d" % [Game.stage_forges(), target]
+	_forges.add_theme_color_override("font_color", Cfg.BAD if Game.stage_forges() > target else Cfg.TEXT)
 	_shop_in.text = "Open" if Game.shop_is_open else str(Game.forges_to_shop())
 	_seed.text = "Run #%d" % Game.seed_value
 	_filled.text = "%d / %d filled" % [Game.filled_count(), Game.shelf.size()]
@@ -369,6 +373,14 @@ func _process(delta: float) -> void:
 
 func _gold_pos() -> Vector2:
 	return _gold.position + Vector2(_gold.size.x * 0.5, 0)
+
+
+func _on_slot_paid(i: int, amount: int) -> void:
+	if i >= _shelf_slots.size():
+		return
+	var sl: Control = _shelf_slots[i]
+	FloatText.spawn(_fx, sl.global_position + sl.size * 0.5, "+%d gold" % amount, Cfg.GOLD, 36)
+	_on_sold(amount)
 
 
 func _on_sold(amount: int) -> void:

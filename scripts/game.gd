@@ -17,7 +17,8 @@ signal charge_ready
 signal relic_gained(id: StringName)
 signal bench_changed
 signal odds_changed
-signal stage_cleared(stage: int, reward: int)
+signal stage_cleared(stage: int, bonus: int)
+signal slot_paid(slot: int, amount: int)
 signal stage_started(stage: int)
 
 var seed_value := 0
@@ -31,6 +32,9 @@ var stage_done := false        # all slots filled, waiting for Continue
 var gold := 0
 var free_forge := false        # the forge after placing a weapon costs nothing
 var forges := 0
+var stage_start_forges := 0     # `forges` when this stage was dealt
+var stage_log: Array[Dictionary] = []   # per cleared stage: {stage, forges, target, bonus}
+var last_record: Dictionary = {}      # the finished run, as saved (see save_run)
 var since_shop := 0             # forges since the shop last opened
 var elapsed := 0.0
 var timing := false
@@ -76,6 +80,8 @@ func new_run(with_seed: int = -1) -> void:
 	gold = Cfg.START_GOLD
 	free_forge = false
 	forges = 0
+	stage_log = []
+	last_record = {}
 	since_shop = 0
 	elapsed = 0.0
 	timing = false
@@ -317,6 +323,10 @@ func place(i: int) -> bool:
 		sold.emit(price)
 	shelf[i].weapon = anvil
 	free_forge = true
+	var pay: int = shelf[i].gold
+	if pay > 0:
+		gold += pay
+		slot_paid.emit(i, pay)
 	if has_relic(&"second_wind") and charges < max_charges():
 		charges = max_charges()
 		charge_progress = 0.0
@@ -327,6 +337,11 @@ func place(i: int) -> bool:
 	_anvil_changed()
 	_check_win()
 	return true
+
+
+## Forges spent on this stage so far.
+func stage_forges() -> int:
+	return forges - stage_start_forges
 
 
 func filled_count() -> int:
@@ -340,18 +355,21 @@ func filled_count() -> int:
 func _check_win() -> void:
 	if filled_count() < shelf.size():
 		return
+	var used := stage_forges()
+	var b := Stages.bonus(stage, used)
+	stage_log.append({"stage": stage, "forges": used, "target": Stages.target(stage), "bonus": b})
+	gold += b
 	if stage >= Stages.COUNT:
 		is_won = true
 		timing = false
+		save_run()
 		Sfx.win()
 		won.emit()
 		changed.emit()
 		return
 	stage_done = true
-	var r := Stages.reward(stage)
-	gold += r
 	Sfx.win()
-	stage_cleared.emit(stage, r)
+	stage_cleared.emit(stage, b)
 	changed.emit()
 
 
@@ -366,6 +384,7 @@ func next_stage() -> void:
 
 
 func _deal_stage() -> void:
+	stage_start_forges = forges
 	var defs := Stages.generate(stage, rng_stage)
 	set_shelf(defs, true)
 	stage_started.emit(stage)
@@ -375,12 +394,15 @@ func _deal_stage() -> void:
 func set_shelf(defs: Array, background := false) -> void:
 	shelf = []
 	for d: Dictionary in defs:
-		shelf.append({"def": d, "text": ShelfData.text_of(d), "weapon": null, "odds": 0.0})
+		shelf.append({"def": d, "text": ShelfData.text_of(d), "weapon": null, "odds": 0.0, "gold": 0})
 	fitting = []
 	if background:
 		refresh_odds()
 	else:
 		compute_odds()
+	# What each slot pays: from its chance without relics, so relics never change it.
+	for s in shelf:
+		s.gold = Stages.slot_gold(float(s.def.odds) if s.def.has("odds") else s.odds)
 	_anvil_changed()
 
 
@@ -662,3 +684,42 @@ func buy_part(i: int) -> bool:
 	bench_changed.emit()
 	changed.emit()
 	return true
+
+
+# --- Run records (for the win screen, and leaderboards later) ----------------
+
+const RECORDS_PATH := "user://forge_runs.json"
+const RECORDS_KEEP := 100
+var save_records := true    # tests turn this off so they never touch your records
+
+
+## Saves the finished run and fills `last_record`: {forges, time, seed, date, stages,
+## relics, best_before (fewest forges of earlier wins, 0 = none), new_best}.
+func save_run() -> void:
+	var runs := load_runs() if save_records else []
+	var best_before := 0
+	for r: Dictionary in runs:
+		var f := int(r.get("forges", 0))
+		if f > 0 and (best_before == 0 or f < best_before):
+			best_before = f
+	var rec := {
+		"forges": forges, "time": snappedf(elapsed, 0.1), "seed": seed_value,
+		"date": Time.get_datetime_string_from_system(), "stages": stage_log.duplicate(true),
+		"relics": relics.map(func(id: StringName) -> String: return String(id)),
+	}
+	runs.append(rec)
+	while runs.size() > RECORDS_KEEP:
+		runs.pop_front()
+	var f := FileAccess.open(RECORDS_PATH, FileAccess.WRITE) if save_records else null
+	if f != null:
+		f.store_string(JSON.stringify(runs, "\t"))
+	last_record = rec.duplicate()
+	last_record.best_before = best_before
+	last_record.new_best = best_before == 0 or forges < best_before
+
+
+func load_runs() -> Array:
+	if not FileAccess.file_exists(RECORDS_PATH):
+		return []
+	var data = JSON.parse_string(FileAccess.get_file_as_string(RECORDS_PATH))
+	return data if data is Array else []

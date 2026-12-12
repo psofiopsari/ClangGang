@@ -1,6 +1,7 @@
 class_name StageOverlay
 extends Control
-## Every slot of a stage filled: a card with the reward and what comes next.
+## Every slot of a stage filled: a card with the forges used against the target, the
+## bonus, and what comes next.
 ## Continue (or Enter) deals the next stage.
 
 var _title: Label
@@ -18,7 +19,7 @@ func _init() -> void:
 	dim.size = size
 	add_child(dim)
 	_card = Panel.new()
-	_card.size = Vector2(620, 380)
+	_card.size = Vector2(620, 430)
 	_card.position = (size - _card.size) * 0.5
 	_card.pivot_offset = _card.size * 0.5
 	var st := Ui.style(Ui.PANEL_FILL, Cfg.GOLD.darkened(0.3), 16, 2, 30)
@@ -60,11 +61,19 @@ func _centred(l: Label) -> Label:
 	return l
 
 
-func _on_cleared(stage: int, reward: int) -> void:
+func _on_cleared(stage: int, bonus: int) -> void:
 	_title.text = "Stage %d cleared!" % stage
-	_reward.text = "+%d gold" % reward
+	var used := Game.stage_forges()
+	var target := Stages.target(stage)
+	if bonus > 0:
+		_reward.text = "%d forges, target %d\n+%d gold bonus" % [used, target, bonus]
+	elif used == target:
+		_reward.text = "%d forges, right on target\nNo bonus" % used
+	else:
+		_reward.text = "%d forges, target %d\nOver target: no bonus" % [used, target]
+	_reward.add_theme_color_override("font_color", Cfg.GOLD if bonus > 0 else Cfg.TEXT)
 	var nxt := stage + 1
-	var lines: Array[String] = ["Next: stage %d of %d. Harder slots; gold, relics and the bench stay." % [nxt, Stages.COUNT]]
+	var lines: Array[String] = ["Next: stage %d of %d, target %d forges. Harder slots; gold, relics and the bench stay." % [nxt, Stages.COUNT, Stages.target(nxt)]]
 	var pc := Stages.pristine_count(nxt)
 	if nxt == Stages.pristine_first():
 		lines.append("New: a PRISTINE slot. The weapon must come straight from the forge: rerolls are fine, bench and shop parts don't count.")

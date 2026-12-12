@@ -82,6 +82,8 @@ func _make_custom_tooltip(_for_text: String) -> Object:
 		{"text": "Counted before rerolls" + (", with your relics." if _odds_relics() else "."), "color": TooltipCard.SUB},
 	]
 	var sections: Array = [odds]
+	sections.append([{"row": ["Pays when filled", "%d gold" % s.get("gold", 0), Cfg.GOLD]},
+		{"text": "Harder slots pay more.", "color": TooltipCard.SUB}])
 	if _pristine():
 		sections.append([
 			{"row": ["Pristine", "required", Ui.PRISTINE]},
@@ -114,6 +116,19 @@ func _odds_relics() -> bool:
 func _gui_input(e: InputEvent) -> void:
 	if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT:
 		Game.place(index)
+
+
+func _draw_pay(well: Rect2, done: bool) -> void:
+	var pay: int = Game.shelf[index].get("gold", 0)
+	if pay <= 0:
+		return
+	var a := 0.4 if done else 1.0
+	var c := Vector2(well.position.x + 16, well.position.y + 16)
+	draw_circle(c, 7, Color(Cfg.GOLD, a))
+	draw_circle(c, 4, Color(Cfg.GOLD.darkened(0.35), a))
+	var font := get_theme_default_font()
+	draw_string_outline(font, c + Vector2(11, 6), str(pay), HORIZONTAL_ALIGNMENT_LEFT, -1, 17, 4, Color(0, 0, 0, 0.8 * a))
+	draw_string(font, c + Vector2(11, 6), str(pay), HORIZONTAL_ALIGNMENT_LEFT, -1, 17, Color(Cfg.GOLD, a))
 
 
 func _draw() -> void:
@@ -164,6 +179,8 @@ func _draw() -> void:
 		for i in 3:
 			var tr := Rect2(col.position.x, y + i * tile, tile, tile).grow(-3)
 			draw_style_box(Ui.style(Color("15141b"), Color("23212c"), 4, 1), tr)
+	# What it pays when filled: a coin and the amount, top left of the well.
+	_draw_pay(well, done)
 	if _pristine():
 		var pc := Ui.PRISTINE if not done else Color(Ui.PRISTINE, 0.45)
 		Ui.pill(self, Vector2(size.x * 0.5, 1), "◆ PRISTINE", 12, Color("0b1a20"), pc)

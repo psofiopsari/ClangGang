@@ -14,6 +14,7 @@ func _initialize() -> void:
 	await process_frame
 	G = root.get_node("Game")
 	G.odds_in_background = false
+	G.save_records = false
 	var t0 := Time.get_ticks_msec()
 	G.new_run(7)
 	G.set_shelf(ShelfData.default_shelf())
@@ -139,6 +140,9 @@ func _run() -> void:
 	_forge([Part.make(S.CIRCLE, C.RED, 0), Part.make(S.SQUARE, C.RED, 0), Part.make(S.SQUARE, C.BLUE, 0)])
 	G.stage = Stages.COUNT
 	_check("win when the last slot of the last stage fills", G.place(G.shelf.size() - 1) and G.is_won)
+	_check("the win is recorded: %d forges" % G.forges, G.last_record.get("forges", -1) == G.forges and G.last_record.get("new_best", false))
+	_check("harder slots pay more", Stages.slot_gold(0.001) > Stages.slot_gold(0.1) and Stages.slot_gold(0.5) >= 1)
+	_check("target bonus: %d per forge under, none over" % Stages.TARGET_BONUS, Stages.bonus(1, Stages.target(1) - 2) == 2 * Stages.TARGET_BONUS and Stages.bonus(1, Stages.target(1) + 5) == 0)
 
 
 func _stage_screenshot(path: String) -> void:
@@ -191,6 +195,18 @@ func _stage_screenshot(path: String) -> void:
 	for i in 40:
 		await process_frame
 	root.get_texture().get_image().save_png(path.replace(".png", "_stage.png"))
+	# The win screen after a full run of stages.
+	while not G.is_won:
+		if G.stage_done:
+			G.next_stage()
+		for k in 9 + G.stage:
+			_forge()
+			if G.shop_is_open:
+				G.close_shop()
+		G.debug_clear_stage()
+	for i in 40:
+		await process_frame
+	root.get_texture().get_image().save_png(path.replace(".png", "_win.png"))
 
 
 ## Stages: generated shelves, Pristine, clearing and moving on.
@@ -249,10 +265,13 @@ func _stages() -> void:
 	_check("rerolling the benched part makes it pristine again", ShelfData.pristine(G.anvil) and G.slot_fits(0))
 	# Clearing a stage
 	var g0: int = G.gold
+	var pays: int = G.shelf[0].gold + G.shelf[1].gold
+	_check("every slot pays gold", G.shelf[0].gold > 0 and G.shelf[1].gold > 0)
 	G.place(0)
 	_forge([Part.make(S.CIRCLE, C.RED, 0), Part.make(S.SQUARE, C.RED, 0), Part.make(S.SQUARE, C.BLUE, 0)])
 	G.place(1)
-	_check("stage cleared pays the reward", G.stage_done and not G.is_won and G.gold == g0 + Stages.reward(1))
+	_check("stage cleared: slot gold plus the target bonus", G.stage_done and not G.is_won and G.gold == g0 + pays + Stages.bonus(1, G.stage_forges()))
+	_check("the stage is logged", G.stage_log.size() == 1 and G.stage_log[0].forges == G.stage_forges())
 	_check("no forging while the stage card shows", not _forge())
 	G.bench[0] = Part.make(S.STAR, C.RED, 2)
 	G.next_stage()
@@ -291,12 +310,12 @@ func _new_relics() -> void:
 		if G.slot_fits(i):
 			slot = i
 	var before: int = G.gold
-	var price: int = G.weapon_price()
+	var price: int = G.weapon_price() + (G.shelf[slot].gold if slot >= 0 else 0)
 	G.charges = 0
 	_check("a slot fits the test weapon", slot >= 0)
 	if slot >= 0:
 		G.place(slot)
-		_check("showcase pays %d on placing" % price, G.gold == before + price)
+		_check("showcase pays %d on placing (with the slot gold)" % price, G.gold == before + price)
 		_check("second wind refills rerolls", G.charges == G.max_charges())
 	# Shop Bell: the shop opens after 7 forges.
 	if G.shop_is_open:
