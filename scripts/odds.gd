@@ -25,10 +25,12 @@ static func part_outcomes(m: Dictionary) -> Array:
 				out.append([Part.make(s, c, r), base * (1.0 - dbl)])
 				if dbl <= 0.0:
 					continue
+				# Gilded Edge: a double rolls one rarity higher.
+				var r2 := mini(r + 1, Cfg.Rarity.MYTHIC) if m.get("gilded", false) else r
 				for s2 in sp.size():
 					for c2 in cp.size():
 						if sp[s2] * cp[c2] > 0.0:
-							out.append([Part.make(s, c, r, s2, c2), base * dbl * sp[s2] * cp[c2]])
+							out.append([Part.make(s, c, r2, s2, c2), base * dbl * sp[s2] * cp[c2]])
 	return out
 
 
@@ -49,7 +51,9 @@ static func signature(p: Part, conds: Array, lucky: bool) -> String:
 				for col in 4:
 					k.append(p.color_count(col) > 0)
 			"different_shapes":
-				var s := p.shapes()
+				var s: Array = []
+				for j in p.shapes().size():
+					s.append(-1 if p.counts_as_every_shape(j) else p.shapes()[j])
 				s.sort()
 				k.append(s)
 			"double": k.append(p.is_double())
@@ -97,6 +101,15 @@ static func slot_odds(conds: Array, m: Dictionary, outcomes: Array = []) -> floa
 						lifted[j] = p
 						if ShelfData.matches(lifted, conds):
 							boosted += q / 3.0 * rw[r] / rare_w
+	var mirror: float = m.get("mirror", 0.0)
+	if mirror > 0.0:
+		# Mirror Anvil: sometimes the middle part is a copy of the top part.
+		var copied := 0.0
+		for a in g:
+			for c in g:
+				if ShelfData.matches([a[0], a[0], c[0]], conds):
+					copied += a[1] * c[1]
+		plain = plain * (1.0 - mirror) + copied * mirror
 	if not lucky:
 		return plain
 	var every := float(Cfg.LUCKY_ANVIL_EVERY)
@@ -144,10 +157,21 @@ static func rarity_chance(r: int, m: Dictionary = {}) -> float:
 	return (m if not m.is_empty() else Chances.base()).rarity[r]
 
 
+## The chance of this part's rarity as the forge rolls it. With Gilded Edge a double
+## rolled one tier lower and was lifted, so a mythic double is epic or mythic.
+static func rarity_p(p: Part, m: Dictionary) -> float:
+	if not (p.is_double() and m.get("gilded", false)) or p.rarity == Cfg.Rarity.COMMON:
+		return rarity_chance(p.rarity, m)
+	var rr: Array = m.rarity
+	if p.rarity == Cfg.Rarity.MYTHIC:
+		return rr[Cfg.Rarity.EPIC] + rr[Cfg.Rarity.MYTHIC]
+	return rr[p.rarity - 1]
+
+
 ## The chance a forge rolls exactly this part on one position:
 ## rarity x shape x colour x (no double, or double x second shape x second colour).
 static func part_chance(p: Part, m: Dictionary) -> float:
-	var x := rarity_chance(p.rarity, m) * shape_chance(p.shape, m) * color_chance(p.color, m)
+	var x := rarity_p(p, m) * shape_chance(p.shape, m) * color_chance(p.color, m)
 	if p.is_double():
 		return x * m.double * shape_chance(p.shape2, m) * color_chance(p.color2, m)
 	return x * (1.0 - m.double)
@@ -173,7 +197,7 @@ static func chance_text(p: Part, m: Dictionary) -> String:
 ## wild shape, rainbow and the double it has. Plain shapes and colours don't count (any red circle is
 ## as good as any blue square). A common plain part is simply 60%.
 static func notable_chance(p: Part, m: Dictionary) -> float:
-	var x := rarity_chance(p.rarity, m)
+	var x := rarity_p(p, m)
 	for i in p.shapes().size():
 		var s: int = p.shapes()[i]
 		var c: int = p.colors()[i]
@@ -188,7 +212,7 @@ static func notable_chance(p: Part, m: Dictionary) -> float:
 
 ## The factors of notable_chance as [name, chance] pairs, for tooltips.
 static func notable_factors(p: Part, m: Dictionary) -> Array:
-	var f: Array = [[Cfg.RARITY_NAMES[p.rarity].capitalize(), rarity_chance(p.rarity, m)]]
+	var f: Array = [[Cfg.RARITY_NAMES[p.rarity].capitalize(), rarity_p(p, m)]]
 	for i in p.shapes().size():
 		if p.shapes()[i] == Cfg.Shape.STAR:
 			f.append(["Star", m.shape[Cfg.Shape.STAR]])

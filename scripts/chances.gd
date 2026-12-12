@@ -20,6 +20,9 @@ static func base() -> Dictionary:
 		"color": colors(Cfg.RAINBOW_CHANCE),
 		"double": Cfg.DOUBLE_CHANCE,
 		"lucky": false,
+		"gilded": false,   # Gilded Edge: a double rolls one rarity higher (forges only)
+		"mirror": 0.0,     # Mirror Anvil: chance the middle part copies the top (forges only)
+		"truth": false,    # Triangle Truth: red triangles count as every shape
 	}
 
 
@@ -31,6 +34,9 @@ static func shop() -> Dictionary:
 		"color": colors(Cfg.SHOP_RAINBOW_CHANCE),
 		"double": Cfg.SHOP_DOUBLE_CHANCE,
 		"lucky": false,
+		"gilded": false,
+		"mirror": 0.0,
+		"truth": false,
 	}
 
 

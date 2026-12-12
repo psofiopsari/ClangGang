@@ -69,7 +69,11 @@ func _process(delta: float) -> void:
 	if index >= Game.shelf.size():
 		return
 	var s: Dictionary = Game.shelf[index]
-	_text.text = Words.colorize(s.text)
+	var t := Words.colorize(s.text)
+	# Head Start: the requirements already met, struck through in green.
+	for c: Dictionary in s.def.get("met", []):
+		t += "\n[color=#5ee07a][s]%s[/s][/color]" % ShelfData.cond_text(c)
+	_text.text = t
 	_text.add_theme_color_override("default_color", Cfg.TEXT)
 	_text.modulate.a = 0.55 if s.weapon != null else 1.0
 	_placed_t += delta
@@ -111,6 +115,11 @@ func _make_custom_tooltip(_for_text: String) -> Object:
 			{"text": "A new forge is always Pristine, so its chance is the same %s." % Odds.pct(s.odds), "color": TooltipCard.SUB},
 		])
 	sections.append([status])
+	if not (s.def.get("met", []) as Array).is_empty():
+		var met: Array = []
+		for c: Dictionary in s.def.met:
+			met.append({"text": "Already met (Head Start): %s" % ShelfData.cond_text(c), "color": Cfg.GOOD})
+		sections.append(met)
 	sections.append([{"text": "\"+\" means that rarity or better. Rainbow counts as any colour. A double counts as both shapes.", "color": TooltipCard.SUB}])
 	return TooltipCard.build({"title": s.text, "color": Cfg.GOOD if Game.slot_fits(index) else Cfg.TEXT,
 		"tag": "Stage %d · %s row%s" % [Game.stage, _row_name(), "  ·  Pristine" if _pristine() else ""],

@@ -191,7 +191,10 @@ func _gui_input(e: InputEvent) -> void:
 		elif _pressed:
 			_pressed = false
 			if Game.has_weapon() and Rect2(Vector2.ZERO, size).has_point(e.position):
-				Game.try_strike(index)
+				if Game.wild_card_armed:
+					Game.use_wild_card(index)
+				else:
+					Game.try_strike(index)
 
 
 func _get_drag_data(_at: Vector2) -> Variant:

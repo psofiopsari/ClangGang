@@ -10,6 +10,13 @@ var color2: int = -1
 var from_shop := false
 var benched := false     # it has been on the bench (no longer Pristine)
 
+## Triangle Truth (a relic): red triangles count as every shape. Set by Game.
+static var red_triangle_wild := false
+
+# Marks for the relic that touched this part (the anvil shows them).
+var gilded := false      # Gilded Edge lifted it
+var mirrored := false    # Mirror Anvil copied it
+
 
 static func make(s: int, c: int, r: int, s2: int = -1, c2: int = -1) -> Part:
 	var p := Part.new()
@@ -43,10 +50,25 @@ func colors() -> Array[int]:
 ## shape counts as every shape).
 func shape_count(s: int) -> int:
 	var n := 0
-	for x in shapes():
-		if x == s or x == Cfg.Shape.WILD or (Cfg.STAR_IS_WILDCARD and x == Cfg.Shape.STAR):
+	var sh := shapes()
+	for k in sh.size():
+		if sh[k] == s or counts_as_every_shape(k):
 			n += 1
 	return n
+
+
+## Shape `k` (0, or 1 on a double) counts as every shape: the wild shape, or a red
+## triangle with Triangle Truth.
+func counts_as_every_shape(k: int) -> bool:
+	var s := shape if k == 0 else shape2
+	if s == Cfg.Shape.WILD or (Cfg.STAR_IS_WILDCARD and s == Cfg.Shape.STAR):
+		return true
+	return red_triangle_wild and s == Cfg.Shape.TRIANGLE and (color if k == 0 else color2) == Cfg.Col.RED
+
+
+## A red triangle that counts as every shape right now (for its marker).
+func is_true_triangle() -> bool:
+	return red_triangle_wild and (counts_as_every_shape(0) and shape == Cfg.Shape.TRIANGLE or is_double() and shape2 == Cfg.Shape.TRIANGLE and counts_as_every_shape(1))
 
 
 ## How many of its shapes count as colour `c` (rainbow counts as any colour).

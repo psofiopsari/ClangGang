@@ -1,8 +1,13 @@
 class_name RelicIcon
 extends Control
-## A small square relic badge (initials on a coloured tile), tooltip = name and rule.
+## A small square relic badge (initials on a tile framed in its tier colour). Tooltip =
+## name, tier, stack, trigger and rule. It flashes when the relic does something
+## (Game.relic_fired), shows its count when stacked, a number where it keeps one (Growing
+## Anvil), and an active relic (Wild Card) is a button with a once-per-stage cover.
 
 var id: StringName
+var _flash := 0.0
+var shop_preview := false     # in the shop: no count, no clicks
 
 
 func _init(relic_id: StringName, px := 56) -> void:
@@ -10,19 +15,44 @@ func _init(relic_id: StringName, px := 56) -> void:
 	custom_minimum_size = Vector2(px, px)
 	size = custom_minimum_size
 	tooltip_text = " "
+	pivot_offset = size * 0.5
+
+
+func _ready() -> void:
+	Game.relic_fired.connect(func(fired: StringName, _w: String, _t: String) -> void:
+		if fired == id and not shop_preview:
+			_flash = 0.6)
 
 
 func _get_tooltip(_at: Vector2) -> String:
 	return "%s\n%s" % [Cfg.relic(id).name, Cfg.relic_text(id)]
 
 
+func _is_active() -> bool:
+	return not shop_preview and Cfg.relic(id).get("trigger", &"") == &"active"
+
+
+func _gui_input(e: InputEvent) -> void:
+	if _is_active() and e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT:
+		Game.arm_wild_card()
+		accept_event()
+
+
+func _process(delta: float) -> void:
+	_flash = maxf(0.0, _flash - delta)
+	var k := _flash / 0.6
+	scale = Vector2.ONE * (1.0 + 0.18 * k * k)
+	mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND if _is_active() else Control.CURSOR_ARROW
+	queue_redraw()
+
+
 func _draw() -> void:
 	var r := Rect2(Vector2.ZERO, size)
-	var hue := float(Cfg.RELICS.find(Cfg.relic(id))) / Cfg.RELICS.size()
-	var col := Color.from_hsv(hue, 0.45, 0.55)
-	draw_rect(r, col.darkened(0.55))
+	var rel := Cfg.relic(id)
+	var col: Color = Cfg.TIER_COLORS[int(rel.get("tier", 0))] if rel.has("tier") else Cfg.MUTED
+	draw_rect(r, col.darkened(0.75))
 	PartDraw._frame(self, r, col, 2)
-	var words: PackedStringArray = String(Cfg.relic(id).name).split(" ")
+	var words: PackedStringArray = String(rel.name).split(" ")
 	var ini := ""
 	for w in words:
 		ini += w.substr(0, 1)
@@ -30,6 +60,34 @@ func _draw() -> void:
 	var fs := int(size.y * 0.42)
 	var w := font.get_string_size(ini, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
 	draw_string(font, Vector2((size.x - w) * 0.5, size.y * 0.5 + fs * 0.35), ini, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color.WHITE)
+	if not shop_preview:
+		# Count of a stacked relic, or the number a relic keeps (Growing Anvil).
+		var badge := ""
+		if Game.relic_count(id) > 1:
+			badge = "x%d" % Game.relic_count(id)
+		elif id == &"growing_anvil":
+			badge = "+%d" % Game.growing_bonus
+		if badge != "":
+			var bs := maxi(12, int(size.y * 0.26))
+			var bw := font.get_string_size(badge, HORIZONTAL_ALIGNMENT_LEFT, -1, bs).x + 6
+			var br := Rect2(size.x - bw - 1, size.y - bs - 3, bw, bs + 2)
+			draw_rect(br, Color(0, 0, 0, 0.8))
+			draw_string(font, Vector2(br.position.x + 3, br.end.y - 3), badge, HORIZONTAL_ALIGNMENT_LEFT, -1, bs, Cfg.GOLD)
+		if _is_active():
+			if Game.wild_card_used:
+				# Used this stage: a dark cover until the next stage.
+				draw_rect(r, Color(0, 0, 0, 0.65))
+				var t := "used"
+				var ts := int(size.y * 0.24)
+				var tw := font.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, ts).x
+				draw_string(font, Vector2((size.x - tw) * 0.5, size.y - 6), t, HORIZONTAL_ALIGNMENT_LEFT, -1, ts, Cfg.MUTED)
+			elif Game.wild_card_armed:
+				var pulse := 0.5 + 0.5 * sin(Time.get_ticks_msec() / 1000.0 * 8.0)
+				PartDraw._frame(self, r.grow(3), Color(Cfg.GOLD, 0.5 + 0.5 * pulse), 3)
+	if _flash > 0.0:
+		var k := _flash / 0.6
+		draw_rect(r, Color(1, 1, 1, 0.45 * k))
+		PartDraw._frame(self, r.grow(4.0 * (1.0 - k)), Color(col.lightened(0.4), k), 2)
 
 
 func _make_custom_tooltip(_for_text: String) -> Object:

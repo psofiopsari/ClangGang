@@ -118,8 +118,18 @@ func _relic_card(i: int) -> Control:
 	c.add_child(v)
 	var h := HBoxContainer.new()
 	h.add_theme_constant_override("separation", 12)
-	h.add_child(RelicIcon.new(o.id, 48))
-	h.add_child(Main.label(r.name, 26, Cfg.TEXT))
+	var icon := RelicIcon.new(o.id, 48)
+	icon.shop_preview = true
+	h.add_child(icon)
+	var names := VBoxContainer.new()
+	names.add_theme_constant_override("separation", 0)
+	var tier_col: Color = Cfg.TIER_COLORS[r.tier]
+	names.add_child(Main.label(r.name, 26, tier_col))
+	var tag := Cfg.relic_tag(o.id)
+	if r.stack and Game.relic_count(o.id) > 0:
+		tag += "  ·  you own %d" % Game.relic_count(o.id)
+	names.add_child(Main.label(tag, 14, Cfg.MUTED))
+	h.add_child(names)
 	v.add_child(h)
 	var t := Words.label(Cfg.relic_text(o.id), 18, Cfg.MUTED, 358)
 	t.custom_minimum_size.y = 52

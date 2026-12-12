@@ -146,7 +146,18 @@ static func part_spec(p: Part, controls: Array = []) -> Dictionary:
 
 
 static func relic_spec(id: StringName, price: int = -1) -> Dictionary:
+	var r := Cfg.relic(id)
+	var col: Color = Cfg.TIER_COLORS[int(r.get("tier", 0))] if r.has("tier") else Cfg.GOLD
 	var sections: Array = [[{"text": Cfg.relic_text(id)}]]
+	var more: Array = []
+	if r.get("stack", false) and Game.relic_count(id) > 0:
+		more.append({"row": ["You own", "x%d" % Game.relic_count(id), Cfg.TEXT]})
+	if id == &"pocket_furnace" and Game.relic_count(id) > 0:
+		more.append({"sub": ["Chance now", Odds.pct(Game.furnace_chance())]})
+	if id == &"growing_anvil" and Game.has_relic(id):
+		more.append({"sub": ["Pays now", "+%d gold per sale" % Game.growing_bonus]})
 	if price >= 0:
-		sections.append([{"row": ["Price", "%d gold" % price, Cfg.GOLD]}])
-	return {"title": Cfg.relic(id).name, "color": Cfg.GOLD, "tag": "Relic", "tag_color": Cfg.GOLD, "sections": sections}
+		more.append({"row": ["Price", "%d gold" % price, Cfg.GOLD]})
+	if not more.is_empty():
+		sections.append(more)
+	return {"title": r.name, "color": col, "tag": Cfg.relic_tag(id), "tag_color": col, "sections": sections}

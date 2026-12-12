@@ -134,7 +134,8 @@ static func shape_points(shape: int, center: Vector2, r: float) -> PackedVector2
 ## `tint` (if not transparent) replaces the part colour, e.g. a neutral grey for legends.
 static func draw_shape(ci: CanvasItem, shape: int, color: int, center: Vector2, r: float, tint := Color(0, 0, 0, 0)) -> void:
 	var pts := shape_points(shape, center, r)
-	if shape == Cfg.Shape.WILD:
+	# The wild shape, and a red triangle with Triangle Truth, shimmer: they count as every shape.
+	if shape == Cfg.Shape.WILD or (Part.red_triangle_wild and shape == Cfg.Shape.TRIANGLE and color == Cfg.Col.RED):
 		_wild_glow(ci, pts, center, color)
 	var mid := center
 	if shape == Cfg.Shape.TRIANGLE:

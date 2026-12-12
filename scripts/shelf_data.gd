@@ -197,8 +197,10 @@ static func _distinct_shapes(w: Array) -> bool:
 		if p == null:
 			return false
 		var o: Array[int] = []
-		for s in p.shapes():
-			if s == Cfg.Shape.WILD or (Cfg.STAR_IS_WILDCARD and s == Cfg.Shape.STAR):
+		var sh := p.shapes()
+		for k in sh.size():
+			var s := sh[k]
+			if p.counts_as_every_shape(k):
 				o.assign([0, 1, 2, 3])
 				break
 			if not o.has(s):

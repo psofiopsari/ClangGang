@@ -197,3 +197,29 @@ Player presses go through `Game.try_forge` / `try_strike` (`forge()` / `strike()
   don't carry over).
 - FORGE COST 10 (was 4): the average weapon sells for about 9, so forging alone loses
   gold; slots, the leftover bonus and rare parts pay. `tools/economy_report.gd` prints it.
+
+## Relics (Handoff 2, step 5)
+- 28 relics in `Cfg.RELICS`: the handoff's 26 plus Deep Bench (the project's name for
+  Deep Pockets) and Haggler (a shop-price relic that already worked). Each has a TIER
+  (Common/Uncommon/Rare/Legendary: frame colour, shop odds `RELIC_TIER_WEIGHTS` 50/30/15/5,
+  price `RELIC_TIER_PRICES` 30/45/65/100), STACKS or is UNIQUE (owned uniques leave the
+  shop; stacks show "x2"), and a TRIGGER its text starts with (On forge, On strike, On
+  sell, On place, Per stage, Active). All numbers are in cfg.gd; texts are built from them.
+- Percentage relics multiply what is left (Quick Strike 0.9 per copy, Pocket Furnace
+  1 - 0.9^copies). Rarity relics take from common, never below the 10% floor.
+- Every chance relic is in the exact odds (`Game.mods()`, `Odds`), including Gilded Edge
+  (a double rolls one rarity higher) and Mirror Anvil (20%: middle copies top). Both act on
+  forges only; strikes roll without them. Triangle Truth: exactly red triangles count as
+  every shape (not rainbow ones) and shimmer like the wild shape.
+- VISIBLE: `Game.relic_fired(id, where, text)` flashes the relic icon and pops its number
+  where it acted (gold, a part, a slot, the bench, the charges, the forge count). Pocket
+  Furnace's double is big, gold, with a burst.
+- Head Start takes one requirement out of a slot (only slots with 2+, the slot keeps its
+  gold) and shows it struck through in green. Colour Lock asks for a colour at each stage
+  start (keys 1-4). Wild Card is a button in the relic row: click it, then a part (once per
+  stage; flag `WILD_CARD_BREAKS_STRAIGHT`). Perfect Pitch: after placing a straight forge
+  that fits another slot, click a second slot (or forge to skip). Hot Hand's free forges
+  still use the limit (flag `HOT_HAND_COUNTS`).
+- The old relics are in `Cfg.RELICS_DISABLED` and still work if moved back: Lucky Anvil
+  (old: every 3rd forge rare+), Star Seeker (old: +5 points), Prism, Dye Lock, Echo, Cheap
+  Hands, Quick Hands, Mould, Whetstone, Second Wind, Third Hand, Showcase, Shop Bell, Hot Iron.

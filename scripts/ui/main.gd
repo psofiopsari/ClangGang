@@ -24,6 +24,8 @@ var _pristine_tag: Label
 var _anvil_tiles: Array[PartTile] = []
 var _bench: BenchRow
 var _bench_tip: Label
+var _meter: Control
+var _colour_lock: ColourLockOverlay
 var _relic_row: HFlowContainer
 var _forge_btn: ForgeButton
 var _fx: Control
@@ -66,6 +68,8 @@ func _ready() -> void:
 	_flash.color = Color(1, 0.8, 0.3, 0)
 	_fx.add_child(_flash)
 	add_child(ShopOverlay.new())
+	_colour_lock = ColourLockOverlay.new()
+	add_child(_colour_lock)
 	add_child(StageOverlay.new())
 	add_child(WinOverlay.new())
 	_debug = DebugPanel.new()
@@ -81,6 +85,9 @@ func _ready() -> void:
 		for i in 3:
 			_celebrate(i, i * PartTile.POP_STAGGER))
 	Game.struck.connect(func(pos: int) -> void: _celebrate(pos, 0.0))
+	Game.relic_fired.connect(_on_relic_fired)
+	Game.forged.connect(func(_w: Array) -> void: _truth_check())
+	Game.struck.connect(func(_p: int) -> void: _truth_check())
 	_rebuild_relics()
 	_on_changed()
 
@@ -241,6 +248,7 @@ func _build_centre() -> void:
 	_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	var meter := ChargeMeter.new()
+	_meter = meter
 	meter.position = Vector2(cx - 170, top + 526)
 	add_child(meter)
 	_forge_btn = ForgeButton.new()
@@ -293,11 +301,20 @@ func _rebuild_relics() -> void:
 		c.queue_free()
 	if Game.relics.is_empty():
 		_relic_row.add_child(label("None yet.", 18, Cfg.MUTED))
-	# Two rows fit: smaller badges once the first row is full.
-	var px := 56 if Game.relics.size() <= 9 else 44
+	# One badge per relic (stacks show their count). Smaller badges once a row is full.
+	var ids := _relic_ids()
+	var px := 56 if ids.size() <= 9 else 44
 	_relic_row.add_theme_constant_override("v_separation", 8)
-	for id in Game.relics:
+	for id in ids:
 		_relic_row.add_child(RelicIcon.new(id, px))
+
+
+func _relic_ids() -> Array[StringName]:
+	var ids: Array[StringName] = []
+	for id in Game.relics:
+		if not ids.has(id):
+			ids.append(id)
+	return ids
 
 
 # --- Updates -------------------------------------------------------------
@@ -307,7 +324,7 @@ func _on_changed() -> void:
 		return
 	if _shelf_slots.size() != Game.shelf.size():
 		_build_slots()
-	if _relic_row.get_child_count() != maxi(1, Game.relics.size()):
+	if _relic_row.get_child_count() != maxi(1, _relic_ids().size()):
 		_rebuild_relics()
 	_stage_title.text = "STAGE %d" % Game.stage
 	_gold.text = str(Game.gold)
@@ -331,7 +348,11 @@ func _on_changed() -> void:
 			_pristine_tag.text = "Not pristine: bench or shop part"
 			_pristine_tag.add_theme_color_override("font_color", Cfg.MUTED)
 	var cost := Game.forge_cost()
-	if Game.has_weapon() and not ShelfData.complete(Game.anvil):
+	if Game.wild_card_armed:
+		_hint.text = "Wild Card: click a part on the anvil to make it the wild shape."
+	elif Game.pitch_pending:
+		_hint.text = "Perfect Pitch: click a second glowing slot, or forge to skip."
+	elif Game.has_weapon() and not ShelfData.complete(Game.anvil):
 		_hint.text = "A spot is empty: drag a bench part in, or click it to forge a part there."
 	elif Game.has_weapon():
 		if not Game.fitting.is_empty():
@@ -368,6 +389,50 @@ func _process(delta: float) -> void:
 		_toast_t -= delta
 		_toast.modulate.a = clampf(_toast_t / 0.4, 0.0, 1.0)
 	_bench_tip.visible = _toast_t <= 0.0
+
+
+## A relic did something: its number or marker pops where it acted.
+func _on_relic_fired(id: StringName, where: String, text: String) -> void:
+	if text == "":
+		return
+	var at := _where_pos(where)
+	if at == Vector2.INF:
+		return
+	var big := id == &"pocket_furnace"
+	FloatText.spawn(_fx, at, text, Cfg.GOLD if big or where == "gold" else Cfg.TIER_COLORS[int(Cfg.relic(id).get("tier", 0))].lightened(0.3), 46 if big else 26)
+	if big:
+		Burst.spawn(_fx, at, Color("ff8a1e"), 26, 0.8)
+
+
+func _where_pos(where: String) -> Vector2:
+	var i := int(where.get_slice(":", 1)) if where.contains(":") else -1
+	match where.get_slice(":", 0):
+		"gold":
+			return _gold_pos() + Vector2(0, 96)
+		"anvil":
+			if i >= 0 and i < _anvil_tiles.size():
+				return _anvil_tiles[i].global_position + _anvil_tiles[i].size * 0.5
+		"slot":
+			if i >= 0 and i < _shelf_slots.size():
+				return _shelf_slots[i].global_position + _shelf_slots[i].size * 0.5
+		"bench":
+			if i >= 0 and i < _bench.tiles.size():
+				return _bench.tiles[i].global_position + _bench.tiles[i].size * 0.5
+		"charges":
+			return _meter.global_position + _meter.size * 0.5
+		"forges":
+			return _stage_forges.global_position + _stage_forges.size * 0.5 + Vector2(0, 50)
+	return Vector2.INF
+
+
+## Triangle Truth: a red triangle arriving on the anvil says it counts as every shape.
+func _truth_check() -> void:
+	if not Game.has_relic(&"triangle_truth"):
+		return
+	for i in Game.anvil.size():
+		var p: Part = Game.anvil[i]
+		if p != null and p.is_true_triangle():
+			Game.relic_fired.emit(&"triangle_truth", "anvil:%d" % i, "Counts as every shape")
 
 
 func _gold_pos() -> Vector2:
