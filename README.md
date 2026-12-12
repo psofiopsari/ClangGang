@@ -41,12 +41,14 @@ Without `--headless` and with `-- --shot=C:/abs/path.png` the smoke test also sa
   rarity colour, tag line, sell value and chance to roll with their breakdowns, notes, and
   key hints (Click / Drag). Used by parts, shelf slots, relics and the reroll meter.
 - Rare, epic and legendary tiles name their rarity in a pill at the top. Legendary tiles have
-  a gold wash, a wide breathing glow and twinkles. The right column has a rarity legend
-  (per part, and per forge = at least one of the 3 parts).
+  a molten orange wash, a wide breathing glow and twinkles. The right column has a rarity legend
+  (each part, and each forge = at least one of the 3 parts).
+- Rarity colours follow Diablo: common grey, uncommon blue, rare yellow, epic purple,
+  legendary orange, mythic red (`Cfg.RARITY_COLORS`; every frame, pill, word and burst uses them).
 - Forging plays one of 5 hammer strikes (`clang_0..4` in `sfx.gd`, some "cling-CLANG" double
   hits), never the same twice in a row, with a random pitch.
 - Epic parts: sparks, a ring, "Epic", a small shake. Legendary parts: a deep double clang
-  and a chime run, a gold screen flash, a strong shake, a big spark burst and "LEGENDARY!".
+  and a chime run, an orange screen flash, a strong shake, a big spark burst and "LEGENDARY!".
   Also when a reroll lands one.
 
 ## Stages and Pristine

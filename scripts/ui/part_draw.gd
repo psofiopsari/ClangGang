@@ -45,8 +45,9 @@ static func draw_rarity(ci: CanvasItem, rect: Rect2, rarity: int) -> void:
 		Cfg.Rarity.LEGENDARY:
 			var t := time()
 			var pulse := 0.5 + 0.5 * sin(t * 4.0)
-			var bright := col.lerp(Color.WHITE, 0.45 * pulse)
-			# A warm gold wash inside, a wide breathing glow outside, a thick bright frame.
+			# Molten: the orange runs hot toward yellow-white as it breathes.
+			var bright := col.lerp(Color("ffe9a0"), 0.6 * pulse)
+			# A warm orange wash inside, a wide breathing glow outside, a thick bright frame.
 			ci.draw_rect(rect.grow(-4), Color(col, 0.10 + 0.08 * pulse))
 			_glow(ci, rect, col, 10 + roundi(6 * pulse), 0.35 + 0.25 * pulse)
 			_frame(ci, rect, bright, 5)
@@ -64,7 +65,7 @@ static func draw_rarity(ci: CanvasItem, rect: Rect2, rarity: int) -> void:
 			_embers(ci, rect, col, t)
 
 
-## Little gold twinkles around a legendary tile: plus-shaped pixels popping in and out.
+## Little molten twinkles around a legendary tile: plus-shaped pixels popping in and out.
 static func _sparkles(ci: CanvasItem, rect: Rect2, col: Color, t: float) -> void:
 	for i in 6:
 		var phase := fposmod(t * 0.9 + i * 0.37, 1.0)
@@ -82,7 +83,7 @@ static func _sparkles(ci: CanvasItem, rect: Rect2, col: Color, t: float) -> void
 			_: p = Vector2(rect.position.x - 6, rect.position.y + rect.size.y * k)
 		p = p.round()
 		var arm := roundf(2.0 + 3.0 * a)
-		var c := col.lerp(Color.WHITE, 0.6)
+		var c := col.lerp(Color("fff0b8"), 0.65)
 		c.a = a
 		ci.draw_rect(Rect2(p.x - arm, p.y - 1, arm * 2 + 1, 3), c)
 		ci.draw_rect(Rect2(p.x - 1, p.y - arm, 3, arm * 2 + 1), c)

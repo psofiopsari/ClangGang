@@ -384,7 +384,7 @@ func _on_paid(amount: int) -> void:
 
 
 ## An epic or legendary part on the anvil gets its moment (when its pop lands): sparks,
-## a ring, a title; a legendary also flashes the screen gold and shakes it.
+## a ring, a title; a legendary also flashes the screen orange and shakes it.
 func _celebrate(pos: int, delay: float) -> void:
 	if not Game.has_weapon() or Game.anvil[pos] == null:
 		return
@@ -411,7 +411,7 @@ func _celebrate(pos: int, delay: float) -> void:
 	elif p.rarity == Cfg.Rarity.LEGENDARY:
 		Burst.spawn(_fx, c, Cfg.RARITY_COLORS[4], 70, 1.4)
 		FloatText.spawn(_fx, c + Vector2(0, -30), "LEGENDARY!", Cfg.RARITY_COLORS[4], 56)
-		_flash.color.a = 0.35
+		_flash.color = Color(1.0, 0.5, 0.1, 0.35)
 		create_tween().tween_property(_flash, "color:a", 0.0, 0.6)
 		_quake = 0.45
 		_quake_power = 14.0

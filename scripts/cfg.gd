@@ -146,7 +146,8 @@ const PART_COLORS: Array[Color] = [
 	Color("e8453c"), Color("3d7cf0"), Color("3fbf5a"), Color("f2c933"), Color.WHITE,
 ]
 const RARITY_COLORS: Array[Color] = [
-	Color("4a4a56"), Color("c9cbe0"), Color("3fd4ff"), Color("c45cff"), Color("ffc83a"), Color("ff2a3d"),
+	# Diablo-style ladder: grey, blue, yellow, purple, orange, red.
+	Color("4a4a56"), Color("5f7bff"), Color("ffd23f"), Color("c45cff"), Color("ff8a1e"), Color("ff2a3d"),
 ]
 const BG := Color("0e0e12")
 const PANEL := Color("17171e")

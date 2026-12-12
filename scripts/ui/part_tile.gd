@@ -125,7 +125,7 @@ func _draw_rarity_word(r: Rect2, rarity: int) -> void:
 	var t := Cfg.RARITY_NAMES[rarity].to_upper()
 	var col := Cfg.RARITY_COLORS[rarity]
 	if rarity >= Cfg.Rarity.LEGENDARY:
-		col = col.lerp(Color.WHITE, 0.3 * (0.5 + 0.5 * sin(PartDraw.time() * 4.0)))
+		col = col.lerp(Color("ffe9a0") if rarity == Cfg.Rarity.LEGENDARY else Color.WHITE, 0.3 * (0.5 + 0.5 * sin(PartDraw.time() * 4.0)))
 	var w := font.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
 	var pill := Rect2(r.position.x + roundf((r.size.x - w) * 0.5) - 6, r.position.y + 8, roundf(w) + 12, fs + 6)
 	draw_rect(pill, Color(0, 0, 0, 0.75))
