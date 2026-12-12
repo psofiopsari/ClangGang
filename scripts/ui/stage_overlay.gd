@@ -64,16 +64,14 @@ func _centred(l: Label) -> Label:
 func _on_cleared(stage: int, bonus: int) -> void:
 	_title.text = "Stage %d cleared!" % stage
 	var used := Game.stage_forges()
-	var target := Stages.target(stage)
+	var left := maxi(0, Game.forge_limit() - used)
 	if bonus > 0:
-		_reward.text = "%d forges, target %d\n+%d gold bonus" % [used, target, bonus]
-	elif used == target:
-		_reward.text = "%d forges, right on target\nNo bonus" % used
+		_reward.text = "%d forges of %d\n%d left: +%d gold" % [used, Game.forge_limit(), left, bonus]
 	else:
-		_reward.text = "%d forges, target %d\nOver target: no bonus" % [used, target]
+		_reward.text = "%d forges of %d\nNone left over" % [used, Game.forge_limit()]
 	_reward.add_theme_color_override("font_color", Cfg.GOLD if bonus > 0 else Cfg.TEXT)
 	var nxt := stage + 1
-	var lines: Array[String] = ["Next: stage %d of %d, target %d forges. Harder slots; gold, relics and the bench stay." % [nxt, Stages.COUNT, Stages.target(nxt)]]
+	var lines: Array[String] = ["Next: stage %d of %d, %d forges. Harder slots; gold, relics and the bench stay." % [nxt, Stages.COUNT, Stages.limit(nxt) + Game.carry]]
 	var pc := Stages.pristine_count(nxt)
 	if nxt == Stages.pristine_first():
 		lines.append("New: a PRISTINE slot. The weapon must have no bench or shop parts. Strikes are fine.")

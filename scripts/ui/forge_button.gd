@@ -6,6 +6,7 @@ extends Button
 
 var _shake := 0.0
 var _base_x := 0.0
+var _end_armed := 0.0     # out of forges: the first press arms "End run", a second within 2 s ends it
 
 
 func _init() -> void:
@@ -14,6 +15,12 @@ func _init() -> void:
 	custom_minimum_size = Vector2(380, 118)
 	Ui.chunky_button(self, Ui.EMBER, Ui.EMBER_DARK, 14)
 	pressed.connect(func() -> void:
+		if Game.out_of_forges() and Game.can_forge():
+			if _end_armed > 0.0:
+				Game.end_run()
+			else:
+				_end_armed = 2.0
+			return
 		if not Game.try_forge():
 			if Game.last_guarded:
 				return
@@ -33,7 +40,8 @@ func set_base(p: Vector2) -> void:
 
 func _process(delta: float) -> void:
 	_shake = maxf(0.0, _shake - delta)
-	disabled = Game.shop_is_open or Game.is_won or Game.stage_done
+	_end_armed = maxf(0.0, _end_armed - delta)
+	disabled = Game.shop_is_open or Game.is_won or Game.lost or Game.stage_done
 	position.x = roundf(_base_x + sin(_shake * 70.0) * 8.0 * _shake / 0.3) if _shake > 0.0 else _base_x
 	queue_redraw()
 
@@ -42,6 +50,10 @@ func _draw() -> void:
 	var push := 4.0 if is_pressed() and is_hovered() else 0.0
 	var cx := size.x * 0.5
 	var ink := Color("fff4e6") if not disabled else Color("6a6672")
+	if Game.out_of_forges() and not disabled:
+		Ui.text_c(self, cx, 54 + push, "END RUN", 38, ink, 6)
+		Ui.text_c(self, cx, 86 + push, "Press again to end the run" if _end_armed > 0.0 else "No forges left  ·  place or strike first", 19, Color(ink, 0.9), 4)
+		return
 	Ui.text_c(self, cx, 54 + push, "FORGE", 38, ink, 6)
 	# What pressing does, in one line under the title.
 	var parts: Array[String] = []

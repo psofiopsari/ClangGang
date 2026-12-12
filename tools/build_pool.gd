@@ -56,15 +56,17 @@ func _singles() -> Array[Dictionary]:
 		for r in range(1, 6):
 			out.append({"t": "rarity_at", "pos": pos, "min": r})
 		out.append({"t": "double", "pos": pos})
-	for n in range(1, 4):
+	# n 4: four of a shape or colour on three parts, only possible with a double (dream slots).
+	for n in range(1, 5):
 		for s in 4:
 			if n > 1 or s == Cfg.Shape.STAR:
 				out.append({"t": "count", "kind": "shape", "value": s, "n": n})
 		for c in 5:
 			if n > 1 or c == Cfg.Col.RAINBOW:
 				out.append({"t": "count", "kind": "color", "value": c, "n": n})
-		for r in range(1, 6):
-			out.append({"t": "count", "kind": "rarity", "value": r, "n": n})
+		if n < 4:
+			for r in range(1, 6):
+				out.append({"t": "count", "kind": "rarity", "value": r, "n": n})
 	out.append({"t": "same_color"})
 	out.append({"t": "different_shapes"})
 	out.append({"t": "double", "pos": -1})

@@ -12,7 +12,12 @@ const ROWS := [1, 2, 3]   # top to bottom; the shelf lists the hardest slot firs
 # Band [lowest d, highest d] per row (top, middle, bottom) at stage 1 and at stage 10;
 # stages in between are interpolated in a straight line.
 const BAND_FIRST := [Vector2(1.5, 1.9), Vector2(0.8, 1.15), Vector2(0.25, 0.6)]
-const BAND_LAST := [Vector2(5.0, 5.5), Vector2(3.3, 3.75), Vector2(2.0, 2.45)]
+const BAND_LAST := [Vector2(6.6, 7.2), Vector2(3.6, 4.1), Vector2(2.1, 2.5)]
+# How the bands climb from stage 1 to 10: 1 = a straight line, above 1 = gentle early, steep
+# late (stage 10's top is a dream slot). Every stage's top slot is at least TOP_STEP
+# harder (d) than the one before, so difficulty always rises.
+const DIFFICULTY_CURVE := 1.4
+const TOP_STEP := 0.25
 
 # PRISTINE: the weapon has no bench parts (strikes are fine; bench and shop
 # parts are not). How many of a stage's 6 slots are Pristine; WHICH ones is random per
@@ -23,10 +28,15 @@ const PRISTINE_EASE := 0.4          # a Pristine slot's band is this much easier
 # GOLD. Each slot pays when you fill it: SLOT_GOLD[0] + SLOT_GOLD[1] x d, where d is how
 # hard it is (d 1 = 1 in 10 per forge, d 3 = 1 in 1,000). Harder slots pay more.
 const SLOT_GOLD := [2.0, 5.0]
-# FORGE TARGET per stage (placeholders, tune by playtest). Clearing a stage in fewer
-# forges pays TARGET_BONUS gold for each forge under it; going over costs nothing.
-const FORGE_TARGET := [30, 32, 35, 38, 42, 46, 50, 55, 60, 65]   # stage 1 .. 10 (playtest: about 38 a stage)
-const TARGET_BONUS := 3
+# FORGE LIMIT per stage (placeholders, tune by playtest): generous early, tighter late.
+# Each forge you don't use pays LEFTOVER_BONUS gold when the stage is cleared.
+const FORGE_LIMIT := [45, 46, 48, 50, 53, 56, 59, 62, 66, 70]   # stage 1 .. 10
+const LEFTOVER_BONUS := 3
+const LOW_FORGES := 5          # the forges-left counter turns amber at this many
+# (flag) Out of forges with slots unfilled ends the run. false: the limit is only a target.
+const LIMIT_ENDS_RUN := true
+# (flag) Unspent forges carry over to the next stage's limit (and still pay the bonus).
+const LIMIT_CARRIES := false
 
 static var _pool: Array = []
 
@@ -36,13 +46,13 @@ static func slot_gold(odds: float) -> int:
 	return maxi(1, roundi(SLOT_GOLD[0] + SLOT_GOLD[1] * d))
 
 
-static func target(stage: int) -> int:
-	return FORGE_TARGET[clampi(stage - 1, 0, FORGE_TARGET.size() - 1)]
+static func limit(stage: int) -> int:
+	return FORGE_LIMIT[clampi(stage - 1, 0, FORGE_LIMIT.size() - 1)]
 
 
-## Bonus gold for clearing `stage` in `forges` forges.
-static func bonus(stage: int, forges: int) -> int:
-	return maxi(0, target(stage) - forges) * TARGET_BONUS
+## Bonus gold for clearing a stage with `left` forges unused.
+static func bonus(left: int) -> int:
+	return maxi(0, left) * LEFTOVER_BONUS
 
 
 static func pool() -> Array:
@@ -69,7 +79,7 @@ static func _ints(c: Dictionary) -> Dictionary:
 
 
 static func band(stage: int, row: int) -> Vector2:
-	var t := clampf((stage - 1) / float(COUNT - 1), 0.0, 1.0)
+	var t := pow(clampf((stage - 1) / float(COUNT - 1), 0.0, 1.0), DIFFICULTY_CURVE)
 	return BAND_FIRST[row].lerp(BAND_LAST[row], t)
 
 
@@ -85,8 +95,22 @@ static func pristine_first() -> int:
 	return COUNT + 1
 
 
-## The stage's slots, hardest first: [{conds, pristine, band}].
-static func generate(stage: int, rng: RandomNumberGenerator) -> Array[Dictionary]:
+## All 10 pyramids of a run, dealt at the start from the seed and never changed (relics
+## never make them easier: a 1-in-a-billion slot stays a fixed target). Each stage's top
+## slot is at least TOP_STEP harder than the last one's.
+static func generate_run(rng: RandomNumberGenerator) -> Array:
+	var out: Array = []
+	var prev_top := -INF
+	for st in range(1, COUNT + 1):
+		var defs := generate(st, rng, prev_top + TOP_STEP)
+		prev_top = -log(maxf(float(defs[0].odds), 1e-18)) / log(10.0)
+		out.append(defs)
+	return out
+
+
+## The stage's slots, hardest first: [{conds, pristine, band, odds}]. `min_top` (d) keeps
+## the top slot harder than the previous stage's.
+static func generate(stage: int, rng: RandomNumberGenerator, min_top := -INF) -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	var used_keys: Array[String] = []      # each single condition once per stage
 	var used_types: Array[String] = []     # prefer a new kind of condition each slot
@@ -103,6 +127,8 @@ static func generate(stage: int, rng: RandomNumberGenerator) -> Array[Dictionary
 			var b := band(stage, row)
 			if pristine:
 				b -= Vector2.ONE * PRISTINE_EASE
+			if row == 0 and b.x < min_top:
+				b = Vector2(min_top, maxf(b.y, min_top + 0.4))
 			var pick := _pick(b, used_keys, used_types, rng)
 			for c: Dictionary in pick.conds:
 				used_keys.append(JSON.stringify(c))

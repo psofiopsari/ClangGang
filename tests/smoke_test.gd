@@ -45,8 +45,13 @@ func _check(name: String, cond: bool) -> void:
 	_ok = _ok and cond
 
 
+var _limit_on := false   # tests outside the forge-limit check never run out of forges
+
+
 func _forge(w: Array = []) -> bool:
 	G.cooldown_left = 0.0
+	if not _limit_on and G.forges_left() <= 0:
+		G.carry += 1000
 	return G.forge(w)
 
 
@@ -147,7 +152,8 @@ func _run() -> void:
 	_check("win when the last slot of the last stage fills", G.place(G.shelf.size() - 1) and G.is_won)
 	_check("the win is recorded: %d forges" % G.forges, G.last_record.get("forges", -1) == G.forges and G.last_record.get("new_best", false))
 	_check("harder slots pay more", Stages.slot_gold(0.001) > Stages.slot_gold(0.1) and Stages.slot_gold(0.5) >= 1)
-	_check("target bonus: %d per forge under, none over" % Stages.TARGET_BONUS, Stages.bonus(1, Stages.target(1) - 2) == 2 * Stages.TARGET_BONUS and Stages.bonus(1, Stages.target(1) + 5) == 0)
+	_check("leftover bonus: %d per unused forge" % Stages.LEFTOVER_BONUS, Stages.bonus(2) == 2 * Stages.LEFTOVER_BONUS and Stages.bonus(0) == 0)
+	_forge_limit()
 
 
 func _stage_screenshot(path: String) -> void:
@@ -184,6 +190,12 @@ func _stage_screenshot(path: String) -> void:
 		panel.add_child(TC.build(tip[0]))
 		panel.position = tip[1]
 		main.add_child(panel)
+	# The stage-10 dot hover, near the stage track.
+	var stip := PanelContainer.new()
+	stip.add_theme_stylebox_override("panel", main.get_tree().root.theme.get_stylebox("panel", "TooltipPanel"))
+	stip.add_child(load("res://scripts/ui/main.gd").StageTrack.new()._make_custom_tooltip("10"))
+	stip.position = Vector2(480, 120)
+	main.add_child(stip)
 	G.anvil[2] = Part.make(Cfg.Shape.STAR, Cfg.Col.RED, Cfg.Rarity.MYTHIC)
 	G.anvil[1] = Part.make(Cfg.Shape.WILD, Cfg.Col.BLUE, Cfg.Rarity.EPIC)
 	G.changed.emit()
@@ -220,6 +232,16 @@ func _stage_screenshot(path: String) -> void:
 	for i in 40:
 		await process_frame
 	root.get_texture().get_image().save_png(path.replace(".png", "_win.png"))
+	# A lost run: out of forges.
+	G.new_run(9)
+	_limit_on = true
+	G.stage_start_forges = G.forges - G.forge_limit() + 1
+	_forge()
+	G.end_run()
+	for i in 40:
+		await process_frame
+	root.get_texture().get_image().save_png(path.replace(".png", "_lost.png"))
+	_limit_on = false
 
 
 ## Stages: generated shelves, Pristine, clearing and moving on.
@@ -283,7 +305,7 @@ func _stages() -> void:
 	G.place(0)
 	_forge([Part.make(S.CIRCLE, C.RED, 0), Part.make(S.SQUARE, C.RED, 0), Part.make(S.SQUARE, C.BLUE, 0)])
 	G.place(1)
-	_check("stage cleared: slot gold plus the target bonus", G.stage_done and not G.is_won and G.gold == g0 + pays + Stages.bonus(1, G.stage_forges()))
+	_check("stage cleared: slot gold plus the leftover bonus", G.stage_done and not G.is_won and G.gold == g0 + pays + Stages.bonus(G.forge_limit() - G.stage_forges()))
 	_check("the stage is logged", G.stage_log.size() == 1 and G.stage_log[0].forges == G.stage_forges())
 	_check("no forging while the stage card shows", not _forge())
 	G.bench[0] = Part.make(S.STAR, C.RED, 2)
@@ -444,3 +466,51 @@ func _strikes_and_bin() -> void:
 	G.close_shop()
 	G.bench = keep_bench
 	G.bench_changed.emit()
+
+
+## Handoff 2 step 4: pyramids dealt from the seed, rising tops, the forge limit.
+func _forge_limit() -> void:
+	var S := Cfg.Shape
+	var C := Cfg.Col
+	G.new_run(77)
+	var tops: Array[String] = []
+	for defs: Array in G.pyramids:
+		tops.append(JSON.stringify(defs[0].conds))
+	G.new_run(77)
+	var same := true
+	for i in G.pyramids.size():
+		same = same and JSON.stringify(G.pyramids[i][0].conds) == tops[i]
+	_check("all %d pyramids are dealt at the start, the same for the same seed" % Stages.COUNT, G.pyramids.size() == Stages.COUNT and same)
+	var rising := true
+	var line := ""
+	for i in G.pyramids.size():
+		var o: float = G.pyramids[i][0].odds
+		line += " %d:1/%s" % [i + 1, G.one_in(o)]
+		if i > 0 and o >= float(G.pyramids[i - 1][0].odds):
+			rising = false
+	print("  top slots (seed 77):" + line)
+	_check("every stage's top slot is rarer than the last", rising)
+	var t0 := Time.get_ticks_msec()
+	Odds.slot_odds(G.pyramids[9][0].conds, G.mods())
+	print("  stage hover odds took %d ms" % (Time.get_ticks_msec() - t0))
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 3
+	var total := 0
+	for i in 20000:
+		for p: Part in Roller.roll_weapon(rng, Roller.default_mods(), i + 1):
+			total += p.value()
+	_check("the average weapon sells for less than a forge costs (%.2f < %d)" % [total / 20000.0, Cfg.FORGE_COST], total / 20000.0 < Cfg.FORGE_COST)
+	_limit_on = true
+	G.set_shelf([{"conds": [{"t": "shape_at", "pos": 0, "shape": S.STAR}]}, {"conds": [{"t": "shape_at", "pos": 0, "shape": S.CIRCLE}]}])
+	G.gold = 10000
+	G.stage_start_forges = G.forges - G.forge_limit() + 1
+	_check("one forge left", G.forges_left() == 1)
+	_forge([Part.make(S.CIRCLE, C.RED, 0), Part.make(S.SQUARE, C.RED, 0), Part.make(S.SQUARE, C.BLUE, 0)])
+	_check("out of forges: forging is refused", G.forges_left() == 0 and G.out_of_forges() and not _forge())
+	_check("but strikes still work", G.strike(2))
+	G.place(1)
+	_check("placing the last weapon with slots unfilled ends the run", G.lost and not G.is_won)
+	_check("a lost run is not recorded", G.last_record.get("forges", -1) != G.forges or G.last_record.is_empty())
+	_limit_on = false
+	G.new_run(5)
+	_check("a new run clears the loss", not G.lost and G.forges_left() == Stages.limit(1))

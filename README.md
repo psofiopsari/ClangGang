@@ -178,3 +178,22 @@ Player presses go through `Game.try_forge` / `try_strike` (`forge()` / `strike()
   drop it in to sell the part at its full value (`Game.bin_bench`, signal `binned`).
 - SHOP: your bench and the bin are in the shop too (drag bench parts and bin them there,
   to make room before buying). PEEK: hold the Peek button or Tab and the shop fades out.
+
+## Stages, pyramids and the forge limit (Handoff 2, step 4)
+- All 10 PYRAMIDS are dealt at the start of the run from the seed (`Game.pyramids`,
+  `Stages.generate_run`) and never change; relics never touch them.
+- Difficulty is picked by COMBINED ODDS (the slot pool's `odds`). Bands climb on a curve
+  (`DIFFICULTY_CURVE` 1.4: gentle early, steep late), and each stage's top slot is at
+  least `TOP_STEP` (0.25 of a power of ten) rarer than the last one's. Stage 10 now tops
+  out around 1 in 3-8 million (`BAND_LAST`). The pool also has FOUR OF A KIND slots
+  ("4 stars"), which need a double.
+- STAGE DOTS: hover one to see that stage's top slot, its odds per forge, the odds with
+  your relics now, and its forge limit.
+- FORGE LIMIT per stage (`Stages.FORGE_LIMIT` 45..70, placeholders). The stats bar shows
+  FORGES LEFT (amber at 5, red at 0). Each unused forge pays `LEFTOVER_BONUS` 3 gold.
+  Out of forges: Forge turns into END RUN (press twice); strikes and placing still work,
+  and placing the last weapon with slots unfilled ends the run. A lost run is not saved
+  as a record. Flags: `LIMIT_ENDS_RUN` (true), `LIMIT_CARRIES` (false: unused forges
+  don't carry over).
+- FORGE COST 10 (was 4): the average weapon sells for about 9, so forging alone loses
+  gold; slots, the leftover bonus and rare parts pay. `tools/economy_report.gd` prints it.

@@ -30,7 +30,8 @@ const ODDS_LINE_SPECIAL := 0.001
 
 # --- Gold ----------------------------------------------------------------
 const START_GOLD := 30
-const FORGE_COST := 4               # a typical weapon sells for 5, the average for 8
+const FORGE_COST := 10              # above the average sale (about 8): forging alone loses gold; slots, the
+                                    # leftover bonus and rare parts pay. (Handoff 2: forge must cost more.)
 # A part sells for VALUE_SCALE / sqrt(how rare it is): rarer parts pay much more.
 const VALUE_SCALE := 1.0
 

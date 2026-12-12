@@ -193,7 +193,7 @@ func _build_centre() -> void:
 	var bar := _panel(Rect2(CENTRE.position, Vector2(CENTRE.size.x, 96)))
 	bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var blocks: Array[Label] = []
-	var captions := ["GOLD", "FORGES", "STAGE TARGET", "TIME", "SHOP IN"]
+	var captions := ["GOLD", "FORGES", "FORGES LEFT", "TIME", "SHOP IN"]
 	var bw := CENTRE.size.x / float(captions.size())
 	for i in captions.size():
 		var x := CENTRE.position.x + bw * i
@@ -311,11 +311,11 @@ func _on_changed() -> void:
 		_rebuild_relics()
 	_stage_title.text = "STAGE %d" % Game.stage
 	_gold.text = str(Game.gold)
-	# This stage's forges against its target; red once over it.
-	var target := Stages.target(Game.stage)
+	# Forges left of this stage's limit: amber when few, red at none.
+	var left := Game.forges_left()
 	_forges.text = str(Game.forges)
-	_stage_forges.text = "%d / %d" % [Game.stage_forges(), target]
-	_stage_forges.add_theme_color_override("font_color", Cfg.BAD if Game.stage_forges() > target else Cfg.TEXT)
+	_stage_forges.text = "%d / %d" % [left, Game.forge_limit()]
+	_stage_forges.add_theme_color_override("font_color", Cfg.BAD if left <= 0 else (Cfg.GOLD if left <= Stages.LOW_FORGES else Cfg.TEXT))
 	_shop_in.text = "Open" if Game.shop_is_open else str(Game.forges_to_shop())
 	_seed.text = "Run #%d" % Game.seed_value
 	_filled.text = "%d / %d filled" % [Game.filled_count(), Game.shelf.size()]
@@ -464,10 +464,44 @@ func _unhandled_input(e: InputEvent) -> void:
 
 
 ## Ten diamonds: cleared stages gold, the current one bright and outlined, the rest dim.
+## Hover a diamond: that stage's top slot (all pyramids are dealt at the start of the run)
+## and its odds, base and with your relics now.
 class StageTrack extends Control:
+	var _odds_cache := {}
+
 	func _init() -> void:
 		size = Vector2(616, 30)
-		mouse_filter = Control.MOUSE_FILTER_IGNORE
+		mouse_filter = Control.MOUSE_FILTER_STOP
+		tooltip_text = " "
+
+	func _dot_at(at: Vector2) -> int:
+		return clampi(int(at.x / (size.x / Stages.COUNT)), 0, Stages.COUNT - 1)
+
+	func _get_tooltip(at: Vector2) -> String:
+		return str(_dot_at(at) + 1)
+
+	func _make_custom_tooltip(for_text: String) -> Object:
+		var st := int(for_text)
+		if st < 1 or st > Game.pyramids.size():
+			return null
+		var top: Dictionary = Game.pyramids[st - 1][0]
+		var base := float(top.get("odds", 0.0))
+		var key := "%d|%s" % [st, JSON.stringify(Game.mods())]
+		if not _odds_cache.has(key):
+			_odds_cache[key] = Odds.slot_odds(top.conds, Game.mods())
+		var now: float = _odds_cache[key]
+		var state := "Cleared" if st < Game.stage or (st == Game.stage and Game.stage_done) else ("Now" if st == Game.stage else "Ahead")
+		var rows: Array = [
+			{"row": ["Odds per forge", "1 in %s" % Game.one_in(base), Cfg.TEXT]},
+		]
+		if not is_equal_approx(now, base):
+			rows.append({"row": ["With your relics", "1 in %s" % Game.one_in(now), Cfg.GOOD if now > base else Cfg.BAD]})
+		rows.append({"sub": ["Forge limit", str(Stages.limit(st))]})
+		var lines: Array = [{"text": ShelfData.text_of(top), "color": Cfg.TEXT}]
+		if top.get("pristine", false):
+			lines.append({"text": "Pristine: no bench or shop parts.", "color": TooltipCard.SUB})
+		return TooltipCard.build({"title": "Stage %d" % st, "color": Cfg.GOLD, "tag": "%s  ·  top of the pyramid" % state,
+			"sections": [lines, rows]})
 
 	func _process(_d: float) -> void:
 		queue_redraw()

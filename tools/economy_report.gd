@@ -29,9 +29,9 @@ func _init() -> void:
 		var r := RandomNumberGenerator.new()
 		r.seed = hash("stage:%d" % s)
 		var line := "seed %d top slots:" % s
+		var run := Stages.generate_run(r)
 		for st in range(1, Stages.COUNT + 1):
-			var defs := Stages.generate(st, r)
-			var top: Dictionary = defs[0]
+			var top: Dictionary = run[st - 1][0]
 			var o := Odds.slot_odds(top.conds, m, outcomes)
 			line += "  %d: 1 in %s" % [st, _short(1.0 / o)]
 		print(line)

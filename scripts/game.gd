@@ -22,6 +22,7 @@ signal slot_paid(slot: int, amount: int)
 signal fit_warned            # a press that would throw away a fitting weapon was held back
 signal stage_started(stage: int)
 signal binned(slot: int, amount: int)
+signal run_lost                 # out of forges with slots unfilled (Stages.LIMIT_ENDS_RUN)
 
 var seed_value := 0
 var rng_forge := RandomNumberGenerator.new()
@@ -30,6 +31,9 @@ var rng_stage := RandomNumberGenerator.new()
 
 var stage := 1                  # 1 .. Stages.COUNT
 var stage_done := false        # all slots filled, waiting for Continue
+var pyramids: Array = []        # all 10 stages' slot lists, dealt at the start of the run
+var lost := false              # the run ended: out of forges with slots unfilled
+var carry := 0                 # forges carried into this stage (Stages.LIMIT_CARRIES)
 
 var gold := 0
 var free_forge := false        # the forge after placing a weapon costs nothing
@@ -81,6 +85,9 @@ func new_run(with_seed: int = -1) -> void:
 	rng_stage.seed = hash("stage:%d" % seed_value)
 	stage = 1
 	stage_done = false
+	lost = false
+	carry = 0
+	pyramids = Stages.generate_run(rng_stage)
 	gold = Cfg.START_GOLD
 	free_forge = false
 	forges = 0
@@ -226,13 +233,17 @@ func forge_short() -> bool:
 
 
 func can_forge() -> bool:
-	return not is_won and not stage_done and not shop_is_open and cooldown_left <= 0.0
+	return not is_won and not lost and not stage_done and not shop_is_open and cooldown_left <= 0.0
 
 
 ## Forge a new weapon. Selling the one on the anvil first, automatically.
 ## `forced` (debug) replaces the roll.
 func forge(forced: Array = []) -> bool:
 	if not can_forge():
+		return false
+	if out_of_forges():
+		Sfx.denied()
+		denied.emit("No forges left this stage", "")
 		return false
 	if has_weapon():
 		_sell_anvil()
@@ -326,7 +337,7 @@ func _guard_ok() -> bool:
 
 ## Strike only the part at `pos` (shape, colour, rarity and double all re-roll).
 func strike(pos: int) -> bool:
-	if not has_weapon() or is_won or stage_done or shop_is_open:
+	if not has_weapon() or is_won or lost or stage_done or shop_is_open:
 		return false
 	if not _pay_strike("anvil:%d" % pos):
 		return false
@@ -383,7 +394,7 @@ func slot_needs_pristine(i: int) -> bool:
 
 
 func place(i: int) -> bool:
-	if not slot_fits(i) or shop_is_open or is_won or stage_done:
+	if not slot_fits(i) or shop_is_open or is_won or lost or stage_done:
 		return false
 	if has_relic(&"showcase"):
 		var price := weapon_price()
@@ -404,12 +415,41 @@ func place(i: int) -> bool:
 	placed.emit(i)
 	_anvil_changed()
 	_check_win()
+	# Out of forges with nothing left on the anvil: nothing more can be done.
+	if out_of_forges() and not stage_done and not is_won:
+		end_run()
 	return true
 
 
 ## Forges spent on this stage so far.
 func stage_forges() -> int:
 	return forges - stage_start_forges
+
+
+## This stage's forge limit (plus any carried forges).
+func forge_limit() -> int:
+	return Stages.limit(stage) + carry
+
+
+func forges_left() -> int:
+	return maxi(0, forge_limit() - stage_forges())
+
+
+## The limit is used up (only matters when it ends runs).
+func out_of_forges() -> bool:
+	return Stages.LIMIT_ENDS_RUN and forges_left() <= 0
+
+
+## Out of forges: the weapon on the anvil (if any) can still be struck and placed; with
+## nothing placeable left the player ends the run (or it ends itself with an empty anvil).
+func end_run() -> void:
+	if lost or is_won or stage_done:
+		return
+	lost = true
+	timing = false
+	Sfx.denied()
+	run_lost.emit()
+	changed.emit()
 
 
 func filled_count() -> int:
@@ -424,8 +464,10 @@ func _check_win() -> void:
 	if filled_count() < shelf.size():
 		return
 	var used := stage_forges()
-	var b := Stages.bonus(stage, used)
-	stage_log.append({"stage": stage, "forges": used, "target": Stages.target(stage), "bonus": b})
+	var left := forge_limit() - used
+	var b := Stages.bonus(left)
+	stage_log.append({"stage": stage, "forges": used, "limit": forge_limit(), "bonus": b})
+	carry = maxi(0, left) if Stages.LIMIT_CARRIES else 0
 	gold += b
 	if stage >= Stages.COUNT:
 		is_won = true
@@ -453,8 +495,7 @@ func next_stage() -> void:
 
 func _deal_stage() -> void:
 	stage_start_forges = forges
-	var defs := Stages.generate(stage, rng_stage)
-	set_shelf(defs, true)
+	set_shelf(pyramids[stage - 1], true)
 	stage_started.emit(stage)
 
 
