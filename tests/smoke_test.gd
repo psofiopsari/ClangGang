@@ -98,7 +98,7 @@ func _run() -> void:
 	_check("a weapon with an empty spot fits no slot", G.fitting.is_empty() and not G.slot_fits(7))
 	_check("swap from bench", G.bench_to_anvil(0, 2) and (G.anvil[2] as Part).shape == S.STAR and (G.bench[0] as Part).color == C.BLUE)
 	# Step 6: shop every 10 forges
-	while G.forges % Cfg.SHOP_EVERY != 0:
+	while not G.shop_is_open:
 		_forge()
 	_check("shop opened at %d forges" % G.forges, G.shop_is_open and G.shop_relics.size() == 3 and G.shop_parts.size() == 3)
 	_check("no forging in the shop", not _forge())
@@ -130,6 +130,7 @@ func _run() -> void:
 				best = maxi(best, p.rarity)
 			lucky = lucky and best >= Cfg.Rarity.RARE
 	_check("lucky anvil every 3rd forge", lucky)
+	_new_relics()
 	# Win
 	for i in G.shelf.size() - 1:
 		G.shelf[i].weapon = [Part.make(0, 0, 0), Part.make(0, 0, 0), Part.make(0, 0, 0)]
@@ -152,6 +153,9 @@ func _stage_screenshot(path: String) -> void:
 	G.shelf[3].weapon = [Part.make(S.SQUARE, C.RED, 0), Part.make(S.CIRCLE, C.RED, 3), Part.make(S.TRIANGLE, C.YELLOW, 0)]
 	G.gain_relic(&"deep_bench")
 	G.gain_relic(&"prism")
+	G.gain_relic(&"third_hand")
+	G.gain_relic(&"mould")
+	G.gain_relic(&"shop_bell")
 	G.bench[0] = Part.make(S.STAR, C.YELLOW, 3)
 	G.bench_changed.emit()
 	_forge([Part.make(S.CIRCLE, C.RAINBOW, 4, S.TRIANGLE, C.RED), Part.make(S.STAR, C.RED, 2), Part.make(S.TRIANGLE, C.GREEN, 1)])
@@ -253,3 +257,58 @@ func _stages() -> void:
 	G.next_stage()
 	_check("next stage dealt", G.stage == 2 and not G.stage_done and G.shelf.size() == 6 and G.filled_count() == 0)
 	_check("bench kept across stages", G.bench[0] != null)
+
+
+## The rule-changing relics added after the starting set (all owned at this point).
+func _new_relics() -> void:
+	var S := Cfg.Shape
+	var C := Cfg.Col
+	_check("third hand: +1 free reroll", G.max_charges() == Cfg.FREE_CHARGES + Cfg.THIRD_HAND_CHARGES)
+	_check("hot iron: faster forge", is_equal_approx(G.forge_cooldown(), Cfg.HOT_IRON_COOLDOWN))
+	_check("shop bell: shop every %d" % Cfg.SHOP_BELL_EVERY, G.shop_every() == Cfg.SHOP_BELL_EVERY)
+	_check("haggler: cheaper shop", G.shop_cost(40) == 30)
+	# Mould + Whetstone: a reroll keeps the shape and never drops rarity.
+	var kept := true
+	for k in 40:
+		if G.shop_is_open:
+			G.close_shop()
+		_forge([Part.make(S.TRIANGLE, C.GREEN, 0), Part.make(S.SQUARE, C.YELLOW, Cfg.Rarity.EPIC), Part.make(S.CIRCLE, C.BLUE, 0)])
+		G.charges = 1
+		G.reroll(1)
+		var p: Part = G.anvil[1]
+		kept = kept and p.shape == S.SQUARE and p.rarity >= Cfg.Rarity.EPIC
+	_check("mould keeps shape, whetstone keeps rarity", kept)
+	# Showcase + Second Wind: placing pays the sell value and refills free rerolls.
+	if G.shop_is_open:
+		G.close_shop()
+	G.set_shelf(ShelfData.default_shelf())
+	_forge([Part.make(S.CIRCLE, C.RED, 0), Part.make(S.SQUARE, C.RED, 0), Part.make(S.SQUARE, C.BLUE, 0)])
+	if G.shop_is_open:
+		G.close_shop()
+	var slot := -1
+	for i in G.shelf.size():
+		if G.slot_fits(i):
+			slot = i
+	var before: int = G.gold
+	var price: int = G.weapon_price()
+	G.charges = 0
+	_check("a slot fits the test weapon", slot >= 0)
+	if slot >= 0:
+		G.place(slot)
+		_check("showcase pays %d on placing" % price, G.gold == before + price)
+		_check("second wind refills rerolls", G.charges == G.max_charges())
+	# Shop Bell: the shop opens after 7 forges.
+	if G.shop_is_open:
+		G.close_shop()
+	G.cooldown_left = 0.0
+	G.since_shop = 0
+	var n := 0
+	while not G.shop_is_open and n < 20:
+		_forge()
+		n += 1
+	_check("shop bell opens the shop after %d forges" % n, n == Cfg.SHOP_BELL_EVERY)
+	var cheap := true
+	for o in G.shop_parts:
+		cheap = cheap and o.price == G.shop_cost(Roller.shop_price(o.part))
+	_check("haggler prices in the shop", cheap)
+	G.close_shop()

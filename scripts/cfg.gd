@@ -56,6 +56,10 @@ const QUICK_HANDS_REFILL := 5.0
 const DEEP_BENCH_SLOTS := 1
 const STAR_SEEKER_CHANCE := 0.10
 const PRISM_CHANCE := 0.08
+const THIRD_HAND_CHARGES := 1
+const HAGGLER_DISCOUNT := 0.25
+const SHOP_BELL_EVERY := 7
+const HOT_IRON_COOLDOWN := 0.3
 
 const RELICS: Array[Dictionary] = [
 	{"id": &"lucky_anvil", "name": "Lucky Anvil", "price": 60, "odds": true},
@@ -66,6 +70,14 @@ const RELICS: Array[Dictionary] = [
 	{"id": &"deep_bench", "name": "Deep Bench", "price": 55},
 	{"id": &"star_seeker", "name": "Star Seeker", "price": 70, "odds": true},
 	{"id": &"prism", "name": "Prism", "price": 80, "odds": true},
+	{"id": &"mould", "name": "Mould", "price": 45},
+	{"id": &"whetstone", "name": "Whetstone", "price": 75},
+	{"id": &"second_wind", "name": "Second Wind", "price": 45},
+	{"id": &"third_hand", "name": "Third Hand", "price": 50},
+	{"id": &"showcase", "name": "Showcase", "price": 55},
+	{"id": &"haggler", "name": "Haggler", "price": 40},
+	{"id": &"shop_bell", "name": "Shop Bell", "price": 35},
+	{"id": &"hot_iron", "name": "Hot Iron", "price": 30},
 ]
 
 
@@ -94,6 +106,22 @@ static func relic_text(id: StringName) -> String:
 			return "Star chance %d%% (was %d%%)." % [roundi(STAR_SEEKER_CHANCE * 100), roundi(STAR_CHANCE * 100)]
 		&"prism":
 			return "Rainbow chance %d%% (was %d%%)." % [roundi(PRISM_CHANCE * 100), roundi(RAINBOW_CHANCE * 100)]
+		&"mould":
+			return "Rerolling a part keeps its shape."
+		&"whetstone":
+			return "A reroll never lowers rarity: the part keeps the better of its old and new rarity."
+		&"second_wind":
+			return "Placing a weapon on the shelf refills all your free rerolls."
+		&"third_hand":
+			return "+%d free reroll (%d in all)." % [THIRD_HAND_CHARGES, FREE_CHARGES + THIRD_HAND_CHARGES]
+		&"showcase":
+			return "Placing a weapon on the shelf also pays its sell value."
+		&"haggler":
+			return "Everything in the shop costs %d%% less." % roundi(HAGGLER_DISCOUNT * 100)
+		&"shop_bell":
+			return "The shop opens every %d forges (was %d)." % [SHOP_BELL_EVERY, SHOP_EVERY]
+		&"hot_iron":
+			return "The forge is ready again in %s s (was %s s)." % [num(HOT_IRON_COOLDOWN), num(FORGE_COOLDOWN)]
 	return ""
 
 

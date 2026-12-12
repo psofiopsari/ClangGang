@@ -263,7 +263,7 @@ func _build_right() -> void:
 	_bench_row.add_theme_constant_override("separation", 14)
 	_bench_row.position = Vector2(x, RIGHT.position.y + 92)
 	add_child(_bench_row)
-	_place(Ui.heading("Relics", "The shop opens every %d forges." % Cfg.SHOP_EVERY), Vector2(x, RIGHT.position.y + 278))
+	_place(Ui.heading("Relics", "They change the rules. Hover one to read it."), Vector2(x, RIGHT.position.y + 278))
 	_relic_row = HFlowContainer.new()
 	_relic_row.position = Vector2(x, RIGHT.position.y + 350)
 	_relic_row.size = Vector2(RIGHT.size.x - 48, 60)
@@ -293,8 +293,11 @@ func _rebuild_relics() -> void:
 		c.queue_free()
 	if Game.relics.is_empty():
 		_relic_row.add_child(label("None yet.", 18, Cfg.MUTED))
+	# Two rows fit: smaller badges once the first row is full.
+	var px := 56 if Game.relics.size() <= 9 else 44
+	_relic_row.add_theme_constant_override("v_separation", 8)
 	for id in Game.relics:
-		_relic_row.add_child(RelicIcon.new(id, 56))
+		_relic_row.add_child(RelicIcon.new(id, px))
 
 
 # --- Updates -------------------------------------------------------------
@@ -312,7 +315,7 @@ func _on_changed() -> void:
 	_gold.text = str(Game.gold)
 	_forges.text = str(Game.forges)
 	_shop_in.text = "Open" if Game.shop_is_open else str(Game.forges_to_shop())
-	_seed.text = "Seed %d" % Game.seed_value
+	_seed.text = "Run #%d" % Game.seed_value
 	_filled.text = "%d / %d filled" % [Game.filled_count(), Game.shelf.size()]
 	_pristine_tag.text = ""
 	if Game.has_weapon() and not ShelfData.complete(Game.anvil):

@@ -50,7 +50,7 @@ func _draw() -> void:
 	Ui.text_c(self, cx, 86 + push, "   ·   ".join(parts), 19, Color(ink, 0.9), 4)
 	Ui.text_c(self, size.x - 40, 26 + push, "Space", 12, Color(ink, 0.55))
 	# Cooldown: a dark cover sinking from the top.
-	var k := Game.cooldown_left / Cfg.FORGE_COOLDOWN if Cfg.FORGE_COOLDOWN > 0.0 else 0.0
+	var k := Game.cooldown_left / Game.forge_cooldown() if Game.forge_cooldown() > 0.0 else 0.0
 	if k > 0.0:
 		var h := roundf((size.y - 6) * k)
 		var cover := Ui.style(Color(0, 0, 0, 0.55), Color(0, 0, 0, 0), 14, 0)

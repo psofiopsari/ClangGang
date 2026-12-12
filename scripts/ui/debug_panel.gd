@@ -1,7 +1,7 @@
 class_name DebugPanel
 extends PanelContainer
-## F1. Force a roll, add gold, open the shop, set the seed, see every slot's odds,
-## and look at random rolls (the step-1 roll viewer).
+## F1. Forge a chosen weapon, add gold, give relics, open the shop, start a run by number,
+## see every slot's chance and look at random parts.
 
 var _pick: Array = []        # per position: [shape, colour, rarity, shape2, colour2] OptionButtons
 var _seed: LineEdit
@@ -28,25 +28,39 @@ func _init() -> void:
 	row.add_child(_btn("Clear stage", func() -> void:
 		if not Game.stage_done and not Game.is_won:
 			Game.debug_clear_stage()))
-	row.add_child(_btn("Check odds by sampling", _sample_check))
+	row.add_child(_btn("Test the chances", _sample_check))
 	v.add_child(row)
 
 	var srow := HBoxContainer.new()
-	srow.add_child(Main.label("Seed", 18, Cfg.TEXT))
+	srow.add_child(Main.label("Run number", 18, Cfg.TEXT))
 	_seed = LineEdit.new()
 	_seed.custom_minimum_size = Vector2(160, 0)
 	srow.add_child(_seed)
-	srow.add_child(_btn("New run with seed", func() -> void:
+	srow.add_child(_btn("New run with this number", func() -> void:
 		Game.new_run(maxi(0, int(_seed.text)))))
 	v.add_child(srow)
 
-	v.add_child(Main.label("Force a roll (top, middle, bottom)", 18, Cfg.TEXT))
+	var relrow := HBoxContainer.new()
+	relrow.add_child(Main.label("Relic", 18, Cfg.TEXT))
+	var names: Array = []
+	for r in Cfg.RELICS:
+		names.append(r.name)
+	var relic_pick := _opt(names, 0)
+	relrow.add_child(relic_pick)
+	relrow.add_child(_btn("Give it", func() -> void:
+		Game.gain_relic(Cfg.RELICS[relic_pick.selected].id)))
+	relrow.add_child(_btn("Give all", func() -> void:
+		for r in Cfg.RELICS:
+			Game.gain_relic(r.id)))
+	v.add_child(relrow)
+
+	v.add_child(Main.label("Forge a chosen weapon (top, middle, bottom)", 18, Cfg.TEXT))
 	for i in 3:
 		var h := HBoxContainer.new()
 		h.add_child(Main.label(Cfg.POS_NAMES[i], 16, Cfg.MUTED))
 		var opts := [
 			_opt(Cfg.SHAPE_NAMES, 0), _opt(Cfg.COLOR_NAMES, 0), _opt(Cfg.RARITY_NAMES, 0),
-			_opt(["(no double)"] + Array(Cfg.SHAPE_NAMES), 0), _opt(Cfg.COLOR_NAMES, 0)]
+			_opt(["(single)"] + Array(Cfg.SHAPE_NAMES), 0), _opt(Cfg.COLOR_NAMES, 0)]
 		for o in opts:
 			h.add_child(o)
 		_pick.append(opts)
@@ -63,13 +77,13 @@ func _init() -> void:
 		_force([Part.make(0, 0, 0, 2, 1), Part.make(1, 1, 0), Part.make(2, 2, 0)])))
 	v.add_child(frow)
 
-	v.add_child(Main.label("Odds per slot (per forge, before rerolls)", 18, Cfg.TEXT))
+	v.add_child(Main.label("Chance each forge, per slot (before rerolls)", 18, Cfg.TEXT))
 	_odds = Main.label("", 16, Cfg.MUTED)
 	v.add_child(_odds)
 
 	var rrow := HBoxContainer.new()
-	rrow.add_child(Main.label("Roll viewer", 18, Cfg.TEXT))
-	rrow.add_child(_btn("Roll 30 parts", _roll_view))
+	rrow.add_child(Main.label("Random parts", 18, Cfg.TEXT))
+	rrow.add_child(_btn("Show 30 parts", _roll_view))
 	v.add_child(rrow)
 	_rolls = GridContainer.new()
 	_rolls.columns = 10
@@ -131,7 +145,7 @@ func _refresh_odds() -> void:
 	_odds.text = "\n".join(lines)
 
 
-## Monte Carlo cross-check (60,000 forges, takes a few seconds): exact vs sampled per slot.
+## Cross-check: forge 60,000 weapons and count (takes a few seconds), next to the worked-out chance.
 func _sample_check() -> void:
 	var conds: Array = []
 	for s in Game.shelf:
@@ -140,7 +154,7 @@ func _sample_check() -> void:
 	var lines: Array[String] = []
 	for i in Game.shelf.size():
 		var s: Dictionary = Game.shelf[i]
-		lines.append("%d. %s: exact %s, sampled %s" % [i + 1, s.text, Odds.pct(s.odds), Odds.pct(mc[i])])
+		lines.append("%d. %s: worked out %s, tested %s" % [i + 1, s.text, Odds.pct(s.odds), Odds.pct(mc[i])])
 	_odds.text = "\n".join(lines)
 
 

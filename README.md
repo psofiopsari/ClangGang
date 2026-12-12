@@ -88,3 +88,21 @@ Without `--headless` and with `-- --shot=C:/abs/path.png` the smoke test also sa
 ## Economy (update)
 - Forge cost 4 (was 6): a typical weapon sells for 5, the average for 8, so forging is a small steady earner.
 - Stage reward 20 + 10 x stage (30 at stage 1, 120 at stage 10), about one relic per shop visit.
+
+## Relics
+
+16 rule-changing relics (prices 30 to 80, numbers in `cfg.gd`). The starting 8 from the
+handoff (Lucky Anvil, Dye Lock, Echo, Cheap Hands, Quick Hands, Deep Bench, Star Seeker,
+Prism), plus:
+- **Mould** (45): rerolling a part keeps its shape.
+- **Whetstone** (75): a reroll never lowers rarity.
+- **Second Wind** (45): placing a weapon refills all free rerolls.
+- **Third Hand** (50): +1 free reroll (3 in all).
+- **Showcase** (55): placing a weapon also pays its sell value.
+- **Haggler** (40): shop prices -25% (offers already on display are re-priced).
+- **Shop Bell** (35): the shop opens every 7 forges instead of 10.
+- **Hot Iron** (30): the forge is ready again in 0.3 s instead of 0.7 s.
+
+None of the new ones change what a forge rolls, so the shown chances stay exact.
+With more than 9 relics the badges shrink to fit two rows. The debug panel (F1) can
+give any relic, or all of them.

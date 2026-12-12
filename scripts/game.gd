@@ -31,6 +31,7 @@ var stage_done := false        # all slots filled, waiting for Continue
 var gold := 0
 var free_forge := false        # the forge after placing a weapon costs nothing
 var forges := 0
+var since_shop := 0             # forges since the shop last opened
 var elapsed := 0.0
 var timing := false
 
@@ -68,13 +69,14 @@ func new_run(with_seed: int = -1) -> void:
 	gold = Cfg.START_GOLD
 	free_forge = false
 	forges = 0
+	since_shop = 0
 	elapsed = 0.0
 	timing = false
 	anvil = []
 	cooldown_left = 0.0
-	charges = Cfg.FREE_CHARGES
-	charge_progress = 0.0
 	relics = []
+	charges = max_charges()
+	charge_progress = 0.0
 	bench = []
 	bench.resize(Cfg.BENCH_START)
 	shop_is_open = false
@@ -94,13 +96,13 @@ func _process(delta: float) -> void:
 		elapsed += delta
 	if cooldown_left > 0.0:
 		cooldown_left = maxf(0.0, cooldown_left - delta)
-	if charges < Cfg.FREE_CHARGES:
+	if charges < max_charges():
 		charge_progress += delta
 		var need := refill_time()
 		if charge_progress >= need:
 			charge_progress -= need
 			charges += 1
-			if charges >= Cfg.FREE_CHARGES:
+			if charges >= max_charges():
 				charge_progress = 0.0
 			Sfx.charge_ready()
 			charge_ready.emit()
@@ -140,7 +142,26 @@ func bench_capacity() -> int:
 
 
 func forges_to_shop() -> int:
-	return Cfg.SHOP_EVERY - (forges % Cfg.SHOP_EVERY)
+	return maxi(1, shop_every() - since_shop)
+
+
+func shop_every() -> int:
+	return Cfg.SHOP_BELL_EVERY if has_relic(&"shop_bell") else Cfg.SHOP_EVERY
+
+
+func max_charges() -> int:
+	return Cfg.FREE_CHARGES + (Cfg.THIRD_HAND_CHARGES if has_relic(&"third_hand") else 0)
+
+
+func forge_cooldown() -> float:
+	return Cfg.HOT_IRON_COOLDOWN if has_relic(&"hot_iron") else Cfg.FORGE_COOLDOWN
+
+
+## A shop price after relics (Haggler).
+func shop_cost(base: int) -> int:
+	if has_relic(&"haggler"):
+		return maxi(1, roundi(base * (1.0 - Cfg.HAGGLER_DISCOUNT)))
+	return base
 
 
 # --- The forge -----------------------------------------------------------
@@ -186,7 +207,7 @@ func forge(forced: Array = []) -> bool:
 		paid.emit(pay)
 	forges += 1
 	timing = true
-	cooldown_left = Cfg.FORGE_COOLDOWN
+	cooldown_left = forge_cooldown()
 	if forced.is_empty():
 		anvil = Roller.roll_weapon(rng_forge, mods(), forges)
 	else:
@@ -200,7 +221,8 @@ func forge(forced: Array = []) -> bool:
 	Sfx.forge_roll(best, special)
 	forged.emit(anvil)
 	_anvil_changed()
-	if forges % Cfg.SHOP_EVERY == 0:
+	since_shop += 1
+	if since_shop >= shop_every():
 		open_shop()
 	return true
 
@@ -225,7 +247,7 @@ func reroll(pos: int) -> bool:
 	if not has_weapon() or is_won or stage_done or shop_is_open:
 		return false
 	if charges > 0:
-		if charges == Cfg.FREE_CHARGES:
+		if charges >= max_charges():
 			charge_progress = 0.0
 		charges -= 1
 	elif gold >= gold_reroll_cost():
@@ -236,6 +258,12 @@ func reroll(pos: int) -> bool:
 		return false
 	var old: Part = anvil[pos]
 	var p := Roller.roll_part(rng_forge, mods())
+	if has_relic(&"mould") and old != null:
+		p.shape = old.shape
+		if p.is_double() and old.is_double():
+			p.shape2 = old.shape2
+	if has_relic(&"whetstone") and old != null:
+		p.rarity = maxi(p.rarity, old.rarity)
 	if has_relic(&"dye_lock") and old != null:
 		p.color = old.color
 		if p.is_double() and old.is_double():
@@ -276,8 +304,16 @@ func slot_needs_pristine(i: int) -> bool:
 func place(i: int) -> bool:
 	if not slot_fits(i) or shop_is_open or is_won or stage_done:
 		return false
+	if has_relic(&"showcase"):
+		var price := weapon_price()
+		gold += price
+		sold.emit(price)
 	shelf[i].weapon = anvil
 	free_forge = true
+	if has_relic(&"second_wind") and charges < max_charges():
+		charges = max_charges()
+		charge_progress = 0.0
+		charge_ready.emit()
 	anvil = []
 	Sfx.place()
 	placed.emit(i)
@@ -461,6 +497,7 @@ func _grow_bench() -> void:
 
 func open_shop() -> void:
 	shop_is_open = true
+	since_shop = 0
 	shop_relics = []
 	var pool: Array[Dictionary] = []
 	for r in Cfg.RELICS:
@@ -470,11 +507,11 @@ func open_shop() -> void:
 		if pool.is_empty():
 			break
 		var r: Dictionary = pool.pop_at(rng_shop.randi_range(0, pool.size() - 1))
-		shop_relics.append({"id": r.id, "price": r.price, "sold": false})
+		shop_relics.append({"id": r.id, "price": shop_cost(r.price), "sold": false})
 	shop_parts = []
 	for i in Cfg.SHOP_PARTS:
 		var p := Roller.roll_shop_part(rng_shop)
-		shop_parts.append({"part": p, "price": Roller.shop_price(p), "sold": false})
+		shop_parts.append({"part": p, "price": shop_cost(Roller.shop_price(p)), "sold": false})
 	Sfx.shop_open()
 	shop_opened.emit()
 	changed.emit()
@@ -510,6 +547,12 @@ func gain_relic(id: StringName) -> void:
 	relics.append(id)
 	Sfx.relic_gain()
 	_grow_bench()
+	if id == &"third_hand":
+		charges = mini(charges + Cfg.THIRD_HAND_CHARGES, max_charges())
+	if id == &"haggler":
+		for o in shop_relics + shop_parts:
+			if not o.sold:
+				o.price = shop_cost(o.price)
 	if Cfg.relic(id).get("odds", false):
 		compute_odds()
 	relic_gained.emit(id)
