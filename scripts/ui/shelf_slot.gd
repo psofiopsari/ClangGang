@@ -19,6 +19,7 @@ const LIFT_SCALE := 0.035  # and how much it grows
 const POP_TIME := 0.35
 const NUDGE_TIME := 0.32
 const NUDGE_PX := 10.0
+const SHAKE_TIME := 0.3
 
 const TEXT_H := 96    # ends above the box art's window (screen y 105)
 const WELL_Y := 117
@@ -175,16 +176,23 @@ func _draw() -> void:
 	var done: bool = s.weapon != null
 	var dc := Ui.difficulty_color(s.odds)
 	var t := Time.get_ticks_msec() / 1000.0
+	var art := Ui.art(BOX_ART) != null
 
 	# Glow while the weapon fits.
 	# Raised: a soft shadow left on the shelf below it.
-	if _lift > 0.0:
+	if _lift > 0.0 and not art:
 		for i in 6:
 			var sh := r.grow(i - 2)
 			sh.position.y += LIFT_PX * _lift + 2.0
 			draw_style_box(Ui.style(Color(0, 0, 0, 0.07 * _lift), Color(0, 0, 0, 0), Ui.RADIUS + i, 0), sh)
 	# Glow while the weapon fits: wider and brighter than before, flaring on the pop and hop.
-	if fits:
+	if fits and art:
+		# A discreet green glow hugging the box (the art has 1 art-px rounded corners).
+		var pulse := 0.5 + 0.5 * sin(t * 3.0)
+		for i in 4:
+			var g := r.grow(3 * (i + 1))
+			draw_rect(g, Color(Cfg.GOOD, (0.10 + 0.05 * pulse) * (1.0 - i / 4.0)), false, 3.0)
+	elif fits:
 		var pulse := 0.5 + 0.5 * sin(t * 5.0)
 		var flare := _flare()
 		var depth := 14 + roundi(6 * flare)
@@ -192,11 +200,11 @@ func _draw() -> void:
 			var k := 1.0 - float(i) / depth
 			draw_style_box(Ui.style(Color(0, 0, 0, 0), Color(Cfg.GOOD, (0.16 + 0.22 * pulse + 0.35 * flare) * k * k), Ui.RADIUS + i, 1), r.grow(i + 1))
 	# The card: the user's box art at 3x when it exists (its window shows the well).
-	var art := Ui.art(BOX_ART) != null
 	var fill := Ui.CARD_FILL_DONE if done else (Ui.CARD_FILL.lightened(0.04) if _hover else Ui.CARD_FILL)
 	var edge := Cfg.GOOD if fits else (Color("3a3848") if _hover else Color("2a2836"))
 	if art:
-		Ui.draw_art(self, BOX_ART, Vector2.ZERO, Ui.ART_SCALE, Color(1, 1, 1, 0.6) if done else Color.WHITE)
+		var tex := Ui.art(BOX_ART + "_green") if fits else Ui.art(BOX_ART)
+		draw_texture_rect(tex, Rect2(Vector2.ZERO, tex.get_size() * Ui.ART_SCALE), false, Color(1, 1, 1, 0.6) if done else Color.WHITE)
 	else:
 		draw_style_box(Ui.style(fill, edge, Ui.RADIUS, 2 if fits else 1, 10), r)
 		# Accent along the top: how hard it is (gold when filled).
@@ -264,6 +272,17 @@ func _animate_fit(delta: float) -> void:
 	var hop := 0.0
 	if _nudge_t < NUDGE_TIME:
 		hop = sin(_nudge_t / NUDGE_TIME * PI)
+	if Ui.art(BOX_ART) != null:
+		# With the user's art: no lift or growth, just a quick shake in whole art pixels
+		# when it starts fitting or on a held-back press.
+		var sx := 0.0
+		var st := minf(_fit_t if fits else 10.0, _nudge_t)
+		if st < SHAKE_TIME:
+			sx = [3.0, -3.0, 3.0, -3.0, 3.0, 0.0][mini(int(st / 0.05), 5)]
+		scale = Vector2.ONE
+		position = Vector2(_base.x + sx, _base.y)
+		z_index = 1 if fits else 0
+		return
 	var up := LIFT_PX * (k + pop) + NUDGE_PX * hop
 	var s := 1.0 + LIFT_SCALE * (k + pop) + 0.02 * hop
 	pivot_offset = size * 0.5

@@ -403,9 +403,6 @@ func _on_changed() -> void:
 			_pristine_icon.visible = _pristine_icon.texture != null
 			_pristine_tag.text = "PRISTINE" if _pristine_icon.visible else "◆ PRISTINE"
 			_pristine_tag.add_theme_color_override("font_color", Ui.PRISTINE)
-		else:
-			_pristine_tag.text = "Not pristine: bench or shop part"
-			_pristine_tag.add_theme_color_override("font_color", Cfg.MUTED)
 	var cost := Game.forge_cost()
 	if Game.wild_card_armed:
 		_hint.text = "Wild Card: click a part on the anvil to make it the wild shape."
@@ -501,7 +498,8 @@ func _truth_check() -> void:
 func _apply_cosmetics() -> void:
 	if Hall.unlocked("theme_ember"):
 		_bg.modulate = Color(1.3, 0.95, 0.78)
-	if Hall.unlocked("anvil_gold") and _anvil_panel != null:
+	# (Only the old code-drawn panel gets the gold skin: the user's border art stays as drawn.)
+	if Hall.unlocked("anvil_gold") and _anvil_panel != null and Ui.art("anvil_panel_160x144") == null:
 		var st: StyleBoxFlat = (Ui.panel_style() as StyleBoxFlat).duplicate()
 		st.border_color = Cfg.GOLD.darkened(0.15)
 		st.set_border_width_all(3)

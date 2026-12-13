@@ -164,6 +164,9 @@ static var _art := {}
 static func art(name: String) -> Texture2D:
 	if _art.has(name):
 		return _art[name]
+	if name.ends_with("_green"):
+		_art[name] = _greened(art(name.trim_suffix("_green")))
+		return _art[name]
 	var path := "res://art/borders/%s.png" % name
 	var t: Texture2D = null
 	if ResourceLoader.exists(path):
@@ -183,3 +186,21 @@ static func draw_art(ci: CanvasItem, name: String, pos: Vector2, scale := ART_SC
 		return false
 	ci.draw_texture_rect(t, Rect2(pos.round(), t.get_size() * scale), false, mod)
 	return true
+
+
+## The same border with its pink outline turned light green (a fitting pyramid box).
+static func _greened(t: Texture2D) -> Texture2D:
+	if t == null:
+		return null
+	var img := t.get_image()
+	if img.is_compressed():
+		img.decompress()
+	img.convert(Image.FORMAT_RGBA8)
+	for y in img.get_height():
+		for x in img.get_width():
+			var c := img.get_pixel(x, y)
+			# Pink / mauve outline pixels: bright, red and blue above green. The dark fill is skipped.
+			if c.a > 0.0 and c.v > 0.3 and c.r > c.g + 0.06 and c.b > c.g + 0.03:
+				var k := c.v / 0.85
+				img.set_pixel(x, y, Color(0.55 * k, 0.95 * k, 0.55 * k, c.a))
+	return ImageTexture.create_from_image(img)
