@@ -68,6 +68,7 @@ func _ready() -> void:
 	_build_shelf()
 	_build_centre()
 	_build_right()
+	_build_crt()
 
 	_fx = Control.new()
 	_fx.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -196,6 +197,29 @@ func _build_background() -> void:
 	_bg = bg
 
 
+## The CRT screen (C toggles it; remembered in settings, off by default). A ColorRect
+## over everything on its own top layer, reading the finished screen.
+var _crt: CanvasLayer
+
+
+func _build_crt() -> void:
+	_crt = CanvasLayer.new()
+	_crt.layer = 128
+	var r := ColorRect.new()
+	r.size = SCREEN
+	r.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var mat := ShaderMaterial.new()
+	mat.shader = load("res://shaders/crt.gdshader")
+	r.material = mat
+	_crt.add_child(r)
+	add_child(_crt)
+	var cf := ConfigFile.new()
+	cf.load(SETTINGS)
+	_crt.visible = bool(cf.get_value("look", "crt", false))
+
+
+
+
 func _build_shelf() -> void:
 	_panel(LEFT, "side_panel_224x352")
 	_stage_title = _place(label("", 30, Cfg.GOLD), LEFT.position + Vector2(24, 16)) as Label
@@ -296,6 +320,7 @@ func _build_centre() -> void:
 	_forge_btn.set_base(Vector2(roundf(cx - _forge_btn.size.x * 0.5), top + 584))
 	# The hammer beside it, swinging onto it when it is pressed.
 	var hammer := ForgeHammer.new(_forge_btn)
+	hammer.z_index = 5   # the 45 degree wind-up reaches over the right panel: stay in front
 	add_child(hammer)
 	var odds_line := OddsLine.new()
 	odds_line.position = Vector2(CENTRE.position.x, top + 706)
@@ -314,7 +339,7 @@ func _build_centre() -> void:
 	_toast = _place(label("", 22, Cfg.BAD), Vector2(CENTRE.position.x, top + 866)) as Label
 	_toast.size = Vector2(CENTRE.size.x, 32)
 	_toast.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	var help := label("Click: strike   Drag: bench   Space: forge\nEnter: next   M: mute   F1: debug   F11", 14, Cfg.MUTED)
+	var help := label("Click: strike   Drag: bench   Space: forge\nEnter: next   M: mute   C: CRT   F1: debug   F11", 14, Cfg.MUTED)
 	help.size = Vector2(CENTRE.size.x, 40)
 	help.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_place(help, Vector2(CENTRE.position.x, CENTRE.end.y - 46))
@@ -620,6 +645,14 @@ func _unhandled_input(e: InputEvent) -> void:
 				(_bg.material as ShaderMaterial).set_shader_parameter("mode", m)
 				Ui.bg_mode = m
 				_toast.text = ["Background: night sky", "Background: rainbow swirl"][m]
+				_toast_t = 1.6
+			KEY_C:
+				_crt.visible = not _crt.visible
+				var cf2 := ConfigFile.new()
+				cf2.load(SETTINGS)
+				cf2.set_value("look", "crt", _crt.visible)
+				cf2.save(SETTINGS)
+				_toast.text = "CRT: on" if _crt.visible else "CRT: off"
 				_toast_t = 1.6
 			KEY_F1:
 				_debug.toggle()

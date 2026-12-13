@@ -1,43 +1,53 @@
 class_name ForgeHammer
 extends Control
 ## The user's hammer beside the Forge button, at 3x like the button. A press swings it:
-## a quick pull back (anticipation), the diagonal pose, a smear frame, then it lands flat on the plate. On
+## a smeared wind-up to 45 degrees (anticipation), a forward smear, the diagonal pose and a
+## smear frame, then it lands flat on the plate. On
 ## landing the head squashes and the handle stretches (drawn frames, never stretched in
 ## code), everything holds still for a moment (hitstop), the plate is pushed down and
 ## flashes, the clang plays, sparks fly and the button shakes; then it bounces off and
 ## swings back. The forge itself happens at the landing (the callback).
-## Frames: art/ui/hammer_*.png (tools/make_hammer_frames.gd makes the in-betweens).
+## Frames: art/ui/hammer2_01..10.png (the user's edit, 2026-12-13; the old hammer_*.png
+## frames and tools/make_hammer_frames.gd are no longer used).
 
 const PX := 3
-# Each frame and its pivot (the end of the handle) in art pixels.
+# Each frame and its pivot (the end of the handle) in art pixels. The user's frames
+# (art/ui/hammer2_NN.png, 104x72, all with the handle end at (64, 62); the impact
+# nudges are drawn into frames 07-09, so the steps add no offsets).
+const PIV := Vector2(64, 62)
 const FRAMES := {
-	"up": ["res://art/ui/hammer_up.png", Vector2(23.5, 46.5)],
-	"back": ["res://art/ui/hammer_back.png", Vector2(16.5, 47.5)],
-	"diag": ["res://art/ui/hammer_diag.png", Vector2(37.5, 42.5)],
-	"smear": ["res://art/ui/hammer_smear.png", Vector2(40, 40)],
-	"flat": ["res://art/ui/hammer_flat.png", Vector2(54.5, 23.5)],
-	"squash": ["res://art/ui/hammer_squash.png", Vector2(54.5, 23.5)],
-	"settle": ["res://art/ui/hammer_settle.png", Vector2(54.5, 23.5)],
+	"rest": ["res://art/ui/hammer2_01.png", PIV],
+	"back_smear": ["res://art/ui/hammer2_02.png", PIV],
+	"back": ["res://art/ui/hammer2_03.png", PIV],
+	"fwd_smear": ["res://art/ui/hammer2_04.png", PIV],
+	"diag": ["res://art/ui/hammer2_05.png", PIV],
+	"smear": ["res://art/ui/hammer2_06.png", PIV],
+	"squash": ["res://art/ui/hammer2_07.png", PIV],
+	"settle": ["res://art/ui/hammer2_08.png", PIV],
+	"flat": ["res://art/ui/hammer2_09.png", PIV],
+	"diag2": ["res://art/ui/hammer2_10.png", PIV],
 }
 # The swing, in seconds from the press: [start, frame, offset in art px].
 const STEPS := [
-	[0.0, "back", Vector2(0, -1)],      # anticipation: a quick pull back, away from the plate
-	[0.07, "diag", Vector2.ZERO],
-	[0.10, "smear", Vector2.ZERO],
-	[0.13, "squash", Vector2(0, 3)],    # impact: hitstop
-	[0.20, "settle", Vector2(0, 2)],
-	[0.24, "flat", Vector2(0, -1)],     # bounce
-	[0.28, "diag", Vector2.ZERO],
-	[0.345, "up", Vector2.ZERO],        # rest
+	[0.0, "back_smear", Vector2.ZERO],  # anticipation: winds back to 45 degrees
+	[0.045, "back", Vector2.ZERO],      # held at the top of the wind-up
+	[0.135, "fwd_smear", Vector2.ZERO],
+	[0.175, "diag", Vector2.ZERO],
+	[0.205, "smear", Vector2.ZERO],
+	[0.235, "squash", Vector2.ZERO],    # impact: hitstop
+	[0.305, "settle", Vector2.ZERO],
+	[0.345, "flat", Vector2.ZERO],      # bounce
+	[0.385, "diag2", Vector2.ZERO],
+	[0.45, "rest", Vector2.ZERO],       # rest
 ]
-const IMPACT := 0.13
-const HITSTOP_END := 0.20
-const FLASH_END := 0.175
-const PUSH_END := 0.24
-const SHAKE_FROM := 0.20
-const SHAKE_TO := 0.30
+const IMPACT := 0.235
+const HITSTOP_END := 0.305
+const FLASH_END := 0.28
+const PUSH_END := 0.345
+const SHAKE_FROM := 0.305
+const SHAKE_TO := 0.405
 const SHAKE_STEP := 0.035
-const DONE := 0.345
+const DONE := 0.45
 const SPARKS := 9
 # The pivot relative to the button's top-left, in art pixels (hammer on the right).
 const PIVOT_FROM_BUTTON := Vector2(135, -12)
