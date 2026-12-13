@@ -238,7 +238,7 @@ func _draw() -> void:
 	if _pristine():
 		var pc := Ui.PRISTINE if not done else Color(Ui.PRISTINE, 0.45)
 		# The user's Pristine icon at 2x, sitting on the top edge; else the old pill.
-		if not Ui.draw_art(self, "pristine_icon_16", Vector2(size.x * 0.5 - 16, -14), Ui.ICON_SCALE, Color(1, 1, 1, 0.45) if done else Color.WHITE):
+		if not Ui.draw_art(self, "pristine_icon_16", Vector2(roundf(size.x * 0.5) - 16, -8), Ui.ICON_SCALE):   # centred on the box's top line (art row 2), solid
 			Ui.pill(self, Vector2(size.x * 0.5, 1), "◆ PRISTINE", 12, Color("0b1a20"), pc)
 
 	# The chance: big, coloured by difficulty, with "1 in N" under it.
