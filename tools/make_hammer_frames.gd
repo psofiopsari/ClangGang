@@ -8,6 +8,8 @@ extends SceneTree
 ##   hammer_settle.png  half way back: head 2 shorter / 1 wider, handle 2 longer
 ##   hammer_smear.png   the swing from the diagonal to flat: the head's path as a streak
 ##                      fading 100/62/36/16 % toward the start of the swing
+##   hammer_back.png    the anticipation: the upright tilted 15 deg AWAY from the button, about
+##                      the end of the handle (pivot 16.5, 47.5 in a 48x52 frame)
 ## Upright drawing: head rows 3-14 x cols 12-35, handle rows 15-46 x cols 20-27, centred on 23.5.
 
 const DIR := "res://art/ui/"
@@ -18,6 +20,11 @@ const HEAD := ["272427", "8f858f", "f6e6f6", "ffffff", "cbbecb", "6c656c", "4944
 func _initialize() -> void:
 	var up := Image.load_from_file(ProjectSettings.globalize_path(DIR + "hammer_up.png"))
 	up.convert(Image.FORMAT_RGBA8)
+	_back(up).save_png(ProjectSettings.globalize_path(DIR + "hammer_back.png"))
+	if "--only-back" in OS.get_cmdline_user_args():
+		print("hammer_back written")
+		quit()
+		return
 	_rot_ccw(_frame(up, 0, 0, 0, 0)).save_png(ProjectSettings.globalize_path(DIR + "hammer_flat.png"))
 	_rot_ccw(_frame(up, 4, 2, 5, 2)).save_png(ProjectSettings.globalize_path(DIR + "hammer_squash.png"))
 	_rot_ccw(_frame(up, 2, 1, 2, 0)).save_png(ProjectSettings.globalize_path(DIR + "hammer_settle.png"))
@@ -120,4 +127,26 @@ func _smear(up: Image) -> Image:
 			var col := Color.BLACK if edge else (Color("f6e6f6") if dist > 33.0 else (Color("cbbecb") if dist > 30.0 else Color("8f858f")))
 			var al: float = STEP[0 if a >= 79.0 else (1 if a >= 67.0 else (2 if a >= 55.0 else 3))]
 			o.set_pixel(x, y, Color(col, al))
+	return o
+
+
+## The upright hammer tilted BACK (head away from the button) about the end of the
+## handle, nearest pixel from the destination so there are no holes.
+func _back(up: Image) -> Image:
+	const DEG := 15.0
+	var o := Image.create(48, 52, false, Image.FORMAT_RGBA8)
+	var px := 16.5
+	var py := 47.5
+	var cs := cos(deg_to_rad(DEG))
+	var sn := sin(deg_to_rad(DEG))
+	for y in 52:
+		for x in 48:
+			var rx := x + 0.5 - px
+			var ry := y + 0.5 - py
+			var sx := floori(rx * cs + ry * sn + 23.5 + 0.5)
+			var sy := floori(-rx * sn + ry * cs + 46.5 + 0.5)
+			if sx >= 0 and sy >= 0 and sx < 48 and sy < 48:
+				var p := up.get_pixel(sx, sy)
+				if p.a > 0.0:
+					o.set_pixel(x, y, p)
 	return o

@@ -1,7 +1,7 @@
 class_name ForgeHammer
 extends Control
 ## The user's hammer beside the Forge button, at 3x like the button. A press swings it:
-## a small lift, the diagonal pose, a smear frame, then it lands flat on the plate. On
+## a quick pull back (anticipation), the diagonal pose, a smear frame, then it lands flat on the plate. On
 ## landing the head squashes and the handle stretches (drawn frames, never stretched in
 ## code), everything holds still for a moment (hitstop), the plate is pushed down and
 ## flashes, the clang plays, sparks fly and the button shakes; then it bounces off and
@@ -12,6 +12,7 @@ const PX := 3
 # Each frame and its pivot (the end of the handle) in art pixels.
 const FRAMES := {
 	"up": ["res://art/ui/hammer_up.png", Vector2(23.5, 46.5)],
+	"back": ["res://art/ui/hammer_back.png", Vector2(16.5, 47.5)],
 	"diag": ["res://art/ui/hammer_diag.png", Vector2(37.5, 42.5)],
 	"smear": ["res://art/ui/hammer_smear.png", Vector2(40, 40)],
 	"flat": ["res://art/ui/hammer_flat.png", Vector2(54.5, 23.5)],
@@ -20,23 +21,23 @@ const FRAMES := {
 }
 # The swing, in seconds from the press: [start, frame, offset in art px].
 const STEPS := [
-	[0.0, "up", Vector2(1, -2)],        # wind-up
-	[0.055, "diag", Vector2.ZERO],
-	[0.085, "smear", Vector2.ZERO],
-	[0.115, "squash", Vector2(0, 3)],   # impact: hitstop
-	[0.185, "settle", Vector2(0, 2)],
-	[0.225, "flat", Vector2(0, -1)],    # bounce
-	[0.265, "diag", Vector2.ZERO],
-	[0.33, "up", Vector2.ZERO],         # rest
+	[0.0, "back", Vector2(0, -1)],      # anticipation: a quick pull back, away from the plate
+	[0.07, "diag", Vector2.ZERO],
+	[0.10, "smear", Vector2.ZERO],
+	[0.13, "squash", Vector2(0, 3)],    # impact: hitstop
+	[0.20, "settle", Vector2(0, 2)],
+	[0.24, "flat", Vector2(0, -1)],     # bounce
+	[0.28, "diag", Vector2.ZERO],
+	[0.345, "up", Vector2.ZERO],        # rest
 ]
-const IMPACT := 0.115
-const HITSTOP_END := 0.185
-const FLASH_END := 0.16
-const PUSH_END := 0.225
-const SHAKE_FROM := 0.185
-const SHAKE_TO := 0.285
+const IMPACT := 0.13
+const HITSTOP_END := 0.20
+const FLASH_END := 0.175
+const PUSH_END := 0.24
+const SHAKE_FROM := 0.20
+const SHAKE_TO := 0.30
 const SHAKE_STEP := 0.035
-const DONE := 0.33
+const DONE := 0.345
 const SPARKS := 9
 # The pivot relative to the button's top-left, in art pixels (hammer on the right).
 const PIVOT_FROM_BUTTON := Vector2(135, -12)
