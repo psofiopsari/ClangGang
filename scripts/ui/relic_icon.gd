@@ -58,8 +58,8 @@ func _draw() -> void:
 		ini += w.substr(0, 1)
 	var font := get_theme_default_font()
 	var fs := int(size.y * 0.42)
-	var w := font.get_string_size(ini, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
-	draw_string(font, Vector2((size.x - w) * 0.5, size.y * 0.5 + fs * 0.35), ini, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color.WHITE)
+	var w := font.get_string_size(ini, HORIZONTAL_ALIGNMENT_LEFT, -1, Ui.fs(fs)).x
+	draw_string(font, Vector2((size.x - w) * 0.5, size.y * 0.5 + fs * 0.35), ini, HORIZONTAL_ALIGNMENT_LEFT, -1, Ui.fs(fs), Color.WHITE)
 	if not shop_preview:
 		# Count of a stacked relic, or the number a relic keeps (Growing Anvil).
 		var badge := ""
@@ -69,18 +69,18 @@ func _draw() -> void:
 			badge = "+%d" % Game.growing_bonus
 		if badge != "":
 			var bs := maxi(12, int(size.y * 0.26))
-			var bw := font.get_string_size(badge, HORIZONTAL_ALIGNMENT_LEFT, -1, bs).x + 6
+			var bw := font.get_string_size(badge, HORIZONTAL_ALIGNMENT_LEFT, -1, Ui.fs(bs)).x + 6
 			var br := Rect2(size.x - bw - 1, size.y - bs - 3, bw, bs + 2)
 			draw_rect(br, Color(0, 0, 0, 0.8))
-			draw_string(font, Vector2(br.position.x + 3, br.end.y - 3), badge, HORIZONTAL_ALIGNMENT_LEFT, -1, bs, Cfg.GOLD)
+			draw_string(font, Vector2(br.position.x + 3, br.end.y - 3), badge, HORIZONTAL_ALIGNMENT_LEFT, -1, Ui.fs(bs), Cfg.GOLD)
 		if _is_active():
 			if Game.wild_card_used:
 				# Used this stage: a dark cover until the next stage.
 				draw_rect(r, Color(0, 0, 0, 0.65))
 				var t := "used"
 				var ts := int(size.y * 0.24)
-				var tw := font.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, ts).x
-				draw_string(font, Vector2((size.x - tw) * 0.5, size.y - 6), t, HORIZONTAL_ALIGNMENT_LEFT, -1, ts, Cfg.MUTED)
+				var tw := font.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, Ui.fs(ts)).x
+				draw_string(font, Vector2((size.x - tw) * 0.5, size.y - 6), t, HORIZONTAL_ALIGNMENT_LEFT, -1, Ui.fs(ts), Cfg.MUTED)
 			elif Game.wild_card_armed:
 				var pulse := 0.5 + 0.5 * sin(Time.get_ticks_msec() / 1000.0 * 8.0)
 				PartDraw._frame(self, r.grow(3), Color(Cfg.GOLD, 0.5 + 0.5 * pulse), 3)

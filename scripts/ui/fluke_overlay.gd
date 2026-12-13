@@ -146,7 +146,7 @@ func _button(t: String, col: Color, f: Callable) -> Button:
 	b.text = t
 	b.focus_mode = Control.FOCUS_NONE
 	b.custom_minimum_size = Vector2(280, 62)
-	b.add_theme_font_size_override("font_size", 22)
+	b.add_theme_font_size_override("font_size", Ui.fs(22))
 	b.add_theme_color_override("font_color", Color("241504"))
 	b.add_theme_color_override("font_hover_color", Color("241504"))
 	b.size_flags_horizontal = Control.SIZE_SHRINK_CENTER

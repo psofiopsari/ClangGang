@@ -28,7 +28,7 @@ func _init() -> void:
 	var close := Button.new()
 	close.text = "Close  (Esc)"
 	close.focus_mode = Control.FOCUS_NONE
-	close.add_theme_font_size_override("font_size", 22)
+	close.add_theme_font_size_override("font_size", Ui.fs(22))
 	close.size = Vector2(200, 52)
 	close.position = Vector2(card.size.x - 240, 26)
 	close.pressed.connect(func() -> void: visible = false)
@@ -87,7 +87,7 @@ func _rebuild() -> void:
 			row.add_child(PartTile.new("preview", 0, 56, Hall.part_from_dict(d)))
 		var t := VBoxContainer.new()
 		t.add_child(Main.label("One in %s" % Game.one_in(float(f.odds)), 22, Cfg.GOLD))
-		t.add_child(Main.label("%s  ·  Run #%d" % [f.date, int(f.get("seed", 0))], 15, Cfg.MUTED))
+		t.add_child(Main.label("%s  -  Run #%d" % [f.date, int(f.get("seed", 0))], 15, Cfg.MUTED))
 		row.add_child(t)
 		_flukes.add_child(row)
 	_count.text = "%d / %d found" % [Hall.found_count(), Hall.combos().size()]
@@ -98,7 +98,7 @@ func _rebuild() -> void:
 		var at := int(u.at)
 		var need := Hall.combos().size() if at < 0 else at
 		var got := Hall.unlocked(u.id)
-		_unlocks.add_child(Main.label("%s  %s  ·  %s" % ["✓" if got else "·", u.name, "unlocked" if got else "find %d" % need], 17, Cfg.GOLD if got else Cfg.MUTED))
+		_unlocks.add_child(Main.label("%s  %s  -  %s" % ["✓" if got else "-", u.name, "unlocked" if got else "find %d" % need], 17, Cfg.GOLD if got else Cfg.MUTED))
 
 
 func _unhandled_key_input(e: InputEvent) -> void:
@@ -129,8 +129,8 @@ class AlbumCard extends Control:
 		var font := get_theme_default_font()
 		var name: String = combo.name if found else "???"
 		var fs := 18
-		var w := font.get_string_size(name, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
-		draw_string(font, Vector2((size.x - w) * 0.5, 28), name, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Cfg.GOLD if found else Cfg.MUTED)
+		var w := font.get_string_size(name, HORIZONTAL_ALIGNMENT_LEFT, -1, Ui.fs(fs)).x
+		draw_string(font, Vector2((size.x - w) * 0.5, 28), name, HORIZONTAL_ALIGNMENT_LEFT, -1, Ui.fs(fs), Cfg.GOLD if found else Cfg.MUTED)
 		for i in 3:
 			var spec: Dictionary = combo.parts[i]
 			var c := Vector2(size.x * 0.5, 72 + i * 68)
@@ -142,8 +142,8 @@ class AlbumCard extends Control:
 				PartDraw.draw_shape(self, shape, col, c, 24)
 			elif shape < 0:
 				var q := "?"
-				var qw := font.get_string_size(q, HORIZONTAL_ALIGNMENT_LEFT, -1, 36).x
-				draw_string(font, c + Vector2(-qw * 0.5, 12), q, HORIZONTAL_ALIGNMENT_LEFT, -1, 36, Color("4a4858"))
+				var qw := font.get_string_size(q, HORIZONTAL_ALIGNMENT_LEFT, -1, Ui.fs(36)).x
+				draw_string(font, c + Vector2(-qw * 0.5, 12), q, HORIZONTAL_ALIGNMENT_LEFT, -1, Ui.fs(36), Color("4a4858"))
 			else:
 				var pts := PartDraw.shape_points(shape, c, 24)
 				draw_colored_polygon(pts, Color("3a3846"))

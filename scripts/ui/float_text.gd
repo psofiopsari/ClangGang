@@ -10,7 +10,7 @@ const LIFE := 0.9
 static func spawn(parent: Node, at: Vector2, text_: String, color: Color, font_size := 40) -> void:
 	var f := FloatText.new()
 	f.text = text_
-	f.add_theme_font_size_override("font_size", font_size)
+	f.add_theme_font_size_override("font_size", Ui.fs(font_size))
 	f.add_theme_color_override("font_color", color)
 	f.add_theme_color_override("font_outline_color", Color.BLACK)
 	f.add_theme_constant_override("outline_size", 8)

@@ -39,7 +39,7 @@ func _init() -> void:
 		b.text = "%d  %s" % [c + 1, Cfg.COLOR_NAMES[c].capitalize()]
 		b.focus_mode = Control.FOCUS_NONE
 		b.custom_minimum_size = Vector2(124, 70)
-		b.add_theme_font_size_override("font_size", 22)
+		b.add_theme_font_size_override("font_size", Ui.fs(22))
 		b.add_theme_color_override("font_color", Color("141418"))
 		b.add_theme_color_override("font_hover_color", Color("141418"))
 		Ui.chunky_button(b, Cfg.PART_COLORS[c], Cfg.PART_COLORS[c].darkened(0.4), 10)

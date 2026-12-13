@@ -48,7 +48,7 @@ func _rebuild() -> void:
 	peek.text = "Peek (hold Tab)"
 	peek.focus_mode = Control.FOCUS_NONE
 	peek.custom_minimum_size = Vector2(220, 48)
-	peek.add_theme_font_size_override("font_size", 20)
+	peek.add_theme_font_size_override("font_size", Ui.fs(20))
 	peek.tooltip_text = "Hold to see the shelf behind the shop."
 	peek.button_down.connect(func() -> void: _peek = true)
 	peek.button_up.connect(func() -> void: _peek = false)
@@ -93,7 +93,7 @@ func _rebuild() -> void:
 	close.text = "Close   (Esc)"
 	close.focus_mode = Control.FOCUS_NONE
 	close.custom_minimum_size = Vector2(260, 64)
-	close.add_theme_font_size_override("font_size", 26)
+	close.add_theme_font_size_override("font_size", Ui.fs(26))
 	close.size_flags_vertical = Control.SIZE_SHRINK_END
 	close.pressed.connect(Game.close_shop)
 	bottom.add_child(close)
@@ -127,7 +127,7 @@ func _relic_card(i: int) -> Control:
 	names.add_child(Main.label(r.name, 26, tier_col))
 	var tag := Cfg.relic_tag(o.id)
 	if r.stack and Game.relic_count(o.id) > 0:
-		tag += "  ·  you own %d" % Game.relic_count(o.id)
+		tag += "  -  you own %d" % Game.relic_count(o.id)
 	names.add_child(Main.label(tag, 14, Cfg.MUTED))
 	h.add_child(names)
 	v.add_child(h)
@@ -138,7 +138,7 @@ func _relic_card(i: int) -> Control:
 	b.focus_mode = Control.FOCUS_NONE
 	b.name = "Buy"
 	b.custom_minimum_size = Vector2(0, 46)
-	b.add_theme_font_size_override("font_size", 22)
+	b.add_theme_font_size_override("font_size", Ui.fs(22))
 	b.pressed.connect(func() -> void: Game.buy_relic(i))
 	v.add_child(b)
 	return c
@@ -162,7 +162,7 @@ func _part_card(i: int) -> Control:
 	b.focus_mode = Control.FOCUS_NONE
 	b.name = "Buy"
 	b.custom_minimum_size = Vector2(0, 46)
-	b.add_theme_font_size_override("font_size", 22)
+	b.add_theme_font_size_override("font_size", Ui.fs(22))
 	b.pressed.connect(func() -> void: Game.buy_part(i))
 	v.add_child(b)
 	return c

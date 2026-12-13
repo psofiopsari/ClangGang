@@ -10,6 +10,8 @@ static func time() -> float:
 
 ## The whole part inside `rect` (a square tile). `part` may be null (an empty tile).
 static func draw_part(ci: CanvasItem, rect: Rect2, part: Part, dim := false, pop := 1.0) -> void:
+	if part != null and _draw_part_art(ci, rect, part, dim, pop):
+		return
 	# Tile: dark, a touch lighter at the top.
 	ci.draw_rect(rect, Color("191820"))
 	ci.draw_rect(Rect2(rect.position, Vector2(rect.size.x, rect.size.y * 0.45)), Color(1, 1, 1, 0.025))
@@ -27,6 +29,30 @@ static func draw_part(ci: CanvasItem, rect: Rect2, part: Part, dim := false, pop
 		draw_shape(ci, part.shape, part.color, c, s * 0.32 * pop)
 	if dim:
 		ci.draw_rect(rect, Color(0, 0, 0, 0.55))
+
+
+## The user's pixel art (ShapeArt): no tile, no frame, the rarity is a glow of rings.
+## False when the art is missing or the tile is too small, so the code shapes draw instead.
+static func _draw_part_art(ci: CanvasItem, rect: Rect2, part: Part, dim: bool, pop: float) -> bool:
+	var s := rect.size.x
+	var c := rect.get_center()
+	var seed_ := int(part.get_instance_id() % 997)
+	if part.is_double():
+		if s < 40.0 or not ShapeArt.has_art(part.shape, true) or not ShapeArt.has_art(part.shape2, true):
+			return false
+		if pop > 0.0:
+			var k := 3 if s >= 110.0 else 2
+			ShapeArt.draw(ci, part.shape, part.color, part.rarity, c + Vector2(-s * 0.22, 0).round(), true, k, seed_)
+			ShapeArt.draw(ci, part.shape2, part.color2, part.rarity, c + Vector2(s * 0.22, 0).round(), true, k, seed_ + 1)
+	else:
+		var pk := ShapeArt.pick(s)
+		if pk.is_empty() or not ShapeArt.has_art(part.shape, pk[0]):
+			return false
+		if pop > 0.0:
+			ShapeArt.draw(ci, part.shape, part.color, part.rarity, c, pk[0], pk[1], seed_)
+	if dim:
+		ci.draw_rect(rect, Color(0, 0, 0, 0.55))
+	return true
 
 
 static func draw_rarity(ci: CanvasItem, rect: Rect2, rarity: int) -> void:
@@ -133,6 +159,10 @@ static func shape_points(shape: int, center: Vector2, r: float) -> PackedVector2
 
 ## `tint` (if not transparent) replaces the part colour, e.g. a neutral grey for legends.
 static func draw_shape(ci: CanvasItem, shape: int, color: int, center: Vector2, r: float, tint := Color(0, 0, 0, 0)) -> void:
+	if tint.a <= 0.0:
+		var pk := ShapeArt.pick(r * 2.0)
+		if not pk.is_empty() and ShapeArt.has_art(shape, pk[0]) and ShapeArt.draw(ci, shape, color, Cfg.Rarity.COMMON, center, pk[0], pk[1]):
+			return
 	var pts := shape_points(shape, center, r)
 	# The wild shape, and a red triangle with Triangle Truth, shimmer: they count as every shape.
 	if shape == Cfg.Shape.WILD or (Part.red_triangle_wild and shape == Cfg.Shape.TRIANGLE and color == Cfg.Col.RED):

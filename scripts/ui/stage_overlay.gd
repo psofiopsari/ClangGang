@@ -43,7 +43,7 @@ func _init() -> void:
 	b.text = "Continue   (Enter)"
 	b.focus_mode = Control.FOCUS_NONE
 	b.custom_minimum_size = Vector2(320, 76)
-	b.add_theme_font_size_override("font_size", 28)
+	b.add_theme_font_size_override("font_size", Ui.fs(28))
 	b.add_theme_color_override("font_color", Color("241504"))
 	b.add_theme_color_override("font_hover_color", Color("241504"))
 	b.size_flags_horizontal = Control.SIZE_SHRINK_CENTER

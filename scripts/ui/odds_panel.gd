@@ -50,7 +50,7 @@ func _draw() -> void:
 	var font := get_theme_default_font()
 	var heads := ["Rarity", "Shape", "Colour"]
 	for i in 3:
-		draw_string(font, Vector2(i * COL_W, 20), heads[i], HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Cfg.MUTED)
+		draw_string(font, Vector2(i * COL_W, 20), heads[i], HORIZONTAL_ALIGNMENT_LEFT, -1, Ui.fs(16), Cfg.MUTED)
 	var floor_hit := Chances.common_maxed(Game.mods())
 	for l: Array in _lines():
 		var x: float = l[0] * COL_W
@@ -60,10 +60,10 @@ func _draw() -> void:
 		var name_col := NEUTRAL
 		if l[2] == "rarity":
 			name_col = Cfg.RARITY_COLORS[l[3]] if l[3] > 0 else NEUTRAL
-		draw_string(font, Vector2(x + 34, y + 23), l[4], HORIZONTAL_ALIGNMENT_LEFT, COL_W - 100, FS, name_col)
+		draw_string(font, Vector2(x + 32, y + 23), l[4], HORIZONTAL_ALIGNMENT_LEFT, COL_W - 92, Ui.fs(FS), name_col)
 		var now: float = l[5]
 		var base: float = l[6]
-		var txt := Odds.pct(now)
+		var txt := "%.1f%%" % (now * 100.0) if now >= 0.001 else Odds.pct(now)
 		var col := Cfg.TEXT
 		var mark := ""
 		if now > base + 1e-9:
@@ -72,13 +72,13 @@ func _draw() -> void:
 		elif now < base - 1e-9:
 			col = Color(Cfg.TEXT, 0.55)
 			mark = "▼"
-		var right := x + COL_W - 18
-		var w := font.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, FS).x
-		draw_string(font, Vector2(roundf(right - w), y + 23), txt, HORIZONTAL_ALIGNMENT_LEFT, -1, FS, col)
+		var right := x + COL_W - 14
+		var w := font.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, Ui.fs(FS)).x
+		draw_string(font, Vector2(roundf(right - w), y + 23), txt, HORIZONTAL_ALIGNMENT_LEFT, -1, Ui.fs(FS), col)
 		if mark != "":
-			draw_string(font, Vector2(right + 3, y + 22), mark, HORIZONTAL_ALIGNMENT_LEFT, -1, 11, col)
+			draw_string(font, Vector2(right + 3, y + 22), mark, HORIZONTAL_ALIGNMENT_LEFT, -1, Ui.fs(11), col)
 		if l[2] == "rarity" and l[3] == 0 and floor_hit:
-			draw_string(font, Vector2(x + 36, y + 36), "floor", HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Cfg.BAD)
+			draw_string(font, Vector2(x + 36, y + 36), "floor", HORIZONTAL_ALIGNMENT_LEFT, -1, Ui.fs(12), Cfg.BAD)
 
 
 func _icon(kind: String, i: int, r: Rect2) -> void:

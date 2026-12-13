@@ -40,7 +40,7 @@ func _init(i: int, sz: Vector2) -> void:
 	_text.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_text.position = Vector2(12, 12)
 	_text.size = Vector2(sz.x - 24, TEXT_H)
-	_text.add_theme_font_size_override("normal_font_size", 18)
+	_text.add_theme_font_size_override("normal_font_size", Ui.fs(18))
 	_text.add_theme_constant_override("line_separation", -2)
 	_text.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_text)
@@ -122,7 +122,7 @@ func _make_custom_tooltip(_for_text: String) -> Object:
 		sections.append(met)
 	sections.append([{"text": "\"+\" means that rarity or better. Rainbow counts as any colour. A double counts as both shapes.", "color": TooltipCard.SUB}])
 	return TooltipCard.build({"title": s.text, "color": Cfg.GOOD if Game.slot_fits(index) else Cfg.TEXT,
-		"tag": "Stage %d · %s row%s" % [Game.stage, _row_name(), "  ·  Pristine" if _pristine() else ""],
+		"tag": "Stage %d - %s row%s" % [Game.stage, _row_name(), "  -  Pristine" if _pristine() else ""],
 		"tag_color": Ui.PRISTINE if _pristine() else Cfg.MUTED,
 		"sections": sections, "controls": controls})
 
@@ -156,8 +156,8 @@ func _draw_pay(well: Rect2, done: bool) -> void:
 	draw_circle(c, 7, Color(Cfg.GOLD, a))
 	draw_circle(c, 4, Color(Cfg.GOLD.darkened(0.35), a))
 	var font := get_theme_default_font()
-	draw_string_outline(font, c + Vector2(11, 6), str(pay), HORIZONTAL_ALIGNMENT_LEFT, -1, 17, 4, Color(0, 0, 0, 0.8 * a))
-	draw_string(font, c + Vector2(11, 6), str(pay), HORIZONTAL_ALIGNMENT_LEFT, -1, 17, Color(Cfg.GOLD, a))
+	draw_string_outline(font, c + Vector2(11, 6), str(pay), HORIZONTAL_ALIGNMENT_LEFT, -1, Ui.fs(17), 4, Color(0, 0, 0, 0.8 * a))
+	draw_string(font, c + Vector2(11, 6), str(pay), HORIZONTAL_ALIGNMENT_LEFT, -1, Ui.fs(17), Color(Cfg.GOLD, a))
 
 
 func _draw() -> void:
@@ -226,7 +226,7 @@ func _draw() -> void:
 	# The chance: big, coloured by difficulty, with "1 in N" under it.
 	var big := Odds.pct(s.odds)
 	Ui.text_c(self, size.x * 0.5, WELL_Y + WELL_H + 34, big, 24, Color(dc, 0.5) if done else dc)
-	var sub := Game.odds_text(s.odds).replace("about ", "")
+	var sub := Game.odds_text(s.odds).replace("about ", "").replace(" per forge", "")
 	Ui.text_c(self, size.x * 0.5, WELL_Y + WELL_H + 56, sub, 14, Cfg.MUTED)
 
 

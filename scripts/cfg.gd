@@ -171,12 +171,12 @@ static func relic_price(r: Dictionary) -> int:
 	return int(r.price) if r.has("price") else RELIC_TIER_PRICES[int(r.get("tier", 0))]
 
 
-## "Common · Stacks · On forge"
+## "Common - Stacks - On forge"
 static func relic_tag(id: StringName) -> String:
 	var r := relic(id)
 	if not r.has("tier"):
 		return "Disabled"
-	return "%s  ·  %s  ·  %s" % [TIER_NAMES[r.tier], "Stacks" if r.stack else "Unique", TRIGGER_NAMES[r.trigger]]
+	return "%s  -  %s  -  %s" % [TIER_NAMES[r.tier], "Stacks" if r.stack else "Unique", TRIGGER_NAMES[r.trigger]]
 
 
 static func relic(id: StringName) -> Dictionary:
@@ -202,7 +202,7 @@ static func _pts(x: float) -> String:
 static func _relic_body(id: StringName) -> String:
 	match id:
 		&"lucky_anvil":
-			return "Move %s points of chance from common to the higher rarities, mostly rare and epic. Per copy." % _pts(LUCKY_ANVIL_POINTS)
+			return "Move %s%% of chance from common to the higher rarities, mostly rare and epic. Per copy." % _pts(LUCKY_ANVIL_POINTS)
 		&"quick_strike":
 			return "Free strikes refill %d%% faster. Per copy, multiplied." % roundi((1.0 - QUICK_STRIKE_MULT) * 100)
 		&"coin_magnet":
@@ -212,21 +212,21 @@ static func _relic_body(id: StringName) -> String:
 		&"spark_plug":
 			return "Restore %d free strike. Per copy." % SPARK_PLUG_CHARGES
 		&"lucky_tin":
-			return "Rare chance +%s point, taken from common. Per copy." % _pts(LUCKY_TIN_POINTS)
+			return "Rare chance +%s%%, taken from common. Per copy." % _pts(LUCKY_TIN_POINTS)
 		&"double_down":
-			return "Double chance and rainbow chance +%s points each. Per copy." % _pts(DOUBLE_DOWN_POINTS)
+			return "Double chance and rainbow chance +%s%% each. Per copy." % _pts(DOUBLE_DOWN_POINTS)
 		&"pocket_furnace":
 			return "%d%% chance the sale pays double. Per copy." % roundi(POCKET_FURNACE_CHANCE * 100)
 		&"twin_seeds":
-			return "Double chance +%s points. Per copy." % _pts(TWIN_SEEDS_POINTS)
+			return "Double chance +%s%%. Per copy." % _pts(TWIN_SEEDS_POINTS)
 		&"rainbow_dust":
-			return "Rainbow chance +%s point. Per copy." % _pts(RAINBOW_DUST_POINTS)
+			return "Rainbow chance +%s%%. Per copy." % _pts(RAINBOW_DUST_POINTS)
 		&"star_seeker":
-			return "Star chance +%s point; the other shapes shrink. Per copy." % _pts(STAR_SEEKER_STEP)
+			return "Star chance +%s%%; the other shapes shrink. Per copy." % _pts(STAR_SEEKER_STEP)
 		&"wild_seeds":
-			return "Wild shape chance +%s point. Per copy." % _pts(WILD_SEEDS_POINTS)
+			return "Wild shape chance +%s%%. Per copy." % _pts(WILD_SEEDS_POINTS)
 		&"fine_metal":
-			return "Move %s points of chance from common to uncommon. Per copy." % _pts(FINE_METAL_POINTS)
+			return "Move %s%% of chance from common to uncommon. Per copy." % _pts(FINE_METAL_POINTS)
 		&"hoarders_bench":
 			return "+%d gold for each part on your bench. Per copy." % HOARDER_GOLD
 		&"gilded_edge":
@@ -273,9 +273,9 @@ static func _old_relic_text(id: StringName) -> String:
 		&"quick_hands":
 			return "Free charges refill every %s s (was %s s)." % [num(QUICK_HANDS_REFILL), num(CHARGE_REFILL)]
 		&"star_seeker_old":
-			return "Star chance +%s points (%s to %s). The other shapes shrink to make room." % [num(STAR_SEEKER_POINTS * 100), pct0(STAR_CHANCE), pct0(STAR_CHANCE + STAR_SEEKER_POINTS)]
+			return "Star chance +%s%% (%s to %s). The other shapes shrink to make room." % [num(STAR_SEEKER_POINTS * 100), pct0(STAR_CHANCE), pct0(STAR_CHANCE + STAR_SEEKER_POINTS)]
 		&"prism":
-			return "Rainbow chance +%s points (%s to %s). The other colours shrink to make room." % [num(PRISM_POINTS * 100), pct0(RAINBOW_CHANCE), pct0(RAINBOW_CHANCE + PRISM_POINTS)]
+			return "Rainbow chance +%s%% (%s to %s). The other colours shrink to make room." % [num(PRISM_POINTS * 100), pct0(RAINBOW_CHANCE), pct0(RAINBOW_CHANCE + PRISM_POINTS)]
 		&"mould":
 			return "Striking a part keeps its shape."
 		&"whetstone":

@@ -14,7 +14,7 @@ var _shown := 0.0     # seconds since the weapon last changed
 func _init() -> void:
 	horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_theme_font_size_override("font_size", 15)
+	add_theme_font_size_override("font_size", Ui.fs(15))
 	modulate.a = 0.0
 
 

@@ -49,21 +49,21 @@ static func draw_panel(ci: CanvasItem, r: Rect2) -> void:
 ## A rounded pill with text, centred at `c`. Returns its rect.
 static func pill(ci: CanvasItem, c: Vector2, text: String, fs: int, fg: Color, bg: Color, edge: Color = Color(0, 0, 0, 0)) -> Rect2:
 	var font := ThemeDB.fallback_font
-	var w := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+	var w := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, Ui.fs(fs)).x
 	var r := Rect2(roundf(c.x - w * 0.5 - 9), roundf(c.y - fs * 0.5 - 4), roundf(w + 18), fs + 8)
 	ci.draw_style_box(style(bg, edge, int(r.size.y * 0.5), 1 if edge.a > 0 else 0), r)
-	ci.draw_string(font, Vector2(r.position.x + 9, r.position.y + fs + 1), text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, fg)
+	ci.draw_string(font, Vector2(r.position.x + 9, r.position.y + fs + 1), text, HORIZONTAL_ALIGNMENT_LEFT, -1, Ui.fs(fs), fg)
 	return r
 
 
 ## Centred text at baseline y.
 static func text_c(ci: CanvasItem, x: float, y: float, text: String, fs: int, col: Color, outline := 0) -> void:
 	var font := ThemeDB.fallback_font
-	var w := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+	var w := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, Ui.fs(fs)).x
 	var at := Vector2(roundf(x - w * 0.5), roundf(y))
 	if outline > 0:
-		ci.draw_string_outline(font, at, text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, outline, Color(0, 0, 0, 0.8))
-	ci.draw_string(font, at, text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, col)
+		ci.draw_string_outline(font, at, text, HORIZONTAL_ALIGNMENT_LEFT, -1, Ui.fs(fs), outline, Color(0, 0, 0, 0.8))
+	ci.draw_string(font, at, text, HORIZONTAL_ALIGNMENT_LEFT, -1, Ui.fs(fs), col)
 
 
 ## How hard odds are, as a colour: easy green, then yellow, orange, red, purple.
@@ -118,3 +118,31 @@ static func heading(text: String, sub: String = "") -> Control:
 		s.position = Vector2(0, 42)
 		c.add_child(s)
 	return c
+
+
+# --- The pixel font (Monogram) for ALL text ------------------------------
+# Monogram is drawn on a 16 px grid: crisp only at whole multiples of 16, so every
+# text size goes through fs(). The sizes written in the code are the old sizes.
+
+const PIXEL_FONT := "res://fonts/monogram/monogram-extended.ttf"
+const SMALL := 16                  # Monogram at 1:1, for tiny labels only
+static var _pixel: FontFile
+
+
+static func pixel_font() -> FontFile:
+	if _pixel == null:
+		_pixel = (load(PIXEL_FONT) as FontFile).duplicate() as FontFile
+		_pixel.antialiasing = TextServer.FONT_ANTIALIASING_NONE
+		_pixel.hinting = TextServer.HINTING_NONE
+		_pixel.subpixel_positioning = TextServer.SUBPIXEL_POSITIONING_DISABLED
+		_pixel.generate_mipmaps = false
+	return _pixel
+
+
+## The Monogram size for an old text size: 32 (body), 48, 64, ... always a multiple of 16.
+static func fs(old: float) -> int:
+	if old <= 22.0:
+		return 32
+	if old <= 34.0:
+		return 48
+	return 16 * maxi(4, roundi(old * 1.6 / 16.0))

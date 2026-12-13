@@ -98,8 +98,6 @@ func _draw() -> void:
 		draw_rect(r, Color(1, 1, 1, 0.45 * (1.0 - _pop_t / POP_FLASH)))
 	if p != null and size.x >= CHANCE_MIN_SIZE and ps > 0.0:
 		_draw_chance(r, Odds.notable_chance(p, Game.mods()))
-		if p.rarity >= Cfg.Rarity.RARE:
-			_draw_rarity_word(r, p.rarity)
 	if _hover and role in ["anvil", "bench"] and not Game.shop_is_open:
 		PartDraw._frame(self, r.grow(-6), Color(1, 1, 1, 0.35), 2)
 
@@ -109,13 +107,20 @@ const CHANCE_MIN_SIZE := 90.0
 
 
 func _draw_chance(r: Rect2, chance: float) -> void:
+	# Below the shape art (to its right on the anvil), so the number never covers the part.
 	var font := get_theme_default_font()
-	var fs := 16 if size.x >= 130.0 else 14
 	var t := Odds.pct(chance)
+	var fs := Ui.fs(16)
 	var w := font.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
-	var at := Vector2(r.position.x + roundf((r.size.x - w) * 0.5), r.end.y - 9)
-	draw_string_outline(font, at, t, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, 4, Color(0, 0, 0, 0.9))
-	draw_string(font, at, t, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(1, 1, 1, 0.85))
+	var art_h := r.size.y * 0.75
+	var pk := ShapeArt.pick(r.size.x)
+	if not pk.is_empty():
+		art_h = (16.0 if pk[0] else 32.0) * float(pk[1])
+	var at := Vector2(r.position.x + roundf((r.size.x - w) * 0.5), roundf(r.get_center().y + art_h * 0.5) + 20.0)
+	if role == "anvil":
+		# The anvil has room at the side: the number sits right of the part.
+		at = Vector2(roundf(r.get_center().x + art_h * 0.5) + 30.0, roundf(r.get_center().y) + 7.0)
+	draw_string(font, at, t, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(1, 1, 1, 0.6))
 
 
 ## Rare and better parts name their rarity in a small pill at the top of the tile.
@@ -126,11 +131,11 @@ func _draw_rarity_word(r: Rect2, rarity: int) -> void:
 	var col := Cfg.RARITY_COLORS[rarity]
 	if rarity >= Cfg.Rarity.LEGENDARY:
 		col = col.lerp(Color("ffe9a0") if rarity == Cfg.Rarity.LEGENDARY else Color.WHITE, 0.3 * (0.5 + 0.5 * sin(PartDraw.time() * 4.0)))
-	var w := font.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+	var w := font.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, Ui.fs(fs)).x
 	var pill := Rect2(r.position.x + roundf((r.size.x - w) * 0.5) - 6, r.position.y + 8, roundf(w) + 12, fs + 6)
 	draw_rect(pill, Color(0, 0, 0, 0.75))
 	PartDraw._frame(self, pill, Color(col, 0.6), 1)
-	draw_string(font, Vector2(pill.position.x + 6, pill.end.y - 5), t, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, col)
+	draw_string(font, Vector2(pill.position.x + 6, pill.end.y - 5), t, HORIZONTAL_ALIGNMENT_LEFT, -1, Ui.fs(fs), col)
 
 
 func _get_tooltip(_at: Vector2) -> String:
@@ -144,20 +149,20 @@ func _get_tooltip(_at: Vector2) -> String:
 ## The designed tooltip card (the plain text above only switches the tooltip on).
 func _make_custom_tooltip(_for_text: String) -> Object:
 	var p := part()
-	var strike := "Strike · %s" % ("free" if Game.charges > 0 else "%d gold" % Game.gold_strike_cost())
+	var strike := "Strike - %s" % ("free" if Game.charges > 0 else "%d gold" % Game.gold_strike_cost())
 	match role:
 		"anvil":
 			if p == null:
 				return TooltipCard.build({"title": "Empty spot", "color": Cfg.MUTED,
 					"sections": [[{"text": "Forge a single part into this spot."}]],
-					"controls": [["Click", "Forge a part · %s" % strike.get_slice("· ", 1)], ["Drag", "Drop a bench part here"]]})
-			return TooltipCard.build(TooltipCard.part_spec(p, [["Click", strike], ["Drag", "To the bench · %s" % strike.get_slice("· ", 1)]]))
+					"controls": [["Click", "Forge a part - %s" % strike.get_slice("- ", 1)], ["Drag", "Drop a bench part here"]]})
+			return TooltipCard.build(TooltipCard.part_spec(p, [["Click", strike], ["Drag", "To the bench - %s" % strike.get_slice("- ", 1)]]))
 		"bench":
 			if p == null:
 				return TooltipCard.build({"title": "Empty bench slot", "color": Cfg.MUTED,
 					"sections": [[{"text": "Keep one part here for later."}]],
 					"controls": [["Drag", "Drop a weapon part here to save it"]]})
-			return TooltipCard.build(TooltipCard.part_spec(p, [["Drag", "Onto the weapon · %s" % strike.get_slice("· ", 1)], ["Drag", "Into the bin · sell for %d" % p.value()]]))
+			return TooltipCard.build(TooltipCard.part_spec(p, [["Drag", "Onto the weapon - %s" % strike.get_slice("- ", 1)], ["Drag", "Into the bin - sell for %d" % p.value()]]))
 		"shop":
 			if p != null:
 				return TooltipCard.build(TooltipCard.part_spec(p))

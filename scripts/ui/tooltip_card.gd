@@ -8,7 +8,7 @@ extends VBoxContainer
 ##   sections: [[item, ...], ...]   item = {row: [left, right, right_color]}
 ##                                         {sub: [left, right]}          (small, indented, muted)
 ##                                         {text: "...", color: c}       (wrapped paragraph)
-##   controls: [[key, action], ...]  e.g. ["Click", "Strike · free"]
+##   controls: [[key, action], ...]  e.g. ["Click", "Strike - free"]
 ## }
 
 const WIDTH := 360.0
@@ -92,7 +92,7 @@ func _row(left: String, right: String, right_col: Color, fs: int, left_col: Colo
 static func _label(t: String, fs: int, col: Color) -> Label:
 	var l := Label.new()
 	l.text = t
-	l.add_theme_font_size_override("font_size", fs)
+	l.add_theme_font_size_override("font_size", Ui.fs(fs))
 	l.add_theme_color_override("font_color", col)
 	return l
 
@@ -141,7 +141,7 @@ static func part_spec(p: Part, controls: Array = []) -> Dictionary:
 		notes.append({"text": "Rainbow counts as any colour.", "color": SUB})
 	if p.is_double():
 		notes.append({"text": "A double counts as both shapes.", "color": SUB})
-	return {"title": title, "color": rc, "tag": "  ·  ".join(tags), "tag_color": rc,
+	return {"title": title, "color": rc, "tag": "  -  ".join(tags), "tag_color": rc,
 		"sections": [shapes, value, chance, notes], "controls": controls}
 
 

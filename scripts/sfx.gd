@@ -45,6 +45,12 @@ func _apply_volume() -> void:
 ## Hammer on the anvil: one of several cling-clang strikes, never the same one twice
 ## in a row, with a small random pitch, over a soft low thud.
 func forge() -> void:
+	# The forge hammer already rang its clang this moment: only the thud under it.
+	if Time.get_ticks_msec() / 1000.0 - _hammer_at < 0.1:
+		play(&"forge", randf_range(0.9, 1.1))
+		if Hall.unlocked("forge_chime"):
+			play(&"forge_chime", randf_range(0.97, 1.04))
+		return
 	var i := randi() % CLANGS
 	if i == _last_clang:
 		i = (i + 1) % CLANGS
@@ -56,6 +62,14 @@ func forge() -> void:
 
 const CLANGS := 5
 var _last_clang := -1
+var _hammer_at := -99.0
+
+## The Forge button's hammer landing: a bright metal cling with anvil-like overtones
+## over a low thump, its pitch a little different every time.
+func hammer() -> void:
+	_hammer_at = Time.get_ticks_msec() / 1000.0
+	play(&"hammer", randf_range(0.94, 1.06))
+
 func strike() -> void: play(&"strike", randf_range(0.9, 1.2))
 func sell() -> void: play(&"sell", randf_range(0.97, 1.05))
 func gold_pop() -> void: play(&"gold_pop", randf_range(0.95, 1.08))
@@ -145,6 +159,22 @@ func play(name: StringName, pitch := 1.0, min_gap := 0.0) -> void:
 # --- Synthesis -----------------------------------------------------------
 
 func _build() -> void:
+	# The hammer on the Forge button: inharmonic partials (an anvil), a bright tick, a thump.
+	_add(&"hammer", -10.0, 0.95, func(t: float) -> float:
+		var base := 1180.0
+		var v := 0.0
+		for p in [[1.0, 1.0, 0.9], [2.76, 0.5, 0.55], [5.4, 0.32, 0.3], [8.93, 0.18, 0.18], [0.5, 0.35, 0.25]]:
+			if t < p[2]:
+				var att := minf(t / 0.002, 1.0)
+				v += sin(TAU * base * p[0] * t) * p[1] * att * pow(0.0005 / p[1], t / p[2])
+		if t < 0.05:
+			var n := _noise() - _noise()
+			v += n * 0.35 * pow(1.0 - t / 0.05, 4.0)
+		if t < 0.12:
+			var f := 140.0 * pow(55.0 / 140.0, minf(t / 0.09, 1.0))
+			var ph := fposmod(f * t, 1.0)
+			v += (4.0 * absf(ph - 0.5) - 1.0) * 0.5 * pow(0.002, t / 0.12)
+		return v * 0.32)
 	# notes: [start s, freq Hz, length s, wave, volume, freq at end (glide)]
 	_add(&"forge", -16.0, 0.22, func(t: float) -> float:
 		var f := 95.0 * (1.0 - 0.45 * minf(t / 0.12, 1.0))

@@ -44,8 +44,11 @@ var _quake_power := 0.0
 
 
 func _ready() -> void:
+	# Monogram for all text (sizes snap to its 16 px grid through Ui.fs).
+	ThemeDB.fallback_font = Ui.pixel_font()
 	var th := Theme.new()
-	th.default_font_size = 20
+	th.default_font = Ui.pixel_font()
+	th.default_font_size = Ui.fs(20)
 	th.set_color("font_color", "Label", Cfg.TEXT)
 	var bs := Ui.chunky_styles(Color("2d2b3a"), Color("15141c"), 10)
 	for k in bs:
@@ -55,7 +58,7 @@ func _ready() -> void:
 	var tip := Ui.style(Color(0.05, 0.047, 0.065, 0.98), Color("3a3748"), 10, 1, 12)
 	tip.set_content_margin_all(16)
 	th.set_stylebox("panel", "TooltipPanel", tip)
-	th.set_font_size("font_size", "TooltipLabel", 19)
+	th.set_font_size("font_size", "TooltipLabel", Ui.fs(19))
 	th.set_color("font_color", "TooltipLabel", Cfg.TEXT)
 	get_tree().root.theme = th
 
@@ -115,7 +118,7 @@ static func box(fill: Color, line: Color, w: int, margin: int) -> StyleBoxFlat:
 static func label(t: String, fs: int, col: Color) -> Label:
 	var l := Label.new()
 	l.text = t
-	l.add_theme_font_size_override("font_size", fs)
+	l.add_theme_font_size_override("font_size", Ui.fs(fs))
 	l.add_theme_color_override("font_color", col)
 	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	return l
@@ -213,13 +216,13 @@ func _build_centre() -> void:
 	var bar := _panel(Rect2(CENTRE.position, Vector2(CENTRE.size.x, 96)))
 	bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var blocks: Array[Label] = []
-	var captions := ["GOLD", "FORGES", "FORGES LEFT", "TIME", "SHOP IN"]
+	var captions := ["GOLD", "FORGES", "LEFT", "TIME", "SHOP"]
 	var bw := CENTRE.size.x / float(captions.size())
 	for i in captions.size():
 		var x := CENTRE.position.x + bw * i
-		var n := label("", 30 if i == 0 else 26, Cfg.GOLD if i == 0 else Cfg.TEXT)
+		var n := label("", 20, Cfg.GOLD if i == 0 else Cfg.TEXT)
 		n.position = Vector2(x, CENTRE.position.y + 14)
-		n.size = Vector2(bw, 36)
+		n.size = Vector2(bw, 40)
 		n.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		add_child(n)
 		blocks.append(n)
@@ -243,21 +246,21 @@ func _build_centre() -> void:
 
 	# The anvil.
 	var top := CENTRE.position.y + 112
-	_anvil_panel = _panel(Rect2(CENTRE.position.x, top, CENTRE.size.x, 470))
+	_anvil_panel = _panel(Rect2(CENTRE.position.x, top, CENTRE.size.x, 420))
 	var h := Ui.heading("Anvil")
 	_place(h, Vector2(CENTRE.position.x + 22, top + 16))
 	_pristine_tag = _place(label("", 15, Ui.PRISTINE), Vector2(CENTRE.position.x + 200, top + 22)) as Label
 	_pristine_tag.size = Vector2(CENTRE.size.x - 222, 24)
 	_pristine_tag.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	var tile := 128
+	var tile := 112
 	for i in 3:
 		var t := PartTile.new("anvil", i, tile)
 		t.position = Vector2(cx - tile * 0.5, top + 54 + i * (tile + 10))
 		add_child(t)
 		_anvil_tiles.append(t)
 
-	_hint = _place(label("", 19, Cfg.TEXT), Vector2(CENTRE.position.x + 8, top + 478)) as Label
-	_hint.size = Vector2(CENTRE.size.x - 16, 48)
+	_hint = _place(label("", 19, Cfg.TEXT), Vector2(CENTRE.position.x + 64, top + 426)) as Label
+	_hint.size = Vector2(CENTRE.size.x - 128, 96)
 	_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	var meter := ChargeMeter.new()
@@ -268,6 +271,9 @@ func _build_centre() -> void:
 	add_child(_forge_btn)
 	_forge_btn.size = _forge_btn.custom_minimum_size
 	_forge_btn.set_base(Vector2(cx - _forge_btn.size.x * 0.5, top + 576))
+	# The hammer beside it, swinging onto it when it is pressed.
+	var hammer := ForgeHammer.new(_forge_btn)
+	add_child(hammer)
 	var odds_line := OddsLine.new()
 	odds_line.position = Vector2(CENTRE.position.x, top + 698)
 	# The bench sits right under the forge, so dragging parts is a short move; the bin
@@ -276,7 +282,7 @@ func _build_centre() -> void:
 	_bench.centre_x = cx
 	_bench.position = Vector2(CENTRE.position.x + 16, top + 734)
 	add_child(_bench)
-	_bench_tip = label("Bench: each move to or from it is a strike.", 14, Cfg.MUTED)
+	_bench_tip = label("Each bench move is a strike.", 14, Cfg.MUTED)
 	_bench_tip.size = Vector2(CENTRE.size.x, 20)
 	_bench_tip.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_place(_bench_tip, Vector2(CENTRE.position.x, top + 836))
@@ -285,7 +291,7 @@ func _build_centre() -> void:
 	_toast = _place(label("", 22, Cfg.BAD), Vector2(CENTRE.position.x, top + 828)) as Label
 	_toast.size = Vector2(CENTRE.size.x, 32)
 	_toast.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	var help := label("Click a part to strike it  ·  Drag parts to and from the bench\nSpace forge   Enter continue   M mute   F1 debug   F11 fullscreen", 14, Cfg.MUTED)
+	var help := label("Click: strike   Drag: bench   Space: forge\nEnter: next   M: mute   F1: debug   F11", 14, Cfg.MUTED)
 	help.size = Vector2(CENTRE.size.x, 40)
 	help.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_place(help, Vector2(CENTRE.position.x, CENTRE.end.y - 46))
@@ -294,11 +300,11 @@ func _build_centre() -> void:
 func _build_right() -> void:
 	_panel(RIGHT)
 	var x := RIGHT.position.x + 24
-	_place(Ui.heading("Chances", "For each part of a forge. Relics change them live; hover a line."), Vector2(x, RIGHT.position.y + 18))
-	_place(OddsPanel.new(), Vector2(x, RIGHT.position.y + 80))
-	_place(Ui.heading("Relics", "They change the rules. Hover one to read it."), Vector2(x, RIGHT.position.y + 360))
+	_place(Ui.heading("Chances", "Per part of a forge. Hover a line."), Vector2(x, RIGHT.position.y + 18))
+	_place(OddsPanel.new(), Vector2(x, RIGHT.position.y + 104))
+	_place(Ui.heading("Relics", "They change the rules. Hover one."), Vector2(x, RIGHT.position.y + 390))
 	_relic_row = HFlowContainer.new()
-	_relic_row.position = Vector2(x, RIGHT.position.y + 432)
+	_relic_row.position = Vector2(x, RIGHT.position.y + 476)
 	_relic_row.size = Vector2(RIGHT.size.x - 48, 60)
 	_relic_row.add_theme_constant_override("h_separation", 10)
 	add_child(_relic_row)
@@ -306,7 +312,7 @@ func _build_right() -> void:
 	var hall_btn := Button.new()
 	hall_btn.text = "Hall of Fame  (H)"
 	hall_btn.focus_mode = Control.FOCUS_NONE
-	hall_btn.add_theme_font_size_override("font_size", 20)
+	hall_btn.add_theme_font_size_override("font_size", Ui.fs(20))
 	hall_btn.size = Vector2(240, 48)
 	hall_btn.position = Vector2(x, RIGHT.end.y - 70)
 	hall_btn.pressed.connect(func() -> void: _hall.open())
@@ -577,7 +583,7 @@ func _unhandled_input(e: InputEvent) -> void:
 						_hall.open()
 			KEY_SPACE:
 				if not Game.shop_is_open and not Game.is_won and not Game.stage_done and not _fluke.visible and not _hall.visible:
-					Game.try_forge()
+					_forge_btn.smack()
 				get_viewport().set_input_as_handled()
 			KEY_ENTER, KEY_KP_ENTER:
 				if Game.stage_done:
@@ -637,7 +643,7 @@ class StageTrack extends Control:
 		var lines: Array = [{"text": ShelfData.text_of(top), "color": Cfg.TEXT}]
 		if top.get("pristine", false):
 			lines.append({"text": "Pristine: no bench or shop parts.", "color": TooltipCard.SUB})
-		return TooltipCard.build({"title": "Stage %d" % st, "color": Cfg.GOLD, "tag": "%s  ·  top of the pyramid" % state,
+		return TooltipCard.build({"title": "Stage %d" % st, "color": Cfg.GOLD, "tag": "%s  -  top of the pyramid" % state,
 			"sections": [lines, rows]})
 
 	func _process(_d: float) -> void:

@@ -51,7 +51,7 @@ static func label(text: String, fs: int, col: Color, width := 0.0, center := fal
 	l.fit_content = true
 	l.scroll_active = false
 	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	l.add_theme_font_size_override("normal_font_size", fs)
+	l.add_theme_font_size_override("normal_font_size", Ui.fs(fs))
 	l.add_theme_color_override("default_color", col)
 	if width > 0.0:
 		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART

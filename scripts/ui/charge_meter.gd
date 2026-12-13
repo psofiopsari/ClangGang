@@ -20,14 +20,14 @@ func _get_tooltip(_at: Vector2) -> String:
 
 func _draw() -> void:
 	var font := get_theme_default_font()
-	draw_string(font, Vector2(0, 22), "Free strikes", HORIZONTAL_ALIGNMENT_LEFT, -1, 20, Cfg.MUTED)
-	var x := 140.0
+	draw_string(font, Vector2(0, 22), "Strikes", HORIZONTAL_ALIGNMENT_LEFT, -1, Ui.fs(20), Cfg.MUTED)
+	var x := 110.0
 	for i in Game.max_charges():
 		var c := Vector2(x + i * 30 + 10, 15)
 		draw_circle(c, 10, Color("2a2a34"))
 		if i < Game.charges:
 			draw_circle(c, 8, Cfg.GOOD)
-	var bar := Rect2(140, 34, 200, 6)
+	var bar := Rect2(110, 34, 230, 6)
 	draw_rect(bar, Color("24242c"))
 	var k := 1.0 if Game.charges >= Game.max_charges() else Game.charge_progress / Game.refill_time()
 	draw_rect(Rect2(bar.position, Vector2(roundf(bar.size.x * k), bar.size.y)), Cfg.GOOD.darkened(0.25))

@@ -59,7 +59,7 @@ func _init() -> void:
 	b.text = "Play again   (Enter)"
 	b.focus_mode = Control.FOCUS_NONE
 	b.custom_minimum_size = Vector2(340, 76)
-	b.add_theme_font_size_override("font_size", 28)
+	b.add_theme_font_size_override("font_size", Ui.fs(28))
 	b.add_theme_color_override("font_color", Color("241504"))
 	b.add_theme_color_override("font_hover_color", Color("241504"))
 	b.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
@@ -96,12 +96,12 @@ func _show() -> void:
 		_title.text = "The forge goes cold"
 		_title.add_theme_color_override("font_color", Cfg.BAD)
 		_sub.text = "Out of forges on stage %d of %d, %d of %d slots filled" % [Game.stage, Stages.COUNT, Game.filled_count(), Game.shelf.size()]
-		_caption.text = "FORGES  ·  a lost run is not recorded"
+		_caption.text = "FORGES  -  a lost run is not recorded"
 	else:
 		_title.text = "The forge is mastered!"
 		_title.add_theme_color_override("font_color", Cfg.GOLD)
 		_sub.text = "All %d stages cleared" % Stages.COUNT
-		_caption.text = "FORGES  ·  fewer is better"
+		_caption.text = "FORGES  -  fewer is better"
 	var best_before: int = rec.get("best_before", 0)
 	if Game.lost:
 		_best.text = ""
@@ -122,7 +122,7 @@ func _show() -> void:
 		_rows.add_child(Main.label(str(s.forges), 20, Cfg.GOOD if under else Cfg.BAD))
 		_rows.add_child(Main.label(str(s.get("limit", 0)), 20, Cfg.MUTED))
 		_rows.add_child(Main.label("+%d" % s.bonus if s.bonus > 0 else "-", 20, Cfg.GOLD if s.bonus > 0 else Cfg.MUTED))
-	_foot.text = "Time %s  ·  Run #%d" % [Main.clock(Game.elapsed), Game.seed_value]
+	_foot.text = "Time %s  -  Run #%d" % [Main.clock(Game.elapsed), Game.seed_value]
 	visible = true
 	_t = 0.0
 	if Game.is_won:

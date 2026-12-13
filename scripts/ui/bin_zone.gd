@@ -52,8 +52,8 @@ func _draw() -> void:
 	var font := get_theme_default_font()
 	var t := "Sell %d" % _price if _hot else "Bin"
 	var fs := 15
-	var w := font.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
-	draw_string(font, Vector2(roundf(r.get_center().x - w * 0.5), r.end.y - 6), t, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(Cfg.GOLD if _hot else Cfg.MUTED, a))
+	var w := font.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, Ui.fs(fs)).x
+	draw_string(font, Vector2(roundf(r.get_center().x - w * 0.5), r.end.y - 6), t, HORIZONTAL_ALIGNMENT_LEFT, -1, Ui.fs(fs), Color(Cfg.GOLD if _hot else Cfg.MUTED, a))
 
 
 func _can_drop_data(_at: Vector2, data: Variant) -> bool:
