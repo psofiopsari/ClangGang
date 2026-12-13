@@ -14,6 +14,7 @@ var _fit_t := 10.0         # seconds since it started fitting (the pop)
 var _nudge_t := 10.0       # seconds since a held-back press (the hop)
 var _lift := 0.0           # eased 0..1 while it fits
 var _sky: ColorRect
+var _met_starts: Array[int] = []   # where each met requirement starts in the label's plain text
 
 const LIFT_PX := 6.0       # how far a fitting slot rises
 const LIFT_SCALE := 0.035  # and how much it grows
@@ -48,6 +49,7 @@ func _init(i: int, sz: Vector2) -> void:
 	_text.add_theme_constant_override("line_separation", -4)
 	_text.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_text)
+	_text.draw.connect(_strike_met)
 	# The window in the user's box shows the moving background (drawn behind the box art).
 	_sky = ColorRect.new()
 	_sky.show_behind_parent = true
@@ -91,10 +93,18 @@ func _process(delta: float) -> void:
 		return
 	var s: Dictionary = Game.shelf[index]
 	var t := Words.colorize(_fitting_text(s.text, s.def.get("met", []).size()))
-	# Head Start: the requirements already met, struck through in green.
+	# Head Start: the requirements already met, greyed out and struck through (the line is
+	# drawn by _strike_met, through the middle of the letters; the font's own sits too low).
+	_met_starts.clear()
+	var plain := Words.colorize(_fitting_text(s.text, s.def.get("met", []).size()))
+	var n := _plain_len(plain)
 	for c: Dictionary in s.def.get("met", []):
-		t += "\n[color=#5ee07a][s]%s[/s][/color]" % ShelfData.cond_text(c)
+		_met_starts.append(n + 1)
+		var ct := ShelfData.cond_text(c)
+		t += "\n[color=#55505f]%s[/color]" % ct
+		n += 1 + ct.length()
 	_text.text = t
+	_text.queue_redraw()
 	_text.add_theme_color_override("default_color", Cfg.TEXT)
 	_text.modulate.a = 0.55 if s.weapon != null else 1.0
 	_placed_t += delta
@@ -356,3 +366,36 @@ static func _lines_h(font: Font, s: String, w: float, fs: int) -> int:
 		else:
 			line = tryit
 	return lines
+
+
+## Length of BBCode text once the tags are gone.
+static func _plain_len(bb: String) -> int:
+	var re := RegEx.create_from_string("\\[[^\\]]*\\]")
+	return re.sub(bb, "", true).length()
+
+
+## A grey line exactly through the middle of each met requirement's letters.
+func _strike_met() -> void:
+	if _met_starts.is_empty():
+		return
+	var font := get_theme_default_font()
+	var fs := _text.get_theme_font_size("normal_font_size")
+	# Monogram's lower-case letters sit between the baseline and about 0.3 em above it.
+	var mid := font.get_ascent(fs) - fs * 0.125   # measured: the middle of the x-height
+	var done := {}
+	for start in _met_starts:
+		var first := _text.get_character_line(start)
+		if first < 0:
+			continue
+		var last := _text.get_line_count() - 1
+		var nxt := _met_starts.find(start) + 1
+		if nxt < _met_starts.size():
+			last = _text.get_character_line(_met_starts[nxt]) - 1
+		for line in range(first, last + 1):
+			if done.has(line):
+				continue
+			done[line] = true
+			var w := _text.get_line_width(line)
+			var y := roundf(_text.get_line_offset(line) + mid)
+			var x := roundf((_text.size.x - w) * 0.5)
+			_text.draw_rect(Rect2(x, y, roundf(w), 2), Color("55505f"))
