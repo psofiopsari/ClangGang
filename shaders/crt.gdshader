@@ -8,7 +8,7 @@ shader_type canvas_item;
 
 uniform sampler2D screen_tex : hint_screen_texture, filter_linear_mipmap, repeat_disable;
 
-uniform float curvature : hint_range(0.0, 0.2) = 0.06;        // how round the glass is
+uniform float curvature : hint_range(0.0, 0.2) = 0.0;         // how round the glass is
 uniform float corner_radius : hint_range(0.0, 0.1) = 0.035;   // rounded bezel corners
 uniform float scan_lines = 360.0;                             // 1080 / 3 = one per art row
 uniform float scan_strength : hint_range(0.0, 1.0) = 0.42;
