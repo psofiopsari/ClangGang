@@ -196,7 +196,6 @@ func _draw() -> void:
 	var fill := Ui.CARD_FILL_DONE if done else (Ui.CARD_FILL.lightened(0.04) if _hover else Ui.CARD_FILL)
 	var edge := Cfg.GOOD if fits else (Color("3a3848") if _hover else Color("2a2836"))
 	if art:
-		draw_rect(WINDOW, Ui.WELL)
 		Ui.draw_art(self, BOX_ART, Vector2.ZERO, Ui.ART_SCALE, Color(1, 1, 1, 0.6) if done else Color.WHITE)
 	else:
 		draw_style_box(Ui.style(fill, edge, Ui.RADIUS, 2 if fits else 1, 10), r)
@@ -220,10 +219,6 @@ func _draw() -> void:
 		draw_set_transform(col.get_center() * (1.0 - stamp), 0.0, Vector2(stamp, stamp))
 		PartDraw.draw_weapon(self, col, s.weapon)
 		draw_set_transform(Vector2.ZERO)
-		# A gold check badge.
-		var c := Vector2(well.end.x - 16, well.position.y + 16)
-		draw_circle(c, 11, Cfg.GOLD)
-		draw_polyline(PackedVector2Array([c + Vector2(-5, 0), c + Vector2(-1, 4), c + Vector2(5, -4)]), Color("1a1408"), 2.5, true)
 	elif not art:
 		var tile := minf(col.size.x, col.size.y / 3.0)
 		var y := col.position.y + (col.size.y - tile * 3.0) * 0.5
