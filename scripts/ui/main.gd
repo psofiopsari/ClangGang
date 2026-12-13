@@ -241,23 +241,16 @@ func _build_centre() -> void:
 	for i in captions.size():
 		var x := CENTRE.position.x + bw * i
 		var n := label("", 20, Cfg.GOLD if i == 0 else Cfg.TEXT)
-		n.position = Vector2(x, CENTRE.position.y + 14)
+		n.position = Vector2(x, CENTRE.position.y + 20)
 		n.size = Vector2(bw, 40)
 		n.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		add_child(n)
 		blocks.append(n)
 		var cap := label(captions[i], 13, Cfg.MUTED)
-		cap.position = Vector2(x, CENTRE.position.y + 58)
+		cap.position = Vector2(x, CENTRE.position.y + 50)
 		cap.size = Vector2(bw, 18)
 		cap.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		add_child(cap)
-		if i > 0:
-			var div := ColorRect.new()
-			div.color = Color("2a2836")
-			div.position = Vector2(x, CENTRE.position.y + 18)
-			div.size = Vector2(1, 60)
-			div.mouse_filter = Control.MOUSE_FILTER_IGNORE
-			add_child(div)
 	_gold = blocks[0]
 	_forges = blocks[1]
 	_stage_forges = blocks[2]
@@ -403,26 +396,16 @@ func _on_changed() -> void:
 			_pristine_icon.visible = _pristine_icon.texture != null
 			_pristine_tag.text = "PRISTINE" if _pristine_icon.visible else "◆ PRISTINE"
 			_pristine_tag.add_theme_color_override("font_color", Ui.PRISTINE)
-	var cost := Game.forge_cost()
 	if Game.wild_card_armed:
 		_hint.text = "Wild Card: click a part on the anvil to make it the wild shape."
 	elif Game.pitch_pending:
 		_hint.text = "Perfect Pitch: click a second glowing slot, or forge to skip."
 	elif Game.has_weapon() and not ShelfData.complete(Game.anvil):
 		_hint.text = "A spot is empty: drag a bench part in, or click it to forge a part there."
-	elif Game.has_weapon():
-		if not Game.fitting.is_empty():
-			_hint.text = "A slot glows: click it to place the weapon."
-		elif _needs_pristine():
-			_hint.text = "It matches a Pristine slot, but has a bench or shop part."
-		else:
-			_hint.text = "No slot fits. Strike parts, or forge again to sell it."
-	elif Game.free_forge:
-		_hint.text = "Weapon placed: your next forge is free."
-	elif Game.forge_short():
-		_hint.text = "You're short: forging takes your last %d gold." % Game.gold
 	else:
-		_hint.text = "Forge a weapon for %d gold." % cost
+		# The everyday hints are gone (user): the glow, the forge button and its price say it.
+		# Only moments that need an action you can't see keep a line (above).
+		_hint.text = ""
 
 
 func _needs_pristine() -> bool:
