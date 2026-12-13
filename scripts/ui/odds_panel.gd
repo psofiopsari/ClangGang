@@ -3,11 +3,13 @@ extends Control
 ## The live chances of one part of a forge, in three columns: rarity, shape, colour
 ## (the rare extras, wild shape, rainbow and double, are their own lines). Read from
 ## Game.mods() every redraw, so a relic's change shows the moment it is bought: a raised
-## chance is green with ▲, a shrunk one dimmer with ▼, and common shows "floor" once rarity
+## chance is green, a shrunk one dimmer, and common shows "floor" once rarity
 ## relics have pushed it down to Cfg.COMMON_FLOOR. Hover a line for the base chance and
 ## the chance of at least one in a forge of 3.
 
-const COL_W := 208.0
+const COL_W := 205.0                       # average, for the panel size
+const COL_X: Array[float] = [0.0, 204.0, 436.0]   # where each column starts
+const COL_WIDTH: Array[float] = [204.0, 232.0, 179.0]  # rarity, shape (has icons), colour
 const ROW := 36.0
 const TOP := 34.0
 const FS := 16
@@ -50,33 +52,42 @@ func _draw() -> void:
 	var font := get_theme_default_font()
 	var heads := ["Rarity", "Shape", "Colour"]
 	for i in 3:
-		draw_string(font, Vector2(i * COL_W, 20), heads[i], HORIZONTAL_ALIGNMENT_LEFT, -1, Ui.fs(16), Cfg.MUTED)
+		draw_string(font, Vector2(COL_X[i], 20), heads[i], HORIZONTAL_ALIGNMENT_LEFT, -1, Ui.fs(16), Cfg.MUTED)
 	var floor_hit := Chances.common_maxed(Game.mods())
 	for l: Array in _lines():
-		var x: float = l[0] * COL_W
+		var x: float = COL_X[l[0]]
 		var y: float = TOP + l[1] * ROW
-		var icon := Rect2(x, y + 4, 26, 26)
-		_icon(l[2], l[3], icon)
+		# Only shapes get an icon; rarity and colour lines are just their name in its colour.
+		var name_x := x
+		if l[2] in ["shape", "double"]:
+			_icon(l[2], l[3], Rect2(x, y + 4, 26, 26))
+			name_x = x + 32
 		var name_col := NEUTRAL
 		if l[2] == "rarity":
 			name_col = Cfg.RARITY_COLORS[l[3]] if l[3] > 0 else NEUTRAL
-		draw_string(font, Vector2(x + 32, y + 23), l[4], HORIZONTAL_ALIGNMENT_LEFT, COL_W - 92, Ui.fs(FS), name_col)
+		elif l[2] == "color" and l[3] != Cfg.Col.RAINBOW:
+			name_col = Cfg.PART_COLORS[l[3]]
+		if l[2] == "color" and l[3] == Cfg.Col.RAINBOW:
+			var lx := name_x
+			for k in l[4].length():
+				draw_string(font, Vector2(lx, y + 23), l[4][k], HORIZONTAL_ALIGNMENT_LEFT, -1, Ui.fs(FS), Words.RAINBOW[k % Words.RAINBOW.size()])
+				lx += font.get_string_size(l[4][k], HORIZONTAL_ALIGNMENT_LEFT, -1, Ui.fs(FS)).x
+		else:
+			draw_string(font, Vector2(name_x, y + 23), l[4], HORIZONTAL_ALIGNMENT_LEFT, -1, Ui.fs(FS), name_col)
 		var now: float = l[5]
 		var base: float = l[6]
-		var txt := "%.1f%%" % (now * 100.0) if now >= 0.001 else Odds.pct(now)
+		var txt := "%.2f%%" % (now * 100.0) if now >= 0.0001 else Odds.pct(now)
 		var col := Cfg.TEXT
-		var mark := ""
 		if now > base + 1e-9:
 			col = Cfg.GOOD
-			mark = "▲"
+
 		elif now < base - 1e-9:
 			col = Color(Cfg.TEXT, 0.55)
-			mark = "▼"
-		var right := x + COL_W - 14
+
+		# No arrows: green = raised, dim = lowered. A gap before the next column.
+		var right := x + COL_WIDTH[l[0]] - 14
 		var w := font.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, Ui.fs(FS)).x
 		draw_string(font, Vector2(roundf(right - w), y + 23), txt, HORIZONTAL_ALIGNMENT_LEFT, -1, Ui.fs(FS), col)
-		if mark != "":
-			draw_string(font, Vector2(right + 3, y + 22), mark, HORIZONTAL_ALIGNMENT_LEFT, -1, Ui.fs(11), col)
 		if l[2] == "rarity" and l[3] == 0 and floor_hit:
 			draw_string(font, Vector2(x + 36, y + 36), "floor", HORIZONTAL_ALIGNMENT_LEFT, -1, Ui.fs(12), Cfg.BAD)
 
@@ -98,7 +109,7 @@ func _icon(kind: String, i: int, r: Rect2) -> void:
 
 func _get_tooltip(at: Vector2) -> String:
 	for l: Array in _lines():
-		var rect := Rect2(l[0] * COL_W, TOP + l[1] * ROW, COL_W - 8, ROW)
+		var rect := Rect2(COL_X[l[0]], TOP + l[1] * ROW, COL_WIDTH[l[0]], ROW)
 		if not rect.has_point(at):
 			continue
 		var now: float = l[5]
