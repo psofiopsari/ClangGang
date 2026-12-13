@@ -5,9 +5,10 @@ extends Control
 ## Overlays: shop, stage cleared, win, debug (F1).
 
 const SCREEN := Vector2(1920, 1080)
-const LEFT := Rect2(24, 24, 663, 1032)
-const CENTRE := Rect2(712, 24, 495, 1032)
-const RIGHT := Rect2(1233, 24, 663, 1032)
+# A 16-art-pixel grid at 3x (the user's border art): 24 + 672 + 24 + 480 + 24 + 672 + 24 = 1920.
+const LEFT := Rect2(24, 12, 672, 1056)
+const CENTRE := Rect2(720, 12, 480, 1056)
+const RIGHT := Rect2(1224, 12, 672, 1056)
 
 var _gold: Label
 var _forges: Label
@@ -21,6 +22,7 @@ var _toast_t := 0.0
 var _stage_title: Label
 var _filled: Label
 var _pristine_tag: Label
+var _pristine_icon: TextureRect
 var _anvil_tiles: Array[PartTile] = []
 var _bench: BenchRow
 var _bench_tip: Label
@@ -143,12 +145,23 @@ func _place(c: Control, p: Vector2) -> Control:
 	return c
 
 
-func _panel(r: Rect2) -> Panel:
+func _panel(r: Rect2, art := "") -> Panel:
 	var p := Panel.new()
 	p.position = r.position
 	p.size = r.size
 	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	p.add_theme_stylebox_override("panel", Ui.panel_style())
+	var tex := Ui.art(art) if art != "" else null
+	if tex != null:
+		# The user's border, at exactly 3x (its size times 3 is the panel's size).
+		p.add_theme_stylebox_override("panel", StyleBoxEmpty.new())
+		var tr := TextureRect.new()
+		tr.texture = tex
+		tr.size = tex.get_size() * Ui.ART_SCALE
+		tr.stretch_mode = TextureRect.STRETCH_SCALE
+		tr.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		p.add_child(tr)
+	else:
+		p.add_theme_stylebox_override("panel", Ui.panel_style())
 	add_child(p)
 	return p
 
@@ -177,7 +190,7 @@ func _build_background() -> void:
 
 
 func _build_shelf() -> void:
-	_panel(LEFT)
+	_panel(LEFT, "side_panel_224x352")
 	_stage_title = _place(label("", 30, Cfg.GOLD), LEFT.position + Vector2(24, 16)) as Label
 	_filled = _place(label("", 18, Cfg.MUTED), LEFT.position + Vector2(470, 26)) as Label
 	_filled.size = Vector2(170, 24)
@@ -195,8 +208,9 @@ func _build_slots() -> void:
 		_shelf_box.remove_child(c)
 		c.queue_free()
 	_shelf_slots.clear()
-	var sz := Vector2(195, 291)
-	var gap := 15.0
+	var sz := Vector2(192, 288)     # 64 x 96 art at 3x
+	var gap := 24.0
+	var row_gap := 12.0
 	var y := 0.0
 	for row: Array in ShelfData.rows(Game.shelf.size()):
 		var w := row.size() * sz.x + (row.size() - 1) * gap
@@ -207,13 +221,13 @@ func _build_slots() -> void:
 			_shelf_box.add_child(s)
 			_shelf_slots.append(s)
 			x += sz.x + gap
-		y += sz.y + gap
+		y += sz.y + row_gap
 
 
 func _build_centre() -> void:
 	var cx := CENTRE.get_center().x
 	# Stats bar: five blocks, number over caption.
-	var bar := _panel(Rect2(CENTRE.position, Vector2(CENTRE.size.x, 96)))
+	var bar := _panel(Rect2(CENTRE.position, Vector2(CENTRE.size.x, 96)), "top_of_anvil_160x32")
 	bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var blocks: Array[Label] = []
 	var captions := ["GOLD", "FORGES", "LEFT", "TIME", "SHOP"]
@@ -246,39 +260,48 @@ func _build_centre() -> void:
 
 	# The anvil.
 	var top := CENTRE.position.y + 112
-	_anvil_panel = _panel(Rect2(CENTRE.position.x, top, CENTRE.size.x, 420))
+	_anvil_panel = _panel(Rect2(CENTRE.position.x, top, CENTRE.size.x, 432), "anvil_panel_160x144")
 	var h := Ui.heading("Anvil")
 	_place(h, Vector2(CENTRE.position.x + 22, top + 16))
 	_pristine_tag = _place(label("", 15, Ui.PRISTINE), Vector2(CENTRE.position.x + 200, top + 22)) as Label
 	_pristine_tag.size = Vector2(CENTRE.size.x - 222, 24)
 	_pristine_tag.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	var tile := 111
+	# The user's Pristine icon at 2x, just left of the word.
+	_pristine_icon = TextureRect.new()
+	_pristine_icon.texture = Ui.art("pristine_icon_16")
+	_pristine_icon.size = Vector2(32, 32)
+	_pristine_icon.stretch_mode = TextureRect.STRETCH_SCALE
+	_pristine_icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_pristine_icon.position = Vector2(CENTRE.end.x - 22 - 96 - 40, top + 18)
+	_pristine_icon.visible = false
+	add_child(_pristine_icon)
+	var tile := 96
 	for i in 3:
 		var t := PartTile.new("anvil", i, tile)
-		t.position = Vector2(roundf(cx - tile * 0.5), top + 54 + i * (tile + 9))
+		t.position = Vector2(roundf(cx - tile * 0.5), top + 48 + i * (tile + 24))
 		add_child(t)
 		_anvil_tiles.append(t)
 
-	_hint = _place(label("", 19, Cfg.TEXT), Vector2(CENTRE.position.x + 64, top + 426)) as Label
+	_hint = _place(label("", 19, Cfg.TEXT), Vector2(CENTRE.position.x + 64, top + 440)) as Label
 	_hint.size = Vector2(CENTRE.size.x - 128, 96)
 	_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	var meter := ChargeMeter.new()
 	_meter = meter
-	meter.position = Vector2(cx - 170, top + 526)
+	meter.position = Vector2(cx - 170, top + 536)
 	add_child(meter)
 	_forge_btn = ForgeButton.new()
 	add_child(_forge_btn)
 	_forge_btn.size = _forge_btn.custom_minimum_size
-	_forge_btn.set_base(Vector2(roundf(cx - _forge_btn.size.x * 0.5), top + 576))
+	_forge_btn.set_base(Vector2(roundf(cx - _forge_btn.size.x * 0.5), top + 584))
 	# The hammer beside it, swinging onto it when it is pressed.
 	var hammer := ForgeHammer.new(_forge_btn)
 	add_child(hammer)
 	var odds_line := OddsLine.new()
-	odds_line.position = Vector2(CENTRE.position.x, top + 698)
+	odds_line.position = Vector2(CENTRE.position.x, top + 706)
 	# The bench sits right under the forge, so dragging parts is a short move; the bin
 	# appears at its end while a bench part is dragged.
-	_bench = BenchRow.new(96, CENTRE.size.x - 32)
+	_bench = BenchRow.new(96, CENTRE.size.x)
 	_bench.centre_x = cx
 	_bench.position = Vector2(CENTRE.position.x + 16, top + 744)
 	add_child(_bench)
@@ -298,7 +321,7 @@ func _build_centre() -> void:
 
 
 func _build_right() -> void:
-	_panel(RIGHT)
+	_panel(RIGHT, "side_panel_224x352")
 	var x := RIGHT.position.x + 24
 	_place(Ui.heading("Chances", "Per part of a forge. Hover a line."), Vector2(x, RIGHT.position.y + 18))
 	_place(OddsPanel.new(), Vector2(x, RIGHT.position.y + 104))
@@ -317,7 +340,7 @@ func _build_right() -> void:
 	hall_btn.position = Vector2(x, RIGHT.end.y - 70)
 	hall_btn.pressed.connect(func() -> void: _hall.open())
 	add_child(hall_btn)
-	_seed = _place(label("", 14, Cfg.MUTED), Vector2(RIGHT.end.x - 160, RIGHT.end.y - 34)) as Label
+	_seed = _place(label("", 14, Cfg.MUTED), Vector2(RIGHT.end.x - 172, RIGHT.end.y - 50)) as Label
 	_seed.size = Vector2(140, 20)
 	_seed.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 
@@ -365,12 +388,14 @@ func _on_changed() -> void:
 	_seed.text = "Run #%d" % Game.seed_value
 	_filled.text = "%d / %d filled" % [Game.filled_count(), Game.shelf.size()]
 	_pristine_tag.text = ""
+	_pristine_icon.visible = false
 	if Game.has_weapon() and not ShelfData.complete(Game.anvil):
 		_pristine_tag.text = "Missing a part"
 		_pristine_tag.add_theme_color_override("font_color", Cfg.BAD)
 	elif Game.has_weapon():
 		if ShelfData.pristine(Game.anvil):
-			_pristine_tag.text = "◆ PRISTINE"
+			_pristine_icon.visible = _pristine_icon.texture != null
+			_pristine_tag.text = "PRISTINE" if _pristine_icon.visible else "◆ PRISTINE"
 			_pristine_tag.add_theme_color_override("font_color", Ui.PRISTINE)
 		else:
 			_pristine_tag.text = "Not pristine: bench or shop part"

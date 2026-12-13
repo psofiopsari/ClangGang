@@ -22,7 +22,13 @@ func _draw() -> void:
 	var font := get_theme_default_font()
 	draw_string(font, Vector2(0, 22), "Strikes", HORIZONTAL_ALIGNMENT_LEFT, -1, Ui.fs(20), Cfg.MUTED)
 	var x := 110.0
+	var icon := Ui.art("strike_icon_16") != null
 	for i in Game.max_charges():
+		if icon:
+			# The user's strike icon at 2x; a used charge is a dark silhouette.
+			var m := Color.WHITE if i < Game.charges else Color(0.16, 0.15, 0.2, 1)
+			Ui.draw_art(self, "strike_icon_16", Vector2(x + i * 38, 0), Ui.ICON_SCALE, m)
+			continue
 		var c := Vector2(x + i * 30 + 10, 15)
 		draw_circle(c, 10, Color("2a2a34"))
 		if i < Game.charges:

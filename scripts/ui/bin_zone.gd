@@ -35,6 +35,14 @@ func _draw() -> void:
 	if _show <= 0.0:
 		return
 	var a := _show
+	# The user's art: the bench tile border with the 16 px bin icon at 3x in the middle.
+	if Ui.art("bin_icon_16") != null:
+		Ui.draw_art(self, "bench_tile_32x32", Vector2.ZERO, Ui.ART_SCALE, Color(1, 1, 1, a))
+		var ic := Color(1, 0.55, 0.55, a) if _hot else Color(1, 1, 1, a)
+		Ui.draw_art(self, "bin_icon_16", Vector2(24, 24 - (6 if _hot else 0)), Ui.ART_SCALE, ic)
+		if _hot:
+			Ui.text_px(self, size.x * 0.5, size.y + 26, "Sell %d" % _price, 32, Color(Cfg.GOLD, a))
+		return
 	var r := Rect2(Vector2.ZERO, size).grow(-4)
 	var line := Cfg.BAD if _hot else Color("6a6478")
 	draw_rect(r, Color(0.42, 0.08, 0.08, 0.35 * a) if _hot else Color(0.1, 0.1, 0.13, 0.9 * a))

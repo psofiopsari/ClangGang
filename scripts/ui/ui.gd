@@ -153,3 +153,33 @@ static func fs(old: float) -> int:
 	if old <= 34.0:
 		return 48
 	return 16 * maxi(4, roundi(old * 1.6 / 16.0))
+
+
+# --- The user's border art (art/borders/<name>.png), drawn at a whole scale ---------
+const ART_SCALE := 3          # border art: one art pixel = 3 screen pixels, like the anvil shapes
+const ICON_SCALE := 2         # 16 px icons sit beside 32 px text, whose pixels are 2 px
+static var _art := {}
+
+## The texture art/borders/<name>.png, or null when the file is missing.
+static func art(name: String) -> Texture2D:
+	if _art.has(name):
+		return _art[name]
+	var path := "res://art/borders/%s.png" % name
+	var t: Texture2D = null
+	if ResourceLoader.exists(path):
+		t = load(path) as Texture2D
+	elif FileAccess.file_exists(path):
+		var img := Image.load_from_file(ProjectSettings.globalize_path(path))
+		if img != null:
+			t = ImageTexture.create_from_image(img)
+	_art[name] = t
+	return t
+
+
+## Draws a border or icon at `pos` (top left), at a whole-number scale. False if missing.
+static func draw_art(ci: CanvasItem, name: String, pos: Vector2, scale := ART_SCALE, mod := Color.WHITE) -> bool:
+	var t := art(name)
+	if t == null:
+		return false
+	ci.draw_texture_rect(t, Rect2(pos.round(), t.get_size() * scale), false, mod)
+	return true

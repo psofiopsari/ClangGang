@@ -20,9 +20,11 @@ const POP_TIME := 0.35
 const NUDGE_TIME := 0.32
 const NUDGE_PX := 10.0
 
-const TEXT_H := 105
+const TEXT_H := 96    # ends above the box art's window (screen y 105)
 const WELL_Y := 117
 const WELL_H := 117
+const BOX_ART := "pyramid_box_a_64x96"
+const WINDOW := Rect2(27, 108, 138, 138)   # the art's see-through window (art 9..54, 36..81)
 
 
 func _init(i: int, sz: Vector2) -> void:
@@ -41,7 +43,7 @@ func _init(i: int, sz: Vector2) -> void:
 	_text.position = Vector2(12, 9)
 	_text.size = Vector2(sz.x - 24, TEXT_H)
 	_text.add_theme_font_size_override("normal_font_size", Ui.fs(18))
-	_text.add_theme_constant_override("line_separation", -2)
+	_text.add_theme_constant_override("line_separation", -4)
 	_text.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_text)
 	Game.placed.connect(_on_placed)
@@ -153,8 +155,12 @@ func _draw_pay(well: Rect2, done: bool) -> void:
 		return
 	var a := 0.4 if done else 1.0
 	var c := Vector2(well.position.x + 16, well.position.y + 16)
-	draw_circle(c, 7, Color(Cfg.GOLD, a))
-	draw_circle(c, 4, Color(Cfg.GOLD.darkened(0.35), a))
+	# The user's 16 px coin at 2x; else a drawn one.
+	if not Ui.draw_art(self, "coin_icon_16", c - Vector2(14, 14), Ui.ICON_SCALE, Color(1, 1, 1, a)):
+		draw_circle(c, 7, Color(Cfg.GOLD, a))
+		draw_circle(c, 4, Color(Cfg.GOLD.darkened(0.35), a))
+	else:
+		c.x += 6
 	var font := get_theme_default_font()
 	draw_string_outline(font, c + Vector2(11, 6), str(pay), HORIZONTAL_ALIGNMENT_LEFT, -1, Ui.fs(17), 4, Color(0, 0, 0, 0.8 * a))
 	draw_string(font, c + Vector2(11, 6), str(pay), HORIZONTAL_ALIGNMENT_LEFT, -1, Ui.fs(17), Color(Cfg.GOLD, a))
@@ -185,20 +191,27 @@ func _draw() -> void:
 		for i in depth:
 			var k := 1.0 - float(i) / depth
 			draw_style_box(Ui.style(Color(0, 0, 0, 0), Color(Cfg.GOOD, (0.16 + 0.22 * pulse + 0.35 * flare) * k * k), Ui.RADIUS + i, 1), r.grow(i + 1))
-	# The card.
+	# The card: the user's box art at 3x when it exists (its window shows the well).
+	var art := Ui.art(BOX_ART) != null
 	var fill := Ui.CARD_FILL_DONE if done else (Ui.CARD_FILL.lightened(0.04) if _hover else Ui.CARD_FILL)
 	var edge := Cfg.GOOD if fits else (Color("3a3848") if _hover else Color("2a2836"))
-	draw_style_box(Ui.style(fill, edge, Ui.RADIUS, 2 if fits else 1, 10), r)
-	# Accent along the top: how hard it is (gold when filled).
-	var accent := Cfg.GOLD if done else dc
-	var acc := Ui.style(Color(0, 0, 0, 0), Color(accent, 0.9), Ui.RADIUS, 0)
-	acc.border_width_top = 3
-	draw_style_box(acc, r)
+	if art:
+		draw_rect(WINDOW, Ui.WELL)
+		Ui.draw_art(self, BOX_ART, Vector2.ZERO, Ui.ART_SCALE, Color(1, 1, 1, 0.6) if done else Color.WHITE)
+	else:
+		draw_style_box(Ui.style(fill, edge, Ui.RADIUS, 2 if fits else 1, 10), r)
+		# Accent along the top: how hard it is (gold when filled).
+		var accent := Cfg.GOLD if done else dc
+		var acc := Ui.style(Color(0, 0, 0, 0), Color(accent, 0.9), Ui.RADIUS, 0)
+		acc.border_width_top = 3
+		draw_style_box(acc, r)
 
 	# The well holding the weapon.
-	var well := Rect2(12, WELL_Y, size.x - 24, WELL_H)
-	draw_style_box(Ui.style(Ui.WELL, Color("24222e"), 8, 1), well)
-	var col := Rect2(well.get_center().x - 16.5, well.position.y + 9, 33, 99)   # 3 cells of 33 (11 art px)
+	var well := WINDOW if art else Rect2(12, WELL_Y, size.x - 24, WELL_H)
+	if not art:
+		draw_style_box(Ui.style(Ui.WELL, Color("24222e"), 8, 1), well)
+	# 3 cells: in the art's window 44 px each (the small 16 px shapes at 2x).
+	var col := Rect2(well.get_center().x - 22, well.position.y + 3, 44, 132) if art else Rect2(well.get_center().x - 16.5, well.position.y + 9, 33, 99)
 	if done:
 		var stamp := 1.0
 		if _placed_t < 0.25:
@@ -211,7 +224,7 @@ func _draw() -> void:
 		var c := Vector2(well.end.x - 16, well.position.y + 16)
 		draw_circle(c, 11, Cfg.GOLD)
 		draw_polyline(PackedVector2Array([c + Vector2(-5, 0), c + Vector2(-1, 4), c + Vector2(5, -4)]), Color("1a1408"), 2.5, true)
-	else:
+	elif not art:
 		var tile := minf(col.size.x, col.size.y / 3.0)
 		var y := col.position.y + (col.size.y - tile * 3.0) * 0.5
 		for i in 3:
@@ -221,11 +234,17 @@ func _draw() -> void:
 	_draw_pay(well, done)
 	if _pristine():
 		var pc := Ui.PRISTINE if not done else Color(Ui.PRISTINE, 0.45)
-		Ui.pill(self, Vector2(size.x * 0.5, 1), "◆ PRISTINE", 12, Color("0b1a20"), pc)
+		# The user's Pristine icon at 2x, sitting on the top edge; else the old pill.
+		if not Ui.draw_art(self, "pristine_icon_16", Vector2(size.x * 0.5 - 16, -14), Ui.ICON_SCALE, Color(1, 1, 1, 0.45) if done else Color.WHITE):
+			Ui.pill(self, Vector2(size.x * 0.5, 1), "◆ PRISTINE", 12, Color("0b1a20"), pc)
 
 	# The chance: big, coloured by difficulty, with "1 in N" under it.
 	var big := Odds.pct(s.odds)
 	# Small on purpose (Monogram 32 and 16, crisp): the slot text above gets the room.
+	if art:
+		# The art's bottom band (art rows 83-92) holds one line; "1 in N" is in the tooltip.
+		Ui.text_px(self, size.x * 0.5, 274, big, 32, Color(dc, 0.5) if done else dc)
+		return
 	Ui.text_px(self, size.x * 0.5, WELL_Y + WELL_H + 26, big, 32, Color(dc, 0.5) if done else dc)
 	var sub := Game.odds_text(s.odds).replace("about ", "").replace(" per forge", "")
 	Ui.text_px(self, size.x * 0.5, WELL_Y + WELL_H + 44, sub, 16, Cfg.MUTED)
