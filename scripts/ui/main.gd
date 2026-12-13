@@ -307,17 +307,17 @@ func _build_centre() -> void:
 	odds_line.position = Vector2(CENTRE.position.x, top + 706)
 	# The bench sits right under the forge, so dragging parts is a short move; the bin
 	# appears at its end while a bench part is dragged.
-	_bench = BenchRow.new(96, CENTRE.size.x)
+	_bench = BenchRow.new(96, 522.0)   # borders reach from the left panel gap to the right one
 	_bench.centre_x = cx
-	_bench.position = Vector2(CENTRE.position.x + 16, top + 744)
+	_bench.position = Vector2(CENTRE.position.x + 16, top + 750)
 	add_child(_bench)
 	_bench_tip = label("Each bench move is a strike.", 14, Cfg.MUTED)
 	_bench_tip.size = Vector2(CENTRE.size.x, 20)
 	_bench_tip.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_place(_bench_tip, Vector2(CENTRE.position.x, top + 850))
+	_place(_bench_tip, Vector2(CENTRE.position.x, top + 870))
 	odds_line.size = Vector2(CENTRE.size.x, 22)
 	add_child(odds_line)
-	_toast = _place(label("", 22, Cfg.BAD), Vector2(CENTRE.position.x, top + 844)) as Label
+	_toast = _place(label("", 22, Cfg.BAD), Vector2(CENTRE.position.x, top + 866)) as Label
 	_toast.size = Vector2(CENTRE.size.x, 32)
 	_toast.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	var help := label("Click: strike   Drag: bench   Space: forge\nEnter: next   M: mute   F1: debug   F11", 14, Cfg.MUTED)

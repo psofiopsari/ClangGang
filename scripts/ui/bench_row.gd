@@ -4,7 +4,10 @@ extends HBoxContainer
 ## dragged). Used under the forge and inside the shop, so the bench and bin work there too.
 ## Tiles shrink to fit `max_width` when relics add slots.
 
-const GAP := 24          # 8 art pixels at 3x
+const BORDER_PX := 126   # the user's 42x42 bench border at 3x, centred on each tile
+const GAP := 24          # between tiles when the border art is missing
+const BORDER_GAP := 6    # between two borders (2 art pixels)
+var gap := GAP
 var tile_px := 96
 var max_width := 480.0
 var tiles: Array[PartTile] = []
@@ -14,7 +17,6 @@ var centre_x := -1.0      # set: the row keeps itself centred on this x (free pl
 func _init(px: int = 96, width: float = 480.0) -> void:
 	tile_px = px
 	max_width = width
-	add_theme_constant_override("separation", GAP)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 
 
@@ -31,13 +33,19 @@ func rebuild() -> void:
 		c.queue_free()
 	tiles.clear()
 	var n := Game.bench.size() + 1   # + the bin
-	var px := mini(tile_px, int((max_width - GAP * (n - 1)) / n))
+	var px := tile_px
+	# With the border art, tiles sit far enough apart for their 126 px borders.
+	gap = (BORDER_PX - px + BORDER_GAP) if Ui.art("bench_tile_42x42") != null else GAP
+	px = mini(px, int((max_width - gap * (n - 1)) / n))
+	if Ui.art("bench_tile_42x42") != null:
+		gap = BORDER_PX - px + BORDER_GAP
+	add_theme_constant_override("separation", gap)
 	for i in Game.bench.size():
 		var t := PartTile.new("bench", i, px)
 		add_child(t)
 		tiles.append(t)
 	add_child(BinZone.new(px))
-	size = Vector2(n * px + GAP * (n - 1), px)
+	size = Vector2(n * px + gap * (n - 1), px)
 	custom_minimum_size = size
 	if centre_x >= 0.0:
 		position.x = roundf(centre_x - size.x * 0.5)

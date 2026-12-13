@@ -103,7 +103,7 @@ func _draw() -> void:
 		PartDraw._frame(self, r, Color("26262f"), 2)
 		return
 	# Bench: the user's tile border at 3x under the part (an empty tile is just the border).
-	if role == "bench" and Ui.draw_art(self, "bench_tile_32x32", off) and p == null:
+	if role == "bench" and Ui.draw_art(self, "bench_tile_42x42", off + Vector2.ONE * roundf((size.x - BenchRow.BORDER_PX) * 0.5)) and p == null:
 		return
 	var ps := _pop_scale()
 	if _pop_t >= 0.0 and _pop_t < POP_GROW:
