@@ -3,7 +3,7 @@ extends Control
 ## The live chances of one part of a forge, in three columns: rarity, shape, colour
 ## (the rare extras, wild shape, rainbow and double, are their own lines). Read from
 ## Game.mods() every redraw, so a relic's change shows the moment it is bought: a raised
-## chance is green, a shrunk one dimmer, and common shows "floor" once rarity
+## chance is green, a shrunk one red, and common shows "floor" once rarity
 ## relics have pushed it down to Cfg.COMMON_FLOOR. Hover a line for the base chance and
 ## the chance of at least one in a forge of 3.
 
@@ -82,7 +82,7 @@ func _draw() -> void:
 			col = Cfg.GOOD
 
 		elif now < base - 1e-9:
-			col = Color(Cfg.TEXT, 0.55)
+			col = Cfg.BAD   # lower than its starting chance
 
 		# No arrows: green = raised, dim = lowered. A gap before the next column.
 		var right := x + COL_WIDTH[l[0]] - 14
