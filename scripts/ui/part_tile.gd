@@ -23,7 +23,9 @@ func _init(r: String = "preview", i: int = 0, px: int = 128, p: Part = null) -> 
 	size = Vector2(px, px)
 	tooltip_text = " "
 	mouse_filter = Control.MOUSE_FILTER_IGNORE if r == "preview" else Control.MOUSE_FILTER_STOP
-	mouse_entered.connect(func() -> void: _hover = true)
+	mouse_entered.connect(func() -> void:
+		_hover = true
+		_hover_t = 0.0)
 	mouse_exited.connect(func() -> void: _hover = false)
 	if r == "anvil":
 		Game.forged.connect(func(_w: Array) -> void: pop(index * POP_STAGGER))
@@ -38,6 +40,8 @@ const POP_SETTLE := 0.2      # overshoot -> 1
 const POP_OVER := 1.22
 const POP_STAGGER := 0.07    # top part first, then the next ones
 const POP_FLASH := 0.22
+const HOVER_SHAKE := 0.3    # a hovered part shakes this long
+var _hover_t := 10.0
 var _pop_t := 10.0
 
 
@@ -77,6 +81,8 @@ func _process(delta: float) -> void:
 		_shake = maxf(0.0, _shake - delta)
 	if _pop_t < 10.0:
 		_pop_t += delta
+	if _hover_t < HOVER_SHAKE:
+		_hover_t += delta
 	queue_redraw()  # rainbow and legendary parts animate
 
 
@@ -84,6 +90,12 @@ func _draw() -> void:
 	var off := Vector2.ZERO
 	if _shake > 0.0:
 		off.x = roundf(sin(_shake * 70.0) * 8.0 * _shake / 0.3)
+	if _hover_t < HOVER_SHAKE and part() != null and not Game.shop_is_open:
+		# Hovered: a slight shake, one art pixel each way, dying out.
+		var pk := ShapeArt.pick(size.x)
+		var px := float(pk[1]) if not pk.is_empty() else 2.0
+		var steps := [1, -1, 1, -1, 0, 0]   # 50 ms each, whole art pixels
+		off.x += px * steps[mini(int(_hover_t / 0.05), steps.size() - 1)]
 	var r := Rect2(off, size)
 	var p := part()
 	if role == "anvil" and not Game.has_weapon():
@@ -98,8 +110,6 @@ func _draw() -> void:
 		draw_rect(r, Color(1, 1, 1, 0.45 * (1.0 - _pop_t / POP_FLASH)))
 	if p != null and size.x >= CHANCE_MIN_SIZE and ps > 0.0:
 		_draw_chance(r, Odds.notable_chance(p, Game.mods()))
-	if _hover and role in ["anvil", "bench"] and not Game.shop_is_open:
-		PartDraw._frame(self, r.grow(-6), Color(1, 1, 1, 0.35), 2)
 
 
 ## Tiles at least this big write the part's chance to roll along their bottom edge.

@@ -57,6 +57,13 @@ static func pill(ci: CanvasItem, c: Vector2, text: String, fs: int, fg: Color, b
 
 
 ## Centred text at baseline y.
+## Like text_c, at an exact pixel size (no Ui.fs step).
+static func text_px(ci: CanvasItem, x: float, y: float, text: String, px: int, col: Color) -> void:
+	var font := ThemeDB.fallback_font
+	var w := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x
+	ci.draw_string(font, Vector2(roundf(x - w * 0.5), roundf(y)), text, HORIZONTAL_ALIGNMENT_LEFT, -1, px, col)
+
+
 static func text_c(ci: CanvasItem, x: float, y: float, text: String, fs: int, col: Color, outline := 0) -> void:
 	var font := ThemeDB.fallback_font
 	var w := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, Ui.fs(fs)).x

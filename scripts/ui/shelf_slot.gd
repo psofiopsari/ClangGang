@@ -20,8 +20,8 @@ const POP_TIME := 0.35
 const NUDGE_TIME := 0.32
 const NUDGE_PX := 10.0
 
-const TEXT_H := 98
-const WELL_Y := 110
+const TEXT_H := 104
+const WELL_Y := 118
 const WELL_H := 118
 
 
@@ -225,9 +225,10 @@ func _draw() -> void:
 
 	# The chance: big, coloured by difficulty, with "1 in N" under it.
 	var big := Odds.pct(s.odds)
-	Ui.text_c(self, size.x * 0.5, WELL_Y + WELL_H + 30, big, 24, Color(dc, 0.5) if done else dc)
+	# Small on purpose (Monogram 32 and 16, crisp): the slot text above gets the room.
+	Ui.text_px(self, size.x * 0.5, WELL_Y + WELL_H + 26, big, 32, Color(dc, 0.5) if done else dc)
 	var sub := Game.odds_text(s.odds).replace("about ", "").replace(" per forge", "")
-	Ui.text_c(self, size.x * 0.5, WELL_Y + WELL_H + 52, sub, 14, Cfg.MUTED)
+	Ui.text_px(self, size.x * 0.5, WELL_Y + WELL_H + 44, sub, 16, Cfg.MUTED)
 
 
 ## A fitting slot pops up (overshoot), then stays raised and a touch bigger while it
