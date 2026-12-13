@@ -5,9 +5,9 @@ extends Control
 ## Overlays: shop, stage cleared, win, debug (F1).
 
 const SCREEN := Vector2(1920, 1080)
-const LEFT := Rect2(24, 24, 664, 1032)
-const CENTRE := Rect2(712, 24, 496, 1032)
-const RIGHT := Rect2(1232, 24, 664, 1032)
+const LEFT := Rect2(24, 24, 663, 1032)
+const CENTRE := Rect2(712, 24, 495, 1032)
+const RIGHT := Rect2(1233, 24, 663, 1032)
 
 var _gold: Label
 var _forges: Label
@@ -195,8 +195,8 @@ func _build_slots() -> void:
 		_shelf_box.remove_child(c)
 		c.queue_free()
 	_shelf_slots.clear()
-	var sz := Vector2(196, 290)
-	var gap := 14.0
+	var sz := Vector2(195, 291)
+	var gap := 15.0
 	var y := 0.0
 	for row: Array in ShelfData.rows(Game.shelf.size()):
 		var w := row.size() * sz.x + (row.size() - 1) * gap
@@ -252,10 +252,10 @@ func _build_centre() -> void:
 	_pristine_tag = _place(label("", 15, Ui.PRISTINE), Vector2(CENTRE.position.x + 200, top + 22)) as Label
 	_pristine_tag.size = Vector2(CENTRE.size.x - 222, 24)
 	_pristine_tag.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	var tile := 112
+	var tile := 111
 	for i in 3:
 		var t := PartTile.new("anvil", i, tile)
-		t.position = Vector2(cx - tile * 0.5, top + 54 + i * (tile + 10))
+		t.position = Vector2(roundf(cx - tile * 0.5), top + 54 + i * (tile + 9))
 		add_child(t)
 		_anvil_tiles.append(t)
 
@@ -270,7 +270,7 @@ func _build_centre() -> void:
 	_forge_btn = ForgeButton.new()
 	add_child(_forge_btn)
 	_forge_btn.size = _forge_btn.custom_minimum_size
-	_forge_btn.set_base(Vector2(cx - _forge_btn.size.x * 0.5, top + 576))
+	_forge_btn.set_base(Vector2(roundf(cx - _forge_btn.size.x * 0.5), top + 576))
 	# The hammer beside it, swinging onto it when it is pressed.
 	var hammer := ForgeHammer.new(_forge_btn)
 	add_child(hammer)
@@ -331,7 +331,7 @@ func _rebuild_relics() -> void:
 		_relic_row.add_child(label("None yet.", 18, Cfg.MUTED))
 	# One badge per relic (stacks show their count). Smaller badges once a row is full.
 	var ids := _relic_ids()
-	var px := 56 if ids.size() <= 9 else 44
+	var px := 57 if ids.size() <= 9 else 45
 	_relic_row.add_theme_constant_override("v_separation", 8)
 	for id in ids:
 		_relic_row.add_child(RelicIcon.new(id, px))

@@ -20,9 +20,9 @@ const POP_TIME := 0.35
 const NUDGE_TIME := 0.32
 const NUDGE_PX := 10.0
 
-const TEXT_H := 104
-const WELL_Y := 118
-const WELL_H := 118
+const TEXT_H := 105
+const WELL_Y := 117
+const WELL_H := 117
 
 
 func _init(i: int, sz: Vector2) -> void:
@@ -38,7 +38,7 @@ func _init(i: int, sz: Vector2) -> void:
 	_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_text.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_text.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	_text.position = Vector2(12, 10)
+	_text.position = Vector2(12, 9)
 	_text.size = Vector2(sz.x - 24, TEXT_H)
 	_text.add_theme_font_size_override("normal_font_size", Ui.fs(18))
 	_text.add_theme_constant_override("line_separation", -2)
@@ -196,9 +196,9 @@ func _draw() -> void:
 	draw_style_box(acc, r)
 
 	# The well holding the weapon.
-	var well := Rect2(14, WELL_Y, size.x - 28, WELL_H)
+	var well := Rect2(12, WELL_Y, size.x - 24, WELL_H)
 	draw_style_box(Ui.style(Ui.WELL, Color("24222e"), 8, 1), well)
-	var col := Rect2(well.get_center().x - 22, well.position.y + 8, 44, WELL_H - 16)
+	var col := Rect2(well.get_center().x - 16.5, well.position.y + 9, 33, 99)   # 3 cells of 33 (11 art px)
 	if done:
 		var stamp := 1.0
 		if _placed_t < 0.25:
