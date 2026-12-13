@@ -204,3 +204,7 @@ static func _greened(t: Texture2D) -> Texture2D:
 				var k := c.v / 0.85
 				img.set_pixel(x, y, Color(0.55 * k, 0.95 * k, 0.55 * k, c.a))
 	return ImageTexture.create_from_image(img)
+
+
+## Which background is on (0 night, 1 swirl); main sets it, the pyramid windows follow it.
+static var bg_mode := 0

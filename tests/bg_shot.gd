@@ -11,6 +11,7 @@ func _initialize() -> void:
 	var main := current_scene
 	for m in 2:
 		(main._bg.material as ShaderMaterial).set_shader_parameter("mode", m)
+		load("res://scripts/ui/ui.gd").bg_mode = m
 		for i in 30:
 			await process_frame
 		root.get_texture().get_image().save_png(dir + "/bg%d.png" % m)

@@ -13,6 +13,7 @@ var _was_fitting := false
 var _fit_t := 10.0         # seconds since it started fitting (the pop)
 var _nudge_t := 10.0       # seconds since a held-back press (the hop)
 var _lift := 0.0           # eased 0..1 while it fits
+var _sky: ColorRect
 
 const LIFT_PX := 6.0       # how far a fitting slot rises
 const LIFT_SCALE := 0.035  # and how much it grows
@@ -47,6 +48,18 @@ func _init(i: int, sz: Vector2) -> void:
 	_text.add_theme_constant_override("line_separation", -4)
 	_text.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_text)
+	# The window in the user's box shows the moving background (drawn behind the box art).
+	_sky = ColorRect.new()
+	_sky.show_behind_parent = true
+	_sky.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var r := WINDOW.grow(3)
+	_sky.position = r.position
+	_sky.size = r.size
+	var mat := ShaderMaterial.new()
+	mat.shader = load("res://shaders/background.gdshader")
+	mat.set_shader_parameter("rect_size", r.size)
+	_sky.material = mat
+	add_child(_sky)
 	Game.placed.connect(_on_placed)
 	Game.fit_warned.connect(_on_fit_warned)
 
@@ -69,6 +82,11 @@ func _exit_tree() -> void:
 
 
 func _process(delta: float) -> void:
+	if _sky != null:
+		_sky.visible = Ui.art(BOX_ART) != null
+		var m := _sky.material as ShaderMaterial
+		m.set_shader_parameter("rect_pos", _sky.get_global_rect().position)
+		m.set_shader_parameter("mode", Ui.bg_mode)
 	if index >= Game.shelf.size():
 		return
 	var s: Dictionary = Game.shelf[index]

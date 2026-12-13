@@ -79,7 +79,10 @@ vec3 swirl(vec2 ap) {
 	return mix(base, c, fade);
 }
 
+uniform vec2 rect_pos = vec2(0.0);           // where this rect sits on screen (a window shows its part of the sky)
+uniform vec2 rect_size = vec2(1920.0, 1080.0);
+
 void fragment() {
-	vec2 ap = floor(UV * size / px);       // the art pixel this screen pixel belongs to
+	vec2 ap = floor((rect_pos + UV * rect_size) / px);   // the art pixel this screen pixel belongs to
 	COLOR = vec4(mode == 0 ? night(ap) : swirl(ap), 1.0);
 }

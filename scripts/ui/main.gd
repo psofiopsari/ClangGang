@@ -190,6 +190,7 @@ func _build_background() -> void:
 	mat.shader = load("res://shaders/background.gdshader")
 	mat.set_shader_parameter("size", SCREEN)
 	mat.set_shader_parameter("mode", _bg_mode())
+	Ui.bg_mode = _bg_mode()
 	bg.material = mat
 	add_child(bg)
 	_bg = bg
@@ -617,6 +618,7 @@ func _unhandled_input(e: InputEvent) -> void:
 				cf.set_value("look", "background", m)
 				cf.save(SETTINGS)
 				(_bg.material as ShaderMaterial).set_shader_parameter("mode", m)
+				Ui.bg_mode = m
 				_toast.text = ["Background: night sky", "Background: rainbow swirl"][m]
 				_toast_t = 1.6
 			KEY_F1:
