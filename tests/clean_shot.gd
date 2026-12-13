@@ -27,8 +27,7 @@ func _go() -> void:
 		G.shelf[k].def = d
 		G.shelf[k].text = ShelfData.text_of(d)
 	G.shelf[2].weapon = [Part.make(S.CIRCLE, C.BLUE, 1), Part.make(S.TRIANGLE, C.GREEN, 0), Part.make(S.SQUARE, C.RED, 2)]
-	if G.bench.size() > 0:
-		G.bench[0] = Part.make(S.STAR, C.YELLOW, 3)
+	G.bench = [Part.make(S.STAR, C.YELLOW, 3), Part.make(S.CIRCLE, C.RED, 5), Part.make(S.SQUARE, C.BLUE, 1)]
 	G.bench_changed.emit()
 	G.anvil = [null, null, null]
 	G.anvil[0] = Part.make(S.TRIANGLE, C.GREEN, Cfg.Rarity.LEGENDARY)

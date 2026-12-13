@@ -41,7 +41,7 @@ static func _draw_part_art(ci: CanvasItem, rect: Rect2, part: Part, dim: bool, p
 		if s < 40.0 or not ShapeArt.has_art(part.shape, true) or not ShapeArt.has_art(part.shape2, true):
 			return false
 		if pop > 0.0:
-			var k := 3 if s >= 110.0 else 2
+			var k := 3 if s >= 96.0 else 2
 			ShapeArt.draw(ci, part.shape, part.color, part.rarity, c + Vector2(-s * 0.22, 0).round(), true, k, seed_)
 			ShapeArt.draw(ci, part.shape2, part.color2, part.rarity, c + Vector2(s * 0.22, 0).round(), true, k, seed_ + 1)
 	else:

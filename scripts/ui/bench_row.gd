@@ -4,6 +4,7 @@ extends HBoxContainer
 ## dragged). Used under the forge and inside the shop, so the bench and bin work there too.
 ## Tiles shrink to fit `max_width` when relics add slots.
 
+const GAP := 24          # 8 art pixels at 3x
 var tile_px := 96
 var max_width := 480.0
 var tiles: Array[PartTile] = []
@@ -13,7 +14,7 @@ var centre_x := -1.0      # set: the row keeps itself centred on this x (free pl
 func _init(px: int = 96, width: float = 480.0) -> void:
 	tile_px = px
 	max_width = width
-	add_theme_constant_override("separation", 10)
+	add_theme_constant_override("separation", GAP)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 
 
@@ -30,13 +31,13 @@ func rebuild() -> void:
 		c.queue_free()
 	tiles.clear()
 	var n := Game.bench.size() + 1   # + the bin
-	var px := mini(tile_px, int((max_width - 10 * (n - 1)) / n))
+	var px := mini(tile_px, int((max_width - GAP * (n - 1)) / n))
 	for i in Game.bench.size():
 		var t := PartTile.new("bench", i, px)
 		add_child(t)
 		tiles.append(t)
 	add_child(BinZone.new(px))
-	size = Vector2(n * px + 10 * (n - 1), px)
+	size = Vector2(n * px + GAP * (n - 1), px)
 	custom_minimum_size = size
 	if centre_x >= 0.0:
 		position.x = roundf(centre_x - size.x * 0.5)

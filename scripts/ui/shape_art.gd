@@ -80,7 +80,7 @@ static func _wild_frames() -> Array[Image]:
 
 ## The art set and scale for a part drawn in a tile `px` wide: null = too small for art.
 static func pick(px: float) -> Array:
-	if px >= 110.0:
+	if px >= 96.0:
 		return [false, 3]
 	if px >= 64.0:
 		return [false, 2]
