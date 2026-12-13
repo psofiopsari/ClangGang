@@ -22,6 +22,10 @@ func _go() -> void:
 	G.next_stage()
 	for id: StringName in [&"lucky_anvil", &"star_seeker", &"wild_card"]:
 		G.gain_relic(id)
+	for k in [0, 1]:
+		var d: Dictionary = [{"conds": [{"pos": 1, "min": 1, "t": "rarity_at"}, {"color": 2, "pos": 2, "t": "color_at"}], "pristine": true}, {"conds": [{"pos": 0, "shape": 3, "t": "shape_at"}, {"min": 4, "pos": 1, "t": "rarity_at"}]}][k]
+		G.shelf[k].def = d
+		G.shelf[k].text = ShelfData.text_of(d)
 	G.shelf[2].weapon = [Part.make(S.CIRCLE, C.BLUE, 1), Part.make(S.TRIANGLE, C.GREEN, 0), Part.make(S.SQUARE, C.RED, 2)]
 	if G.bench.size() > 0:
 		G.bench[0] = Part.make(S.STAR, C.YELLOW, 3)

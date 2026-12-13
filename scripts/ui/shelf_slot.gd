@@ -20,9 +20,9 @@ const POP_TIME := 0.35
 const NUDGE_TIME := 0.32
 const NUDGE_PX := 10.0
 
-const TEXT_H := 78
-const WELL_Y := 92
-const WELL_H := 132
+const TEXT_H := 98
+const WELL_Y := 110
+const WELL_H := 118
 
 
 func _init(i: int, sz: Vector2) -> void:
@@ -38,7 +38,7 @@ func _init(i: int, sz: Vector2) -> void:
 	_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_text.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_text.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	_text.position = Vector2(12, 12)
+	_text.position = Vector2(12, 10)
 	_text.size = Vector2(sz.x - 24, TEXT_H)
 	_text.add_theme_font_size_override("normal_font_size", Ui.fs(18))
 	_text.add_theme_constant_override("line_separation", -2)
@@ -69,7 +69,7 @@ func _process(delta: float) -> void:
 	if index >= Game.shelf.size():
 		return
 	var s: Dictionary = Game.shelf[index]
-	var t := Words.colorize(s.text)
+	var t := Words.colorize(_fitting_text(s.text, s.def.get("met", []).size()))
 	# Head Start: the requirements already met, struck through in green.
 	for c: Dictionary in s.def.get("met", []):
 		t += "\n[color=#5ee07a][s]%s[/s][/color]" % ShelfData.cond_text(c)
@@ -225,9 +225,9 @@ func _draw() -> void:
 
 	# The chance: big, coloured by difficulty, with "1 in N" under it.
 	var big := Odds.pct(s.odds)
-	Ui.text_c(self, size.x * 0.5, WELL_Y + WELL_H + 34, big, 24, Color(dc, 0.5) if done else dc)
+	Ui.text_c(self, size.x * 0.5, WELL_Y + WELL_H + 30, big, 24, Color(dc, 0.5) if done else dc)
 	var sub := Game.odds_text(s.odds).replace("about ", "").replace(" per forge", "")
-	Ui.text_c(self, size.x * 0.5, WELL_Y + WELL_H + 56, sub, 14, Cfg.MUTED)
+	Ui.text_c(self, size.x * 0.5, WELL_Y + WELL_H + 52, sub, 14, Cfg.MUTED)
 
 
 ## A fitting slot pops up (overshoot), then stays raised and a touch bigger while it
@@ -262,3 +262,46 @@ func _flare() -> float:
 	var a := 1.0 - clampf(_fit_t / 0.6, 0.0, 1.0)
 	var b := 1.0 - clampf(_nudge_t / 0.5, 0.0, 1.0)
 	return maxf(a, b)
+
+
+## The slot text must never be cut off (a hidden "in the middle" changes the rule).
+## Full text if it fits; else a shorter wording ("Star on top, a legendary+ in the
+## middle"); else the shorter wording at Monogram's small size.
+var _fit_cache := {}
+
+func _fitting_text(full: String, extra_lines: int) -> String:
+	var key := "%s|%d" % [full, extra_lines]
+	if _fit_cache.has(key):
+		return _fit_cache[key]
+	var font := get_theme_default_font()
+	var w := _text.size.x
+	var big := Ui.fs(18)
+	var room := MAX_LINES - extra_lines
+	var short := ShelfData.short_text(full)
+	var out := full
+	var fs := big
+	if _lines_h(font, full, w, big) > room:
+		out = short
+		if _lines_h(font, short, w, big) > room:
+			fs = Ui.SMALL
+	_text.add_theme_font_size_override("normal_font_size", fs)
+	_fit_cache[key] = out
+	return out
+
+
+const MAX_LINES := 4
+
+
+## How many lines `s` wraps to.
+static func _lines_h(font: Font, s: String, w: float, fs: int) -> int:
+	# Greedy word wrap, like the label (the multiline measure wraps too early).
+	var lines := 1
+	var line := ""
+	for word in s.split(" ", false):
+		var tryit := word if line == "" else line + " " + word
+		if line != "" and font.get_string_size(tryit, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x > w:
+			lines += 1
+			line = word
+		else:
+			line = tryit
+	return lines

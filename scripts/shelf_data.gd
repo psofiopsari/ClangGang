@@ -233,3 +233,13 @@ static func complete(w: Array) -> bool:
 		if p == null:
 			return false
 	return true
+
+
+## A shorter wording for slots too small for the full text: "Uncommon+ in the middle,
+## green at the bottom" (no articles, no "part" after a rarity or colour).
+static func short_text(full: String) -> String:
+	var s := " " + full.replace(" and ", ", ") + " "
+	s = RegEx.create_from_string(" (a|an|A|An) ").sub(s, " ", true)
+	s = RegEx.create_from_string(" part (in|on|at) ").sub(s, " $1 ", true)
+	s = s.strip_edges()
+	return s.substr(0, 1).to_upper() + s.substr(1)
