@@ -9,6 +9,12 @@ var _bench: Label
 var _box: VBoxContainer
 var _peek := false      # held: the shop fades so you can see the shelf, bench and bin behind it
 
+const PANEL_W := 1284          # 3 cards of CARD_W, 2 gaps, 2 x 30 padding
+const PANEL_X := (1920 - PANEL_W) / 2
+const CARD_W := 392
+const CARD_GAP := 24
+const CARD_PAD := 18
+
 
 func _init() -> void:
 	size = Vector2(1920, 1080)
@@ -18,9 +24,10 @@ func _init() -> void:
 	dim.size = size
 	add_child(dim)
 	var panel := PanelContainer.new()
-	panel.add_theme_stylebox_override("panel", Main.box(Color("14141a"), Color("5a4a2a"), 3, 28))
-	panel.position = Vector2(330, 80)
-	panel.custom_minimum_size = Vector2(1260, 0)
+	panel.add_theme_stylebox_override("panel", Ui.frame_style(30))
+	panel.position = Vector2(PANEL_X, 72)
+	panel.custom_minimum_size = Vector2(PANEL_W, 0)
+	panel.size = Vector2(PANEL_W, 0)
 	add_child(panel)
 	_box = VBoxContainer.new()
 	_box.add_theme_constant_override("separation", 14)
@@ -63,7 +70,7 @@ func _rebuild() -> void:
 	_box.add_child(_bench)
 	_box.add_child(Main.label("Relics", 24, Cfg.TEXT))
 	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 20)
+	row.add_theme_constant_override("separation", CARD_GAP)
 	for i in Game.shop_relics.size():
 		var c := _relic_card(i)
 		row.add_child(c)
@@ -73,7 +80,7 @@ func _rebuild() -> void:
 	_box.add_child(row)
 	_box.add_child(Main.label("Parts (go to your bench)", 24, Cfg.TEXT))
 	var row2 := HBoxContainer.new()
-	row2.add_theme_constant_override("separation", 20)
+	row2.add_theme_constant_override("separation", CARD_GAP)
 	for i in Game.shop_parts.size():
 		var c := _part_card(i)
 		row2.add_child(c)
@@ -84,7 +91,13 @@ func _rebuild() -> void:
 	var bv := VBoxContainer.new()
 	bv.add_theme_constant_override("separation", 8)
 	bv.add_child(Main.label("Your bench: drag a part into the bin to sell it", 18, Cfg.MUTED))
-	bv.add_child(BenchRow.new(88, 700))
+	# The bench borders reach 15 px past each tile: room for them above, below and left.
+	var bm := MarginContainer.new()
+	bm.add_theme_constant_override("margin_top", 18)
+	bm.add_theme_constant_override("margin_bottom", 15)
+	bm.add_theme_constant_override("margin_left", 15)
+	bm.add_child(BenchRow.new(96, 700))
+	bv.add_child(bm)
 	bottom.add_child(bv)
 	var fill := Control.new()
 	fill.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -104,8 +117,9 @@ func _rebuild() -> void:
 
 func _card() -> PanelContainer:
 	var p := PanelContainer.new()
-	p.custom_minimum_size = Vector2(390, 0)
-	p.add_theme_stylebox_override("panel", Main.box(Cfg.PANEL, Cfg.PANEL_LINE, 2, 16))
+	p.custom_minimum_size = Vector2(CARD_W, 0)
+	p.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	p.add_theme_stylebox_override("panel", Ui.frame_style(CARD_PAD))
 	return p
 
 
@@ -118,21 +132,29 @@ func _relic_card(i: int) -> Control:
 	c.add_child(v)
 	var h := HBoxContainer.new()
 	h.add_theme_constant_override("separation", 12)
-	var icon := RelicIcon.new(o.id, 48)
+	var icon := RelicIcon.new(o.id, 57)   # same size as the relic row (its letters fit)
 	icon.shop_preview = true
 	h.add_child(icon)
 	var names := VBoxContainer.new()
 	names.add_theme_constant_override("separation", 0)
 	var tier_col: Color = Cfg.TIER_COLORS[r.tier]
-	names.add_child(Main.label(r.name, 26, tier_col))
+	var nw := CARD_W - CARD_PAD * 2 - 69
+	var nm := Main.label(r.name, 26, tier_col)
+	nm.custom_minimum_size.x = nw
+	nm.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	names.add_child(nm)
 	var tag := Cfg.relic_tag(o.id)
 	if r.stack and Game.relic_count(o.id) > 0:
 		tag += "  -  you own %d" % Game.relic_count(o.id)
-	names.add_child(Main.label(tag, 14, Cfg.MUTED))
+	var tg := Main.label(tag.replace("  -  ", ", "), 14, Cfg.MUTED)
+	tg.custom_minimum_size.x = nw
+	tg.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	names.add_child(tg)
 	h.add_child(names)
 	v.add_child(h)
-	var t := Words.label(Cfg.relic_text(o.id), 18, Cfg.MUTED, 358)
+	var t := Words.label(Cfg.relic_text(o.id), 18, Cfg.MUTED, CARD_W - CARD_PAD * 2)
 	t.custom_minimum_size.y = 52
+	t.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	v.add_child(t)
 	var b := Button.new()
 	b.focus_mode = Control.FOCUS_NONE
@@ -152,9 +174,9 @@ func _part_card(i: int) -> Control:
 	c.add_child(v)
 	var h := HBoxContainer.new()
 	h.add_theme_constant_override("separation", 14)
-	h.add_child(PartTile.new("shop", i, 112, o.part))
+	h.add_child(PartTile.new("shop", i, 96, o.part))
 	var sp: Part = o.part
-	var t := Words.label("%s\nSells for %d gold\nDrop chance %s" % [sp.title(), sp.value(), Odds.pct(Odds.notable_chance(sp, Game.mods()))], 17, Cfg.TEXT, 230)
+	var t := Words.label("%s\nSells for %d gold\nDrop chance %s" % [sp.title(), sp.value(), Odds.pct(Odds.notable_chance(sp, Game.mods()))], 17, Cfg.TEXT, CARD_W - CARD_PAD * 2 - 96 - 14)
 	t.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	h.add_child(t)
 	v.add_child(h)

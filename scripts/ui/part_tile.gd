@@ -111,7 +111,7 @@ func _draw() -> void:
 	PartDraw.draw_part(self, r, p, false, ps)
 	if _pop_t >= 0.0 and _pop_t < POP_FLASH:
 		draw_rect(r, Color(1, 1, 1, 0.45 * (1.0 - _pop_t / POP_FLASH)))
-	if p != null and role != "bench" and size.x >= CHANCE_MIN_SIZE and ps > 0.0:
+	if p != null and role == "anvil" and size.x >= CHANCE_MIN_SIZE and ps > 0.0:
 		_draw_chance(r, Odds.notable_chance(p, Game.mods()))
 
 

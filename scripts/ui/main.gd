@@ -428,7 +428,7 @@ func _process(delta: float) -> void:
 	if _toast_t > 0.0:
 		_toast_t -= delta
 		_toast.modulate.a = clampf(_toast_t / 0.4, 0.0, 1.0)
-	_bench_tip.visible = _toast_t <= 0.0
+	_bench_tip.visible = false   # (user: the tooltip says it)
 
 
 ## A relic did something: its number or marker pops where it acted.

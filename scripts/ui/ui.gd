@@ -208,3 +208,77 @@ static func _greened(t: Texture2D) -> Texture2D:
 
 ## Which background is on (0 night, 1 swirl); main sets it, the pyramid windows follow it.
 static var bg_mode := 0
+
+
+## A soft glow around a border's OUTSIDE, built from its own pixels so it follows the
+## rounded corners: `reach` art pixels wide, fading out; never inside the box (its window).
+## Drawn at ART_SCALE from (-reach, -reach) art pixels.
+static func glow_of(name: String, col: Color, reach := 4) -> Texture2D:
+	var key := "%s|glow|%s|%d" % [name, col.to_html(), reach]
+	if _art.has(key):
+		return _art[key]
+	var t := art(name)
+	if t == null:
+		return null
+	var src := t.get_image()
+	if src.is_compressed():
+		src.decompress()
+	src.convert(Image.FORMAT_RGBA8)
+	var w := src.get_width() + reach * 2
+	var h := src.get_height() + reach * 2
+	var solid := func(x: int, y: int) -> bool:
+		var sx := x - reach
+		var sy := y - reach
+		return sx >= 0 and sy >= 0 and sx < src.get_width() and sy < src.get_height() and src.get_pixel(sx, sy).a > 0.5
+	# Outside = transparent pixels reachable from the edge of the padded canvas.
+	var outside := PackedByteArray()
+	outside.resize(w * h)
+	var stack: Array[Vector2i] = [Vector2i(0, 0)]
+	outside[0] = 1
+	while not stack.is_empty():
+		var p: Vector2i = stack.pop_back()
+		for d: Vector2i in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+			var q := p + d
+			if q.x < 0 or q.y < 0 or q.x >= w or q.y >= h or outside[q.y * w + q.x] == 1 or solid.call(q.x, q.y):
+				continue
+			outside[q.y * w + q.x] = 1
+			stack.append(q)
+	var out := Image.create_empty(w, h, false, Image.FORMAT_RGBA8)
+	for y in h:
+		for x in w:
+			if outside[y * w + x] == 0:
+				continue
+			var best := 99.0
+			for dy in range(-reach, reach + 1):
+				for dx in range(-reach, reach + 1):
+					if solid.call(x + dx, y + dy):
+						best = minf(best, Vector2(dx, dy).length())
+			if best <= reach:
+				var k := 1.0 - (best - 1.0) / reach
+				out.set_pixel(x, y, Color(col, clampf(k * k, 0.0, 1.0)))
+	var tex := ImageTexture.create_from_image(out)
+	_art[key] = tex
+	return tex
+
+
+## A panel style cut from the user's side panel border (9-slice, at 3x like the rest), so
+## boxes of any size get the same pink pixel edge and rounded corners. Falls back to code.
+static func frame_style(margin := 18, name := "side_panel_224x352") -> StyleBox:
+	var key := "%s|frame3x" % name
+	var tex: Texture2D = _art.get(key)
+	if tex == null and art(name) != null:
+		var img := art(name).get_image()
+		if img.is_compressed():
+			img.decompress()
+		img.resize(img.get_width() * ART_SCALE, img.get_height() * ART_SCALE, Image.INTERPOLATE_NEAREST)
+		tex = ImageTexture.create_from_image(img)
+		_art[key] = tex
+	if tex == null:
+		return panel_style()
+	var s := StyleBoxTexture.new()
+	s.texture = tex
+	s.set_texture_margin_all(4 * ART_SCALE)     # the 1 px corner plus the 2 px edge band
+	s.set_content_margin_all(margin)
+	s.axis_stretch_horizontal = StyleBoxTexture.AXIS_STRETCH_MODE_STRETCH
+	s.axis_stretch_vertical = StyleBoxTexture.AXIS_STRETCH_MODE_STRETCH
+	return s
