@@ -189,9 +189,14 @@ func _draw() -> void:
 	if fits and art:
 		# A discreet green glow hugging the box (the art has 1 art-px rounded corners).
 		var pulse := 0.5 + 0.5 * sin(t * 3.0)
+		# The art's outline starts 2 art px (6 screen px) inside the box, so the glow
+		# starts right against it: rings 3 px wide going out, fading, corners cut like the art.
 		for i in 4:
-			var g := r.grow(3 * (i + 1))
-			draw_rect(g, Color(Cfg.GOOD, (0.10 + 0.05 * pulse) * (1.0 - i / 4.0)), false, 3.0)
+			var g := r.grow(-6 + 3 * (i + 1) - 1.5)
+			var a := (0.22 + 0.08 * pulse) * (1.0 - i / 4.0)
+			var c := Color(0.55, 0.95, 0.55, a)
+			var cut := 3.0 * (i + 1)
+			draw_polyline(PackedVector2Array([g.position + Vector2(cut, 0), Vector2(g.end.x - cut, g.position.y), Vector2(g.end.x, g.position.y + cut), g.end - Vector2(0, cut), Vector2(g.end.x - cut, g.end.y), Vector2(g.position.x + cut, g.end.y), Vector2(g.position.x, g.end.y - cut), g.position + Vector2(0, cut), g.position + Vector2(cut, 0)]), c, 3.0)
 	elif fits:
 		var pulse := 0.5 + 0.5 * sin(t * 5.0)
 		var flare := _flare()
