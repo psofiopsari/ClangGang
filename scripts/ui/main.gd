@@ -185,6 +185,12 @@ func _build_background() -> void:
 	bg.stretch_mode = TextureRect.STRETCH_SCALE
 	bg.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 	bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	# The animated background (night sky or rainbow swirl, B switches; remembered).
+	var mat := ShaderMaterial.new()
+	mat.shader = load("res://shaders/background.gdshader")
+	mat.set_shader_parameter("size", SCREEN)
+	mat.set_shader_parameter("mode", _bg_mode())
+	bg.material = mat
 	add_child(bg)
 	_bg = bg
 
@@ -598,6 +604,15 @@ func _on_denied(reason: String, where: String) -> void:
 			_bench.tiles[i].shake()
 
 
+const SETTINGS := "user://settings.cfg"
+
+
+func _bg_mode() -> int:
+	var cf := ConfigFile.new()
+	cf.load(SETTINGS)
+	return int(cf.get_value("look", "background", 0))
+
+
 func _unhandled_input(e: InputEvent) -> void:
 	if e is InputEventKey and e.pressed and not e.echo:
 		match e.keycode:
@@ -614,6 +629,15 @@ func _unhandled_input(e: InputEvent) -> void:
 				if Game.stage_done:
 					Game.next_stage()
 					get_viewport().set_input_as_handled()
+			KEY_B:
+				var m := (_bg_mode() + 1) % 2
+				var cf := ConfigFile.new()
+				cf.load(SETTINGS)
+				cf.set_value("look", "background", m)
+				cf.save(SETTINGS)
+				(_bg.material as ShaderMaterial).set_shader_parameter("mode", m)
+				_toast.text = ["Background: night sky", "Background: rainbow swirl"][m]
+				_toast_t = 1.6
 			KEY_F1:
 				_debug.toggle()
 			KEY_F11:
