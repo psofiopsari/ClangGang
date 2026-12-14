@@ -29,6 +29,7 @@ signal relic_fired(id: StringName, where: String, text: String)
 signal colour_lock_wanted       # Colour Lock: a stage started, pick a colour
 signal fluke(weapon: Array, odds: float)      # a straight forge rarer than Cfg.HALL_ODDS
 signal album_found(combos: Array)               # album entries this forge filled
+signal potion_used(id: StringName, where: String, text: String)   # a potion was spent
 
 var seed_value := 0
 var rng_forge := RandomNumberGenerator.new()
@@ -46,6 +47,8 @@ var growing_bonus := 0         # Growing Anvil: its current gold per sale
 var hot_forges := 0            # Hot Hand: forges left that cost no gold
 var bonus_forges := 0          # Second Chance: extra forges this stage
 var second_chance_used := false
+var yolk_used := false         # Twin Yolk: this stage's first forge already had its double
+var shop_potions: Array[Dictionary] = []   # {id, price, sold}
 var wild_card_used := false    # Wild Card: used this stage
 var wild_card_armed := false   # Wild Card: clicked, waiting for a part
 var pitch_pending := false     # Perfect Pitch: the weapon filled one slot and can fill another
@@ -123,6 +126,7 @@ func new_run(with_seed: int = -1) -> void:
 	elapsed = 0.0
 	timing = false
 	anvil = []
+	paid_strikes = 0
 	cooldown_left = 0.0
 	relics = []
 	charges = max_charges()
@@ -132,6 +136,7 @@ func new_run(with_seed: int = -1) -> void:
 	shop_is_open = false
 	shop_relics = []
 	shop_parts = []
+	shop_potions = []
 	is_won = false
 	fitting = []
 	_deal_stage()
@@ -174,16 +179,14 @@ func relic_count(id: StringName) -> int:
 func mods() -> Dictionary:
 	var m := Roller.default_mods()
 	var n := 0
-	# Rarity: points taken from common (never below the floor).
+	# Rarity: a tier rises and every lower tier pays in proportion (common never below
+	# the floor). Rubber Duck (uncommon) first, then Sparky (rare).
 	n = relic_count(&"fine_metal")
 	if n > 0:
-		m.rarity = Chances.from_common(m.rarity, Cfg.FINE_METAL_POINTS * n, [1, 0, 0, 0, 0])[0]
-	n = relic_count(&"lucky_tin")
-	if n > 0:
-		m.rarity = Chances.from_common(m.rarity, Cfg.LUCKY_TIN_POINTS * n, [0, 1, 0, 0, 0])[0]
+		m.rarity = Chances.raise_tier(m.rarity, Cfg.Rarity.UNCOMMON, Cfg.FINE_METAL_POINTS * n)[0]
 	n = relic_count(&"lucky_anvil")
 	if n > 0:
-		m.rarity = Chances.from_common(m.rarity, Cfg.LUCKY_ANVIL_POINTS * n, Cfg.LUCKY_ANVIL_SPLIT)[0]
+		m.rarity = Chances.raise_tier(m.rarity, Cfg.Rarity.RARE, Cfg.LUCKY_ANVIL_POINTS * n)[0]
 	# Shapes and colours: one option rises, the others shrink in proportion.
 	n = relic_count(&"star_seeker")
 	if n > 0:
@@ -191,16 +194,21 @@ func mods() -> Dictionary:
 	n = relic_count(&"wild_seeds")
 	if n > 0:
 		m.shape = Chances.raise(m.shape, Cfg.Shape.WILD, Cfg.WILD_SEEDS_POINTS * n)
-	var rainbow := Cfg.RAINBOW_DUST_POINTS * relic_count(&"rainbow_dust") + Cfg.DOUBLE_DOWN_POINTS * relic_count(&"double_down")
+	var rainbow := Cfg.RAINBOW_DUST_POINTS * relic_count(&"rainbow_dust")
 	if rainbow > 0.0:
 		m.color = Chances.raise(m.color, Cfg.Col.RAINBOW, rainbow)
+	for r in Cfg.RELICS:
+		if r.has("crayon") and relic_count(r.id) > 0:
+			m.color = Chances.raise(m.color, int(r.crayon), Cfg.CRAYON_POINTS * relic_count(r.id))
 	if has_relic(&"colour_lock") and colour_lock >= 0:
 		var c: Array[float] = m.color.duplicate()
 		c[colour_lock] *= Cfg.COLOUR_LOCK_MULT
 		m.color = Chances.normalized(c)
-	m.double = minf(1.0, m.double + Cfg.TWIN_SEEDS_POINTS * relic_count(&"twin_seeds") + Cfg.DOUBLE_DOWN_POINTS * relic_count(&"double_down"))
+	# The double is its own roll: Walkie Talkie adds to it and takes from nothing.
+	m.double = minf(1.0, m.double + Cfg.TWIN_SEEDS_POINTS * relic_count(&"twin_seeds"))
 	m.gilded = has_relic(&"gilded_edge")
 	m.mirror = Cfg.MIRROR_ANVIL_CHANCE if has_relic(&"mirror_anvil") else 0.0
+	m.mid_floor = Cfg.BULLSEYE_FLOOR if has_relic(&"bullseye") else -1
 	m.truth = has_relic(&"triangle_truth")
 	# Old (disabled) relics, still working if restored.
 	if has_relic(&"star_seeker_old"):
@@ -211,6 +219,18 @@ func mods() -> Dictionary:
 	return m
 
 
+## The chances that rolled the part at `pos` on the anvil: a middle part Bullseye floored
+## only rolled its floor or better; a Twin Yolk double was certain. (Struck parts roll freely.)
+func mods_at(pos: int) -> Dictionary:
+	var m := mods()
+	var p: Part = anvil[pos] if pos >= 0 and pos < anvil.size() else null
+	if p != null and p.floored:
+		m.rarity = Chances.floored(m.rarity, Cfg.BULLSEYE_FLOOR)
+	if p != null and p.yolk:
+		m.double = 1.0
+	return m
+
+
 func refill_time() -> float:
 	var t := Cfg.QUICK_HANDS_REFILL if has_relic(&"quick_hands") else Cfg.CHARGE_REFILL
 	return t * pow(Cfg.QUICK_STRIKE_MULT, relic_count(&"quick_strike"))
@@ -218,7 +238,8 @@ func refill_time() -> float:
 
 ## The gold price of the next paid strike on this weapon (rises with each one).
 func gold_strike_cost() -> int:
-	return Cfg.strike_price(paid_strikes, Cfg.CHEAP_HANDS_OFF if has_relic(&"cheap_hands") else 0)
+	var off := Cfg.COUPON_OFF * relic_count(&"spark_plug") + (Cfg.CHEAP_HANDS_OFF if has_relic(&"cheap_hands") else 0)
+	return Cfg.strike_price(paid_strikes, off)
 
 
 ## Pay for one strike: a free charge, else gold at the rising price. False (and a "Not
@@ -241,6 +262,8 @@ func _pay_strike(where: String) -> bool:
 	if gold >= cost:
 		gold -= cost
 		paid_strikes += 1
+		if relic_count(&"spark_plug") > 0:
+			relic_fired.emit(&"spark_plug", where, "-%d" % (Cfg.COUPON_OFF * relic_count(&"spark_plug")))
 		paid.emit(cost)
 		return true
 	Sfx.denied()
@@ -303,7 +326,7 @@ func sale_bonus() -> int:
 	var b := Cfg.COIN_MAGNET_GOLD * relic_count(&"coin_magnet")
 	var parts := 0
 	for p in bench:
-		if p != null:
+		if p is Part:   # parts only, not potions
 			parts += 1
 	b += Cfg.HOARDER_GOLD * parts * relic_count(&"hoarders_bench")
 	if has_relic(&"growing_anvil"):
@@ -316,9 +339,9 @@ func sale_price() -> int:
 	return weapon_price() + sale_bonus() if has_weapon() else 0
 
 
-## Pocket Furnace: the chance a sale pays double (copies multiply what is left).
+## Gold Tooth (Pocket Furnace): the chance a sale pays double (+10% per copy, added).
 func furnace_chance() -> float:
-	return 1.0 - pow(1.0 - Cfg.POCKET_FURNACE_CHANCE, relic_count(&"pocket_furnace"))
+	return minf(1.0, Cfg.POCKET_FURNACE_CHANCE * relic_count(&"pocket_furnace"))
 
 
 ## Pay a sale with every sale relic: the bonus, then maybe a Pocket Furnace double.
@@ -366,7 +389,7 @@ func forge(forced: Array = []) -> bool:
 		_sell_anvil()
 	# Pay for the forge. Short on gold, it takes what you have, so you are never stuck.
 	var pay := mini(forge_cost(), gold)
-	if hot_forges > 0:
+	if hot_forges > 0 and not free_forge:   # the forge after a fill is free anyway
 		hot_forges -= 1
 		if not Cfg.HOT_HAND_COUNTS:
 			bonus_forges += 1
@@ -385,12 +408,36 @@ func forge(forced: Array = []) -> bool:
 	anvil_struck = false
 	paid_strikes = 0
 	steady_ready = has_relic(&"steady_hands")
+	# Twin Yolk: the first forge of each stage gets a double on one random part.
+	if has_relic(&"double_down") and not yolk_used and forced.is_empty():
+		yolk_used = true
+		var singles: Array = []
+		for i in anvil.size():
+			if anvil[i] != null and not (anvil[i] as Part).is_double():
+				singles.append(i)
+		if not singles.is_empty():
+			var i: int = singles[rng_relic.randi_range(0, singles.size() - 1)]
+			var q: Part = anvil[i]
+			var m := mods()
+			q.shape2 = Chances.pick(rng_relic, m.shape)
+			q.color2 = Chances.pick(rng_relic, m.color)
+			q.yolk = true
 	for i in anvil.size():
 		var q: Part = anvil[i]
 		if q != null and q.gilded:
 			relic_fired.emit(&"gilded_edge", "anvil:%d" % i, "+1 rarity")
 		if q != null and q.mirrored:
 			relic_fired.emit(&"mirror_anvil", "anvil:%d" % i, "Copy")
+		if q != null and q.floored:
+			relic_fired.emit(&"bullseye", "anvil:%d" % i, Cfg.RARITY_NAMES[q.rarity].capitalize())
+		if q != null and q.yolk:
+			relic_fired.emit(&"double_down", "anvil:%d" % i, "Double")
+	# Ink Bottle: all three parts share a colour (rainbow counts as any): gold.
+	var n_ink := relic_count(&"ink_bottle")
+	if n_ink > 0 and same_colour(anvil):
+		var g := Cfg.INK_BOTTLE_GOLD * n_ink
+		gold += g
+		relic_fired.emit(&"ink_bottle", "gold", "+%d" % g)
 	Sfx.forge()
 	var best := 0
 	var special := false
@@ -408,6 +455,24 @@ func forge(forced: Array = []) -> bool:
 	if since_shop >= shop_every():
 		open_shop()
 	return true
+
+
+## Ink Bottle: every colour of every part counts as one same colour (red, blue, green or
+## yellow; rainbow counts as any). A double needs both its colours to match.
+static func same_colour(w: Array) -> bool:
+	if w.size() < 3:
+		return false
+	for c in 4:
+		var all := true
+		for p in w:
+			if p == null:
+				return false
+			for x: int in (p as Part).colors():
+				if x != c and x != Cfg.Col.RAINBOW:
+					all = false
+		if all:
+			return true
+	return false
 
 
 ## The halls: a straight forge can be a fluke (rarer than Cfg.HALL_ODDS with the odds in
@@ -513,6 +578,7 @@ func strike(pos: int) -> bool:
 	var m := mods()
 	m.gilded = false
 	m.mirror = 0.0
+	m.mid_floor = -1
 	var p := Roller.roll_part(rng_forge, m)
 	if has_relic(&"mould") and old != null:
 		p.shape = old.shape
@@ -601,7 +667,7 @@ func place(i: int) -> bool:
 		relic_fired.emit(&"spark_plug", "charges", "+%d" % (Cfg.SPARK_PLUG_CHARGES * n))
 	if has_relic(&"hot_hand"):
 		hot_forges = Cfg.HOT_HAND_FORGES
-		relic_fired.emit(&"hot_hand", "gold", "%d free forges" % Cfg.HOT_HAND_FORGES)
+		relic_fired.emit(&"hot_hand", "gold", "Next forge free" if Cfg.HOT_HAND_FORGES == 1 else "%d free forges" % Cfg.HOT_HAND_FORGES)
 	if can_pitch:
 		var others := false
 		for j in shelf.size():
@@ -638,7 +704,7 @@ func stage_forges() -> int:
 
 ## This stage's forge limit (plus any carried forges).
 func forge_limit() -> int:
-	return Stages.limit(stage) + carry + bonus_forges
+	return Stages.limit(stage) + carry + bonus_forges + Cfg.BATTERIES_FORGES * relic_count(&"batteries")
 
 
 func _second_chance_ready() -> bool:
@@ -716,6 +782,7 @@ func _deal_stage() -> void:
 	# Per-stage relics reset.
 	bonus_forges = 0
 	second_chance_used = false
+	yolk_used = false
 	wild_card_used = false
 	wild_card_armed = false
 	if pitch_pending:
@@ -940,10 +1007,10 @@ static func one_in(p: float) -> String:
 ## rainbow, double) with the odds in effect now. 1.0 with no weapon.
 func weapon_odds() -> float:
 	var x := 1.0
-	var m := mods()
-	for p: Part in anvil:
+	for i in anvil.size():
+		var p: Part = anvil[i]
 		if p != null:
-			x *= Odds.notable_chance(p, m)
+			x *= Odds.notable_chance(p, mods_at(i))
 	return x
 
 
@@ -967,8 +1034,15 @@ func anvil_to_bench(pos: int, b: int) -> bool:
 		Sfx.denied()
 		denied.emit("Only shop parts go on the bench", "bench:%d" % b)
 		return false
-	# Moving a part to the bench is a strike.
-	if not _pay_strike("bench:%d" % b):
+	if bench[b] is Potion:
+		Sfx.denied()
+		denied.emit("A potion is in that slot", "bench:%d" % b)
+		return false
+	# Moving a part to the bench is a strike. Shoebox: free when nothing comes back
+	# (a swap brings a bench part onto the weapon, which stays paid; Cfg.SHOEBOX_BACK_FREE).
+	if has_relic(&"lucky_tin") and (bench[b] == null or Cfg.SHOEBOX_BACK_FREE):
+		relic_fired.emit(&"lucky_tin", "bench:%d" % b, "Free")
+	elif not _pay_strike("bench:%d" % b):
 		return false
 	var old: Part = bench[b]
 	p.benched = true
@@ -986,7 +1060,7 @@ func anvil_to_bench(pos: int, b: int) -> bool:
 
 ## Drag a bench part onto a part of the weapon: swap them.
 func bench_to_anvil(b: int, pos: int) -> bool:
-	if not has_weapon() or bench[b] == null or shop_is_open:
+	if not has_weapon() or not (bench[b] is Part) or shop_is_open:
 		return false
 	# Moving a part from the bench onto the weapon is a strike.
 	if not _pay_strike("bench:%d" % b):
@@ -1013,12 +1087,86 @@ func bench_to_anvil(b: int, pos: int) -> bool:
 func bin_bench(b: int) -> bool:
 	if b < 0 or b >= bench.size() or bench[b] == null or is_won:
 		return false
-	var base := (bench[b] as Part).value()
-	bench[b] = null
-	var price := _pay_sale(base, "bench:%d" % b)
+	var price := 0
+	if bench[b] is Potion:
+		# A potion sells for a flat price (Cfg.POTION_SELL); no sale relics.
+		bench[b] = null
+		price = Cfg.POTION_SELL
+		gold += price
+	else:
+		var base := (bench[b] as Part).value()
+		bench[b] = null
+		price = _pay_sale(base, "bench:%d" % b)
 	Sfx.bin_sell()
 	sold.emit(price)
 	binned.emit(b, price)
+	bench_changed.emit()
+	changed.emit()
+	return true
+
+
+## What the bin pays for the bench slot `b` (0 = empty).
+func bench_sell_value(b: int) -> int:
+	if b < 0 or b >= bench.size() or bench[b] == null:
+		return 0
+	if bench[b] is Potion:
+		return Cfg.POTION_SELL
+	return (bench[b] as Part).value()
+
+
+# --- Potions -------------------------------------------------------------
+
+## True when the potion in bench slot `b` can be used on the anvil part at `pos`.
+func potion_can_target(b: int, pos: int) -> bool:
+	if b < 0 or b >= bench.size() or not (bench[b] is Potion):
+		return false
+	if is_won or lost or stage_done or shop_is_open or pitch_pending:
+		return false
+	var d: Dictionary = (bench[b] as Potion).data()
+	match d.get("target", &""):
+		&"anvil_part":
+			return has_weapon() and pos >= 0 and pos < anvil.size() and anvil[pos] != null
+	return false
+
+
+## Use the potion in bench slot `b` on the anvil part at `pos`. It is spent.
+func use_potion(b: int, pos: int) -> bool:
+	if not potion_can_target(b, pos):
+		return false
+	var po: Potion = bench[b]
+	match po.id:
+		&"wild_card":
+			var p: Part = anvil[pos]
+			# On a double only its first shape turns wild.
+			p.shape = Cfg.Shape.WILD
+			if Cfg.WILD_CARD_BREAKS_STRAIGHT:
+				anvil_struck = true
+			potion_used.emit(po.id, "anvil:%d" % pos, "Wild")
+	bench[b] = null
+	Sfx.potion_use()
+	struck.emit(pos)
+	bench_changed.emit()
+	_anvil_changed()
+	return true
+
+
+func buy_potion(i: int) -> bool:
+	var o := shop_potions[i]
+	if o.sold:
+		return false
+	var slot := free_bench_slot()
+	if slot < 0:
+		Sfx.denied()
+		denied.emit("Bench full", "potion:%d" % i)
+		return false
+	if gold < o.price:
+		Sfx.denied()
+		denied.emit("Not enough gold", "potion:%d" % i)
+		return false
+	gold -= o.price
+	o.sold = true
+	bench[slot] = Potion.make(o.id)
+	Sfx.buy()
 	bench_changed.emit()
 	changed.emit()
 	return true
@@ -1047,19 +1195,26 @@ func open_shop() -> void:
 	shop_is_open = true
 	since_shop = 0
 	shop_relics = []
-	# Each offer rolls a tier (Cfg.RELIC_TIER_WEIGHTS, among tiers with something left), then
-	# a relic of it. Unique relics you own are out of the pool; stackable ones stay.
+	# Each offer rolls a tier by Cfg.RELIC_TIER_WEIGHTS, then a relic of it. A tier with
+	# nothing left falls down to the next tier that has some (then up, if none below).
+	# Unique relics you own are out of the pool; stackable ones stay until their max.
 	var pool: Array[Dictionary] = []
 	for r in Cfg.RELICS:
-		if r.stack or not relics.has(r.id):
+		if r.stack and relic_count(r.id) < int(r.get("max", 1 << 30)) or not r.stack and not relics.has(r.id):
 			pool.append(r)
 	for i in Cfg.SHOP_RELICS:
-		var w: Array[float] = [0.0, 0.0, 0.0, 0.0]
-		for r in pool:
-			w[r.tier] = Cfg.RELIC_TIER_WEIGHTS[r.tier]
-		if w.max() <= 0.0:
+		if pool.is_empty():
 			break
-		var tier := Roller.roll_weighted(rng_shop, w)
+		var tier := Roller.roll_weighted(rng_shop, Cfg.RELIC_TIER_WEIGHTS)
+		var has_tier := func(t: int) -> bool:
+			return pool.any(func(r: Dictionary) -> bool: return r.tier == t)
+		var t0 := tier
+		while tier >= 0 and not has_tier.call(tier):
+			tier -= 1
+		if tier < 0:
+			tier = t0
+			while not has_tier.call(tier):
+				tier += 1
 		var of_tier := pool.filter(func(r: Dictionary) -> bool: return r.tier == tier)
 		var r: Dictionary = of_tier[rng_shop.randi_range(0, of_tier.size() - 1)]
 		pool.erase(r)
@@ -1068,6 +1223,12 @@ func open_shop() -> void:
 	for i in Cfg.SHOP_PARTS:
 		var p := Roller.roll_shop_part(rng_shop)
 		shop_parts.append({"part": p, "price": shop_cost(Roller.shop_price(p)), "sold": false})
+	shop_potions = []
+	for i in Cfg.SHOP_POTIONS:
+		if Cfg.POTIONS.is_empty():
+			break
+		var po: Dictionary = Cfg.POTIONS[rng_shop.randi_range(0, Cfg.POTIONS.size() - 1)]
+		shop_potions.append({"id": po.id, "price": shop_cost(int(po.price)), "sold": false})
 	Sfx.shop_open()
 	shop_opened.emit()
 	changed.emit()
@@ -1098,6 +1259,8 @@ func buy_relic(i: int) -> bool:
 
 
 func gain_relic(id: StringName) -> void:
+	if relic_count(id) >= int(Cfg.relic(id).get("max", 1 << 30)):
+		return
 	if relics.has(id) and not Cfg.relic(id).get("stack", false):
 		return
 	relics.append(id)
@@ -1111,7 +1274,7 @@ func gain_relic(id: StringName) -> void:
 	if id == &"third_hand":
 		charges = mini(charges + Cfg.THIRD_HAND_CHARGES, max_charges())
 	if id == &"haggler":
-		for o in shop_relics + shop_parts:
+		for o in shop_relics + shop_parts + shop_potions:
 			if not o.sold:
 				o.price = shop_cost(o.price)
 	if Cfg.relic(id).get("odds", false):

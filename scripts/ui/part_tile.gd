@@ -9,6 +9,7 @@ extends Control
 var role := "preview"
 var index := 0
 var fixed_part: Part = null
+var fixed_potion: Potion = null   # a potion's picture (shop card, drag preview)
 
 var _pressed := false
 var _hover := false
@@ -68,8 +69,25 @@ func part() -> Part:
 		"anvil":
 			return Game.anvil[index] if Game.has_weapon() else null
 		"bench":
-			return Game.bench[index] if index < Game.bench.size() else null
+			if index < Game.bench.size() and Game.bench[index] is Part:
+				return Game.bench[index]
+			return null
 	return fixed_part
+
+
+## The potion in this bench slot (or the one a picture shows), else null.
+func potion() -> Potion:
+	if role == "bench" and index < Game.bench.size() and Game.bench[index] is Potion:
+		return Game.bench[index]
+	return fixed_potion
+
+
+## A potion is being dragged and could be used on this anvil part.
+func _potion_target_glow() -> bool:
+	if role != "anvil" or not is_inside_tree() or not get_viewport().gui_is_dragging():
+		return false
+	var d: Variant = get_viewport().gui_get_drag_data()
+	return d is Dictionary and d.get("potion", false) and Game.potion_can_target(int(d.i), index)
 
 
 func shake() -> void:
@@ -103,7 +121,11 @@ func _draw() -> void:
 		PartDraw._frame(self, r, Color("26262f"), 2)
 		return
 	# Bench: the user's tile border at 3x under the part (an empty tile is just the border).
-	if role == "bench" and Ui.draw_art(self, "bench_tile_42x42", off + Vector2.ONE * roundf((size.x - BenchRow.BORDER_PX) * 0.5)) and p == null:
+	var po := potion()
+	if role == "bench" and Ui.draw_art(self, "bench_tile_42x42", off + Vector2.ONE * roundf((size.x - BenchRow.BORDER_PX) * 0.5)) and p == null and po == null:
+		return
+	if po != null:
+		PartDraw.draw_potion(self, r, po.id)
 		return
 	var ps := _pop_scale()
 	if _pop_t >= 0.0 and _pop_t < POP_GROW:
@@ -112,7 +134,11 @@ func _draw() -> void:
 	if _pop_t >= 0.0 and _pop_t < POP_FLASH:
 		draw_rect(r, Color(1, 1, 1, 0.45 * (1.0 - _pop_t / POP_FLASH)))
 	if p != null and role == "anvil" and size.x >= CHANCE_MIN_SIZE and ps > 0.0:
-		_draw_chance(r, Odds.notable_chance(p, Game.mods()))
+		_draw_chance(r, Odds.notable_chance(p, Game.mods_at(index)))
+	# A potion held over the weapon: every part it can be used on glows.
+	if _potion_target_glow():
+		var pulse := 0.6 + 0.4 * sin(PartDraw.time() * 8.0)
+		PartDraw._frame(self, r.grow(4), Color(Cfg.GOOD, pulse), 3)
 
 
 ## Tiles at least this big write the part's chance to roll along their bottom edge.
@@ -171,6 +197,9 @@ func _make_custom_tooltip(_for_text: String) -> Object:
 					"controls": [["Click", "Forge a part - %s" % strike.get_slice("- ", 1)], ["Drag", "Drop a bench part here"]]})
 			return TooltipCard.build(TooltipCard.part_spec(p, [["Click", strike], ["Drag", "To the bench - %s" % strike.get_slice("- ", 1)]]))
 		"bench":
+			if potion() != null:
+				return TooltipCard.build(TooltipCard.potion_spec(potion().id, -1,
+					[["Drag", "Onto a part on the anvil"], ["Drag", "Into the bin - sell for %d" % Cfg.POTION_SELL]]))
 			if p == null:
 				return TooltipCard.build({"title": "Empty bench slot", "color": Cfg.MUTED,
 					"sections": [[{"text": "Keep one part here for later."}]],
@@ -192,6 +221,8 @@ func _tooltip_body() -> String:
 				return "Empty spot\nClick to forge a part here (%s)" % Game.strike_text().to_lower()
 			return "%s\n%s\nDrag onto the bench to save it." % [p.describe(), Game.strike_text()]
 		"bench":
+			if potion() != null:
+				return "%s\n%s" % [potion().title(), Cfg.potion_text(potion().id)]
 			if p == null:
 				return "Bench slot: empty\nDrag a part of the weapon here to save it."
 			return "%s\nDrag onto a part of the weapon to swap them." % p.describe()
@@ -221,16 +252,18 @@ func _get_drag_data(_at: Vector2) -> Variant:
 	if role not in ["anvil", "bench"]:
 		return null
 	var p := part()
-	if p == null:
+	var po := potion()
+	if p == null and po == null:
 		return null
 	_pressed = false
 	var holder := Control.new()
 	var pic := PartTile.new("preview", 0, int(size.x), p)
+	pic.fixed_potion = po
 	pic.position = -size * 0.5
 	pic.modulate = Color(1, 1, 1, 0.85)
 	holder.add_child(pic)
 	set_drag_preview(holder)
-	return {"src": role, "i": index}
+	return {"src": role, "i": index, "potion": po != null}
 
 
 func _can_drop_data(_at: Vector2, data: Variant) -> bool:
@@ -238,8 +271,11 @@ func _can_drop_data(_at: Vector2, data: Variant) -> bool:
 		return false
 	match role:
 		"bench":
-			return data.src == "anvil" or (data.src == "bench" and data.i != index)
+			# A weapon part can't go into a slot holding a potion.
+			return (data.src == "anvil" and potion() == null) or (data.src == "bench" and data.i != index)
 		"anvil":
+			if data.get("potion", false):
+				return Game.potion_can_target(int(data.i), index)
 			return Game.has_weapon() and data.src == "bench" and not Game.shop_is_open
 	return false
 
@@ -252,4 +288,7 @@ func _drop_data(_at: Vector2, data: Variant) -> void:
 			else:
 				Game.bench_move(data.i, index)
 		"anvil":
-			Game.bench_to_anvil(data.i, index)
+			if data.get("potion", false):
+				Game.use_potion(int(data.i), index)
+			else:
+				Game.bench_to_anvil(data.i, index)

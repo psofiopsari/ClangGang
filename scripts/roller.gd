@@ -27,15 +27,23 @@ static func roll_part(rng: RandomNumberGenerator, mods: Dictionary) -> Part:
 	return p
 
 
-## A whole weapon. `forge_number` is the forge's count (1 = first), for Lucky Anvil.
+## A whole weapon. `forge_number` is the forge's count (1 = first), for Lucky Anvil (old).
 static func roll_weapon(rng: RandomNumberGenerator, mods: Dictionary, forge_number: int) -> Array:
 	var w: Array = []
 	for i in 3:
-		w.append(roll_part(rng, mods))
-	# Mirror Anvil: the middle part copies the top part.
+		if i == 1 and int(mods.get("mid_floor", -1)) > 0:
+			# Bullseye: the middle part rolls its floor or better.
+			var m: Dictionary = mods.duplicate()
+			m.rarity = Chances.floored(mods.rarity, int(mods.mid_floor))
+			var p := roll_part(rng, m)
+			p.floored = true
+			w.append(p)
+		else:
+			w.append(roll_part(rng, mods))
+	# Matchbox (Mirror Anvil): the bottom part copies the whole top part.
 	if mods.get("mirror", 0.0) > 0.0 and rng.randf() < mods.mirror:
-		w[1] = (w[0] as Part).copy()
-		(w[1] as Part).mirrored = true
+		w[2] = (w[0] as Part).copy()
+		(w[2] as Part).mirrored = true
 	if mods.lucky and forge_number % Cfg.LUCKY_ANVIL_EVERY == 0:
 		var lucky := false
 		for p: Part in w:

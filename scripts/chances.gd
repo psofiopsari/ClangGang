@@ -6,10 +6,12 @@ extends RefCounted
 ##   shape:  [5 shares]   circle, square, triangle, star, wild
 ##   color:  [5 shares]   red, blue, green, yellow, rainbow
 ##   double: float        chance of a second shape on the part
-##   lucky:  bool         Lucky Anvil
+##   lucky:  bool         Lucky Anvil (old)
+##   mid_floor: int       Bullseye: the middle part rolls at least this rarity on forges (-1 none)
 ## Rules: a relic that raises one option never adds from nowhere. Shape and colour relics
 ## raise one option and SHRINK THE OTHERS IN PROPORTION (`raise`). Rarity relics TAKE FROM
-## COMMON (`from_common`), never below Cfg.COMMON_FLOOR.
+## COMMON (`from_common`, old relics) or RAISE ONE TIER WITH EVERY LOWER TIER PAYING
+## IN PROPORTION (`raise_tier`, Handoff 2), never below Cfg.COMMON_FLOOR.
 
 
 ## The forge's chances with no relics.
@@ -21,7 +23,8 @@ static func base() -> Dictionary:
 		"double": Cfg.DOUBLE_CHANCE,
 		"lucky": false,
 		"gilded": false,   # Gilded Edge: a double rolls one rarity higher (forges only)
-		"mirror": 0.0,     # Mirror Anvil: chance the middle part copies the top (forges only)
+		"mirror": 0.0,     # Matchbox: chance the bottom part copies the top (forges only)
+		"mid_floor": -1,   # Bullseye: the middle part rolls at least this rarity (forges only)
 		"truth": false,    # Triangle Truth: red triangles count as every shape
 	}
 
@@ -36,6 +39,7 @@ static func shop() -> Dictionary:
 		"lucky": false,
 		"gilded": false,
 		"mirror": 0.0,
+		"mid_floor": -1,
 		"truth": false,
 	}
 
@@ -91,6 +95,29 @@ static func from_common(shares: Array[float], points: float, split: Array) -> Ar
 	return [out, moved]
 
 
+## Rarity relics (Handoff 2): tier `t` gains `points`, and EVERY LOWER TIER PAYS IN
+## PROPORTION to its size; higher tiers are untouched. Common never drops below the floor
+## (it pays its share only down to it). Returns [new shares, points actually moved].
+static func raise_tier(shares: Array[float], t: int, points: float) -> Array:
+	var out := shares.duplicate()
+	var pool := 0.0
+	for j in t:
+		pool += shares[j]
+	if pool <= 0.0 or points <= 0.0:
+		return [out, 0.0]
+	# Every lower tier shrinks by the same factor k; common stops at the floor.
+	var k_floor := (Cfg.COMMON_FLOOR / shares[0]) if shares[0] > 0.0 else 0.0
+	var max_move := pool * (1.0 - k_floor)
+	var moved := clampf(points, 0.0, maxf(0.0, max_move))
+	if moved <= 0.0:
+		return [out, 0.0]
+	var k := (pool - moved) / pool
+	for j in t:
+		out[j] = shares[j] * k
+	out[t] += moved
+	return [out, moved]
+
+
 ## True when common sits at the floor: rarity relics can't move any more.
 static func common_maxed(m: Dictionary) -> bool:
 	return m.rarity[0] <= Cfg.COMMON_FLOOR + 1e-9
@@ -107,3 +134,14 @@ static func pick(rng: RandomNumberGenerator, shares: Array) -> int:
 		if shares[i] > 0.0:
 			return i
 	return 0
+
+
+## Bullseye: only rarity `floor` and above can roll; they keep their sizes relative to each
+## other. -1 = unchanged.
+static func floored(shares: Array, floor_tier: int) -> Array[float]:
+	var out: Array[float] = []
+	for j in shares.size():
+		out.append(shares[j] if j >= floor_tier else 0.0)
+	if floor_tier < 0:
+		return out
+	return normalized(out)

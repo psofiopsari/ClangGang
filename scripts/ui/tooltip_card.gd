@@ -145,6 +145,18 @@ static func part_spec(p: Part, controls: Array = []) -> Dictionary:
 		"sections": [shapes, value, chance, notes], "controls": controls}
 
 
+## A potion's card: name, "Potion" tag, what it does, its price (in the shop) and controls.
+static func potion_spec(id: StringName, price: int = -1, controls: Array = []) -> Dictionary:
+	var d := Cfg.potion(id)
+	var col := Color("c98bff")
+	var sections: Array = [[{"text": Cfg.potion_text(id)}],
+		[{"text": "One use. Takes one bench slot.", "color": SUB}]]
+	if price >= 0:
+		sections.append([{"row": ["Price", "%d gold" % price, Cfg.GOLD]}])
+	return {"title": String(d.get("name", id)), "color": col, "tag": "Potion", "tag_color": col,
+		"sections": sections, "controls": controls}
+
+
 static func relic_spec(id: StringName, price: int = -1) -> Dictionary:
 	var r := Cfg.relic(id)
 	var col: Color = Cfg.TIER_COLORS[int(r.get("tier", 0))] if r.has("tier") else Cfg.GOLD
@@ -156,6 +168,8 @@ static func relic_spec(id: StringName, price: int = -1) -> Dictionary:
 		more.append({"sub": ["Chance now", Odds.pct(Game.furnace_chance())]})
 	if id == &"growing_anvil" and Game.has_relic(id):
 		more.append({"sub": ["Pays now", "+%d gold per sale" % Game.growing_bonus]})
+	if id in [&"lucky_anvil", &"fine_metal"] and Game.has_relic(id) and Chances.common_maxed(Game.mods()):
+		more.append({"row": ["Maxed", "more copies do nothing", Cfg.BAD]})
 	if price >= 0:
 		more.append({"row": ["Price", "%d gold" % price, Cfg.GOLD]})
 	if not more.is_empty():

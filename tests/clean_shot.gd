@@ -20,7 +20,7 @@ func _go() -> void:
 	var C := Cfg.Col
 	G.debug_clear_stage()
 	G.next_stage()
-	for id: StringName in [&"lucky_anvil", &"star_seeker", &"wild_card"]:
+	for id: StringName in [&"lucky_anvil", &"star_seeker", &"bullseye"]:
 		G.gain_relic(id)
 	for k in [0, 1]:
 		var d: Dictionary = [{"conds": [{"pos": 1, "min": 1, "t": "rarity_at"}, {"color": 2, "pos": 2, "t": "color_at"}], "pristine": true}, {"conds": [{"pos": 0, "shape": 3, "t": "shape_at"}, {"min": 4, "pos": 1, "t": "rarity_at"}]}][k]

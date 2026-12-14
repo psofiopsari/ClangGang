@@ -292,3 +292,49 @@ static func _wild_glow(ci: CanvasItem, pts: PackedVector2Array, center: Vector2,
 		for p in pts:
 			halo.append(center + (p - center) * grow)
 		ci.draw_colored_polygon(halo, Color(col, 0.09 - 0.02 * ring))
+
+
+# --- Potions -------------------------------------------------------------
+# A potion's art: art/borders/potion_<id>.png (16 px, drawn at a whole-number scale), else a
+# small pixel flask drawn here. The Wild Card's liquid cycles through the colours.
+const _FLASK := [
+	"....####....",
+	"....#..#....",
+	"....#..#....",
+	"...##..##...",
+	"..#......#..",
+	".#........#.",
+	"#..........#",
+	"#..........#",
+	"#..........#",
+	"#..........#",
+	".#........#.",
+	"..########..",
+]
+
+
+static func draw_potion(ci: CanvasItem, rect: Rect2, id: StringName, pop := 1.0) -> void:
+	if pop <= 0.0:
+		return
+	var t := Ui.art("potion_%s" % id)
+	if t != null:
+		var k := maxi(1, int(rect.size.x * 0.75 * pop / t.get_width()))
+		var sz := t.get_size() * k
+		ci.draw_texture_rect(t, Rect2((rect.get_center() - sz * 0.5).round(), sz), false)
+		return
+	var k := maxi(1, int(rect.size.x * 0.6 * pop / 12.0))
+	var at := (rect.get_center() - Vector2(12, 12) * k * 0.5).round()
+	var hue := fmod(time() * 0.25, 1.0)
+	for y in _FLASK.size():
+		var row: String = _FLASK[y]
+		for x in row.length():
+			var px := Rect2(at + Vector2(x, y) * k, Vector2(k, k))
+			if row[x] == "#":
+				ci.draw_rect(px, Color("d9d4e6"))
+			elif y >= 5 and y <= 10 and x > 0 and x < 11 and row.find("#") < x and row.rfind("#") > x:
+				var liquid := Color.from_hsv(fmod(hue + x * 0.06 + y * 0.03, 1.0), 0.7, 0.95)
+				ci.draw_rect(px, liquid)
+			elif y >= 1 and y <= 3 and row.find("#") < x and row.rfind("#") > x:
+				ci.draw_rect(px, Color(1, 1, 1, 0.12))
+	# A glint on the glass.
+	ci.draw_rect(Rect2(at + Vector2(3, 6) * k, Vector2(k, k * 2)), Color(1, 1, 1, 0.7))

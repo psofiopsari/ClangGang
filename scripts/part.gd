@@ -15,7 +15,9 @@ static var red_triangle_wild := false
 
 # Marks for the relic that touched this part (the anvil shows them).
 var gilded := false      # Gilded Edge lifted it
-var mirrored := false    # Mirror Anvil copied it
+var mirrored := false    # Matchbox (Mirror Anvil) copied it
+var floored := false     # Bullseye set its rarity floor (its odds use the floor)
+var yolk := false        # Twin Yolk gave it its second shape (its odds skip the double)
 
 
 static func make(s: int, c: int, r: int, s2: int = -1, c2: int = -1) -> Part:

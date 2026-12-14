@@ -150,7 +150,7 @@ func _stage_screenshot(path: String) -> void:
 		_forge()
 	G.shelf[5].weapon = [Part.make(S.CIRCLE, C.BLUE, 1), Part.make(S.TRIANGLE, C.GREEN, 0), Part.make(S.SQUARE, C.RED, 2)]
 	G.shelf[3].weapon = [Part.make(S.SQUARE, C.RED, 0), Part.make(S.CIRCLE, C.RED, 3), Part.make(S.TRIANGLE, C.YELLOW, 0)]
-	for id: StringName in [&"deep_bench", &"rainbow_dust", &"rainbow_dust", &"lucky_anvil", &"lucky_anvil", &"lucky_anvil", &"star_seeker", &"growing_anvil", &"wild_card", &"triangle_truth"]:
+	for id: StringName in [&"deep_bench", &"rainbow_dust", &"rainbow_dust", &"lucky_anvil", &"lucky_anvil", &"lucky_anvil", &"star_seeker", &"growing_anvil", &"batteries", &"triangle_truth"]:
 		G.gain_relic(id)
 	G.bench[0] = Part.make(S.STAR, C.YELLOW, 3)
 	G.bench_changed.emit()
@@ -306,176 +306,220 @@ func _stages() -> void:
 	_check("bench kept across stages", G.bench[0] != null)
 
 
-## Handoff 2 step 5: the relic list.
+## Handoff 2 section 7: the relic list (handoff names; ids are the old relics'), and potions.
 func _relics() -> void:
 	var S := Cfg.Shape
 	var C := Cfg.Col
 	if G.shop_is_open:
 		G.close_shop()
 	G.new_run(31)
-	var names: Array[String] = []
 	for r in Cfg.RELICS:
-		names.append(r.name)
 		if Cfg.relic_text(r.id) == "":
 			_check("%s has a text" % r.name, false)
 	print("  relics: %d in the shop, %d disabled" % [Cfg.RELICS.size(), Cfg.RELICS_DISABLED.size()])
-	_check("relic texts start with their trigger", Cfg.relic_text(&"coin_magnet").begins_with("On sell:") and Cfg.relic_text(&"mirror_anvil").begins_with("On forge:"))
+	_check("30 relics", Cfg.RELICS.size() == 30)
+	_check("no legendary relics yet", Cfg.RELICS.all(func(r: Dictionary) -> bool: return r.tier != Cfg.Tier.LEGENDARY))
+	_check("trigger texts: 'On sell: +1 gold...', passive ones plain", Cfg.relic_text(&"growing_anvil").begins_with("On sell: +1 gold") and Cfg.relic_text(&"lucky_anvil") == "Rare chance +3%." and Cfg.relic_text(&"hot_hand").begins_with("On fill:"))
+	_check("the tag says Stacks (max 2) for Traffic Cone", Cfg.relic_tag(&"deep_bench") == "Rare  -  Stacks (max 2)")
 	# Stacking and uniques.
 	G.gain_relic(&"lucky_anvil")
 	G.gain_relic(&"lucky_anvil")
 	G.gain_relic(&"steady_hands")
 	G.gain_relic(&"steady_hands")
 	_check("stackable relics stack, unique ones don't", G.relic_count(&"lucky_anvil") == 2 and G.relic_count(&"steady_hands") == 1)
+	# Sparky: rare +3% per copy, common and uncommon pay in proportion, higher tiers untouched.
 	var b := Roller.default_mods()
-	_check("lucky anvil x2 takes 6 points from common", is_equal_approx(G.mods().rarity[0], b.rarity[0] - 2 * Cfg.LUCKY_ANVIL_POINTS))
+	var m: Dictionary = G.mods()
+	_check("sparky x2: rare +6%% (%s)" % Odds.pct(m.rarity[2]), is_equal_approx(m.rarity[2], b.rarity[2] + 2 * Cfg.LUCKY_ANVIL_POINTS))
+	_check("common and uncommon shrink in proportion", is_equal_approx(m.rarity[0] / m.rarity[1], b.rarity[0] / b.rarity[1]) and is_equal_approx(m.rarity[3], b.rarity[3]))
+	var tot := 0.0
+	for x in m.rarity:
+		tot += x
+	_check("rarity still adds up to 100%", is_equal_approx(tot, 1.0))
 	for k in 60:
 		G.gain_relic(&"lucky_anvil")
-	_check("the common floor holds (%s)" % Odds.pct(G.mods().rarity[0]), is_equal_approx(G.mods().rarity[0], Cfg.COMMON_FLOOR))
+	_check("the common floor holds (%s)" % Odds.pct(G.mods().rarity[0]), is_equal_approx(G.mods().rarity[0], Cfg.COMMON_FLOOR) and Chances.common_maxed(G.mods()))
+	G.new_run(31)
+	G.gain_relic(&"fine_metal")
+	_check("rubber duck: uncommon +2%, from common", is_equal_approx(G.mods().rarity[1], b.rarity[1] + Cfg.FINE_METAL_POINTS) and is_equal_approx(G.mods().rarity[0], b.rarity[0] - Cfg.FINE_METAL_POINTS))
 	for k in 30:
 		G.gain_relic(&"quick_strike")
-	_check("quick strike multiplies, never zero (%.2f s)" % G.refill_time(), G.refill_time() > 0.0 and is_equal_approx(G.refill_time(), Cfg.CHARGE_REFILL * pow(0.9, 30)))
-	# The shop never offers an owned unique relic.
-	var unique_ok := true
+	_check("instant coffee multiplies, never zero (%.2f s)" % G.refill_time(), G.refill_time() > 0.0 and is_equal_approx(G.refill_time(), Cfg.CHARGE_REFILL * pow(0.9, 30)))
+	# Colour relics: crayons +5%, paintbrush +1% rainbow; the others shrink.
+	G.gain_relic(&"red_crayon")
+	G.gain_relic(&"rainbow_dust")
+	m = G.mods()
+	_check("red crayon then paintbrush: red %s, rainbow %s" % [Odds.pct(m.color[C.RED]), Odds.pct(m.color[C.RAINBOW])], m.color[C.RED] > b.color[C.RED] + 0.04 and m.color[C.RED] > m.color[C.BLUE] and is_equal_approx(m.color[C.RAINBOW], Chances.raise(Chances.raise(b.color, C.RAINBOW, 0.01), C.RED, 0.05)[C.RAINBOW]))
+	G.gain_relic(&"twin_seeds")
+	_check("walkie talkie: double +1%", is_equal_approx(G.mods().double, Cfg.DOUBLE_CHANCE + 0.01))
+	# Traffic Cone: max 2 copies, bench 1 + 2.
+	for k in 4:
+		G.gain_relic(&"deep_bench")
+	_check("traffic cone stops at 2 (bench %d)" % G.bench.size(), G.relic_count(&"deep_bench") == 2 and G.bench.size() == 3)
+	G.gain_relic(&"steady_hands")
+	# The shop never offers an owned unique relic, nor a relic at its max.
+	var pool_ok := true
 	for k in 30:
 		G.open_shop()
 		for o in G.shop_relics:
-			unique_ok = unique_ok and not (o.id == &"steady_hands")
+			pool_ok = pool_ok and o.id != &"steady_hands" and o.id != &"deep_bench"
 		G.close_shop()
-	_check("an owned unique relic leaves the shop", unique_ok)
-	# Steady Hands: first strike of each weapon is free.
+	_check("owned uniques and maxed relics leave the shop", pool_ok)
+	# Free Sample: first strike of each weapon is free.
 	G.set_shelf([{"conds": [{"t": "shape_at", "pos": 0, "shape": S.STAR}]}])
 	G.gold = 100
 	_forge([Part.make(S.CIRCLE, C.RED, 0), Part.make(S.SQUARE, C.RED, 0), Part.make(S.SQUARE, C.BLUE, 0)])
 	G.gold = 100
 	G.charges = 0
 	G.strike(1)
-	_check("steady hands: first strike free", G.gold == 100 and G.paid_strikes == 0)
+	_check("free sample: first strike free", G.gold == 100 and G.paid_strikes == 0)
 	G.strike(1)
 	_check("then the second is paid", G.gold == 100 - Cfg.strike_price(0))
-	# Sales: Coin Magnet, Hoarder's Bench, Growing Anvil.
+	# Coupon: paid strikes cost 2 less per copy, never below 1.
+	G.new_run(36)
+	G.gain_relic(&"spark_plug")
+	_check("coupon: %d -> %d" % [Cfg.strike_price(0), G.gold_strike_cost()], G.gold_strike_cost() == Cfg.strike_price(0) - Cfg.COUPON_OFF)
+	for k in 5:
+		G.gain_relic(&"spark_plug")
+	_check("coupon never below 1", G.gold_strike_cost() == 1)
+	# Shoebox: moving a part to an empty bench slot is free.
+	G.new_run(37)
+	G.gain_relic(&"lucky_tin")
+	G.set_shelf([{"conds": [{"t": "shape_at", "pos": 0, "shape": S.STAR}]}])
+	_forge([Part.make(S.CIRCLE, C.RED, 0), Part.make(S.SQUARE, C.RED, 0), Part.make(S.SQUARE, C.BLUE, 0)])
+	G.charges = 0
+	G.gold = 50
+	_check("shoebox: to the bench costs nothing", G.anvil_to_bench(0, 0) and G.gold == 50 and G.charges == 0)
+	# Sales: Tip Jar, Toolbox, Basil.
 	G.new_run(32)
 	G.gain_relic(&"coin_magnet")
 	G.gain_relic(&"coin_magnet")
 	G.gain_relic(&"hoarders_bench")
 	G.gain_relic(&"growing_anvil")
 	G.bench[0] = Part.make(S.CIRCLE, C.RED, 0)
-	_check("sale bonus = 2x2 + 1 bench part + growing 1", G.sale_bonus() == 2 * Cfg.COIN_MAGNET_GOLD + Cfg.HOARDER_GOLD + Cfg.GROWING_ANVIL_START)
+	_check("sale bonus = 2x2 + 2 per bench part + basil 1", G.sale_bonus() == 2 * Cfg.COIN_MAGNET_GOLD + Cfg.HOARDER_GOLD + Cfg.GROWING_ANVIL_START)
+	G.bench[0] = Potion.make(&"wild_card")
+	_check("toolbox counts parts, not potions", G.sale_bonus() == 2 * Cfg.COIN_MAGNET_GOLD + Cfg.GROWING_ANVIL_START)
+	G.bench[0] = Part.make(S.CIRCLE, C.RED, 0)
 	_forge([Part.make(S.CIRCLE, C.RED, 0), Part.make(S.SQUARE, C.RED, 0), Part.make(S.SQUARE, C.BLUE, 0)])
 	var g: int = G.gold
 	var expect: int = G.sale_price() - Cfg.FORGE_COST
 	_forge()
 	_check("a sale pays its bonus", G.gold == g + expect)
-	# Growing Anvil grows with each filled slot; Spark Plug and Hot Hand on place.
-	G.gain_relic(&"spark_plug")
+	# Basil grows with each filled slot; Chili Pepper: one free forge after the free one.
 	G.gain_relic(&"hot_hand")
 	G.set_shelf([{"conds": [{"t": "shape_at", "pos": 0, "shape": S.CIRCLE}]}, {"conds": [{"t": "shape_at", "pos": 0, "shape": S.STAR}]}])
 	_forge([Part.make(S.CIRCLE, C.RED, 0), Part.make(S.SQUARE, C.RED, 0), Part.make(S.SQUARE, C.BLUE, 0)])
-	G.charges = 0
 	G.place(0)
-	_check("growing anvil +1 per filled slot", G.growing_bonus == Cfg.GROWING_ANVIL_START + 1)
-	_check("spark plug restores a charge", G.charges == Cfg.SPARK_PLUG_CHARGES)
-	g = G.gold
-	for k in Cfg.HOT_HAND_FORGES:
-		_forge()
-	_check("hot hand: %d free forges" % Cfg.HOT_HAND_FORGES, G.gold >= g and G.hot_forges == 0 and G.forge_cost() == Cfg.FORGE_COST)
-	# Pocket Furnace: copies multiply the chance that is left.
+	_check("basil +1 per filled slot", G.growing_bonus == Cfg.GROWING_ANVIL_START + 1)
+	_check("chili pepper: a free forge waits", G.hot_forges == 1 and G.forge_cost() == 0)
+	_forge()
+	_check("the forge after a fill is free and keeps the chili", G.hot_forges == 1 and G.forge_cost() == 0)
+	_forge()
+	_check("then the chili's forge, then paid again", G.hot_forges == 0 and G.forge_cost() == Cfg.FORGE_COST)
+	# Gold Tooth: copies add.
 	G.gain_relic(&"pocket_furnace")
 	G.gain_relic(&"pocket_furnace")
-	_check("pocket furnace x2: %s" % Odds.pct(G.furnace_chance()), is_equal_approx(G.furnace_chance(), 0.19))
-	# Spare Parts: a sold weapon drops a part onto the bench.
+	_check("gold tooth x2: %s" % Odds.pct(G.furnace_chance()), is_equal_approx(G.furnace_chance(), 0.2))
+	# Oven Mitt: a sold weapon drops a part onto the bench.
 	G.gain_relic(&"spare_parts")
 	_forge([Part.make(S.STAR, C.RAINBOW, 3), Part.make(S.STAR, C.RAINBOW, 3), Part.make(S.STAR, C.RAINBOW, 3)])
 	G.bench[0] = null
 	_forge()
-	_check("spare parts: a part lands on the bench", G.bench[0] != null and (G.bench[0] as Part).shape == S.STAR)
-	# Chance relics: exact odds against sampling.
+	_check("oven mitt: a part lands on the bench", G.bench[0] != null and (G.bench[0] as Part).shape == S.STAR)
+	# Ink Bottle: all three parts one colour (rainbow counts), +10 gold per copy.
+	G.gain_relic(&"ink_bottle")
+	G.gain_relic(&"ink_bottle")
+	_check("ink bottle: red, rainbow, red match", G.same_colour([Part.make(S.CIRCLE, C.RED, 0), Part.make(S.SQUARE, C.RAINBOW, 0), Part.make(S.STAR, C.RED, 0)]))
+	_check("but red, blue, red don't", not G.same_colour([Part.make(S.CIRCLE, C.RED, 0), Part.make(S.SQUARE, C.BLUE, 0), Part.make(S.STAR, C.RED, 0)]))
+	var ink: Array[String] = []
+	var on_fire := func(id: StringName, _w: String, t: String) -> void:
+		if id == &"ink_bottle":
+			ink.append(t)
+	G.relic_fired.connect(on_fire)
+	_forge([Part.make(S.CIRCLE, C.BLUE, 0), Part.make(S.SQUARE, C.RAINBOW, 0), Part.make(S.SQUARE, C.BLUE, 0)])
+	_forge([Part.make(S.CIRCLE, C.GREEN, 0), Part.make(S.SQUARE, C.RED, 0), Part.make(S.SQUARE, C.GREEN, 0)])
+	G.relic_fired.disconnect(on_fire)
+	_check("ink bottle x2: +20 on the matching forge only (%s)" % str(ink), ink == ["+%d" % (2 * Cfg.INK_BOTTLE_GOLD)])
+	# Batteries: +3 forges every stage.
+	var lim: int = G.forge_limit()
+	G.gain_relic(&"batteries")
+	_check("batteries: +%d forges" % Cfg.BATTERIES_FORGES, G.forge_limit() == lim + Cfg.BATTERIES_FORGES)
+	# Chance relics on forges: exact odds against sampling (Matchbox, Bullseye, ...).
 	G.new_run(33)
-	for id: StringName in [&"mirror_anvil", &"gilded_edge", &"twin_seeds", &"twin_seeds", &"double_down", &"rainbow_dust", &"wild_seeds", &"fine_metal", &"lucky_tin", &"triangle_truth"]:
+	for id: StringName in [&"mirror_anvil", &"bullseye", &"twin_seeds", &"rainbow_dust", &"wild_seeds", &"fine_metal", &"lucky_anvil", &"triangle_truth", &"blue_crayon"]:
 		G.gain_relic(id)
-	var m: Dictionary = G.mods()
-	_check("double chance stacks (%s)" % Odds.pct(m.double), is_equal_approx(m.double, Cfg.DOUBLE_CHANCE + 2 * Cfg.TWIN_SEEDS_POINTS + Cfg.DOUBLE_DOWN_POINTS))
+	m = G.mods()
 	var conds_list: Array = [
 		[{"t": "count", "kind": "shape", "value": S.TRIANGLE, "n": 3}],
-		[{"t": "count", "kind": "color", "value": C.RED, "n": 2}, {"t": "rarity_at", "pos": 1, "min": Cfg.Rarity.RARE}],
+		[{"t": "count", "kind": "color", "value": C.RED, "n": 2}, {"t": "rarity_at", "pos": 1, "min": Cfg.Rarity.EPIC}],
 		[{"t": "different_shapes"}],
 		[{"t": "double", "pos": -1}, {"t": "count", "kind": "rarity", "value": Cfg.Rarity.EPIC, "n": 1}],
+		[{"t": "shape_at", "pos": 0, "shape": S.STAR}, {"t": "shape_at", "pos": 2, "shape": S.STAR}],
 	]
 	var mc := Odds.sample(conds_list, m, 60000)
 	for i in conds_list.size():
 		var ex := Odds.slot_odds(conds_list[i], m)
 		_check("relics exact vs sampled %d: %.4f vs %.4f" % [i + 1, ex, mc[i]], absf(ex - mc[i]) < 0.01 + ex * 0.1)
-	_check("triangle truth: a red triangle counts as a circle", Part.make(S.TRIANGLE, C.RED, 0).shape_count(S.CIRCLE) == 1 and Part.make(S.TRIANGLE, C.BLUE, 0).shape_count(S.CIRCLE) == 0)
-	var gild := true
 	var rng := RandomNumberGenerator.new()
+	var mid_ok := true
+	var copies := 0
 	for k in 3000:
-		var p := Roller.roll_part(rng, m)
-		gild = gild and (not p.is_double() or p.rarity >= Cfg.Rarity.UNCOMMON)
-	_check("gilded edge: doubles are never common", gild)
-	var dbl := 0
-	var myth := 0
-	for k in 400000:
-		var p := Roller.roll_part(rng, m)
-		if p.is_double():
-			dbl += 1
-			if p.rarity == Cfg.Rarity.MYTHIC:
-				myth += 1
-	var want := Odds.rarity_p(Part.make(S.CIRCLE, C.RED, Cfg.Rarity.MYTHIC, S.STAR, C.RED), m)
-	_check("gilded mythic double: shown %s vs rolled %s" % [Odds.pct(want), Odds.pct(float(myth) / dbl)], absf(want - float(myth) / dbl) < 0.01)
-	# Mirror Anvil never on strikes; Colour Bleed spreads a colour.
+		var w := Roller.roll_weapon(rng, m, k + 1)
+		mid_ok = mid_ok and (w[1] as Part).rarity >= Cfg.Rarity.RARE
+		if (w[2] as Part).mirrored:
+			copies += 1
+	_check("bullseye: the middle part is always rare or better", mid_ok)
+	_check("matchbox: the bottom copies the top about 20%% (%d / 3000)" % copies, copies > 480 and copies < 720)
+	_check("ketchup: a red triangle counts as a circle", Part.make(S.TRIANGLE, C.RED, 0).shape_count(S.CIRCLE) == 1 and Part.make(S.TRIANGLE, C.BLUE, 0).shape_count(S.CIRCLE) == 0)
+	# Twin Yolk: the first forge of each stage has a double; its odds don't count the double.
+	G.new_run(38)
+	G.gain_relic(&"double_down")
 	G.set_shelf([{"conds": [{"t": "shape_at", "pos": 0, "shape": S.STAR}]}])
-	G.gain_relic(&"colour_bleed")
-	var spread := 0
-	for k in 200:
-		_forge([Part.make(S.CIRCLE, C.RED, 0), Part.make(S.SQUARE, C.BLUE, 0), Part.make(S.SQUARE, C.GREEN, 0)])
-		G.charges = 1
-		G.strike(0)
-		var c0: int = (G.anvil[0] as Part).color
-		if (G.anvil[2] as Part).color == c0 and c0 != C.GREEN:
-			spread += 1
-		if G.shop_is_open:
-			G.close_shop()
-	_check("colour bleed spreads sometimes (%d of 200)" % spread, spread > 15 and spread < 90)
-	# Head Start: one requirement met per copy, never changing the pyramid.
+	_forge()
+	var doubles := 0
+	for p: Part in G.anvil:
+		if p.yolk:
+			doubles += 1
+	_check("twin yolk: one part is a double", doubles == 1)
+	_forge()
+	var later := 0
+	for p: Part in G.anvil:
+		if p.yolk:
+			later += 1
+	_check("only the first forge of the stage", later == 0)
+	# Pineapple: one requirement met each stage (unique), the pyramid never changes.
 	G.new_run(34)
 	G.gain_relic(&"head_start")
 	G.gain_relic(&"head_start")
 	var before: String = JSON.stringify(G.pyramids[1])
 	G.debug_clear_stage()
 	G.next_stage()
-	_check("head start x2 meets 2 requirements", G.head_start.size() == 2 and JSON.stringify(G.pyramids[1]) == before)
-	var met := 0
-	for s in G.shelf:
-		met += (s.def.get("met", []) as Array).size()
-	_check("and the shelf shows them", met == 2)
-	# Colour Lock doubles the picked colour.
-	G.gain_relic(&"colour_lock")
-	var red0: float = G.mods().color[C.RED]
-	G.pick_colour_lock(C.RED)
-	_check("colour lock: red %s -> %s" % [Odds.pct(red0), Odds.pct(G.mods().color[C.RED])], G.mods().color[C.RED] > red0 * 1.6)
-	# Wild Card: once per stage.
-	G.gain_relic(&"wild_card")
-	_forge([Part.make(S.CIRCLE, C.RED, 0), Part.make(S.SQUARE, C.BLUE, 0), Part.make(S.SQUARE, C.GREEN, 0)])
-	G.arm_wild_card()
-	_check("wild card turns a part wild", G.use_wild_card(1) and (G.anvil[1] as Part).shape == S.WILD and G.wild_card_used)
-	G.arm_wild_card()
-	_check("only once per stage", not G.wild_card_armed)
-	# Perfect Pitch: a straight forge fills two slots.
+	_check("pineapple meets 1 requirement", G.head_start.size() == 1 and JSON.stringify(G.pyramids[1]) == before)
+	# Tuning Fork: a straight forge fills two slots.
 	G.gain_relic(&"perfect_pitch")
 	G.set_shelf([{"conds": [{"t": "shape_at", "pos": 0, "shape": S.CIRCLE}]}, {"conds": [{"t": "color_at", "pos": 0, "color": C.RED}]}, {"conds": [{"t": "shape_at", "pos": 0, "shape": S.STAR}]}])
 	_forge([Part.make(S.CIRCLE, C.RED, 0), Part.make(S.SQUARE, C.BLUE, 0), Part.make(S.SQUARE, C.GREEN, 0)])
 	G.place(0)
-	_check("perfect pitch: the weapon waits for a second slot", G.pitch_pending and G.has_weapon() and G.slot_fits(1))
+	_check("tuning fork: the weapon waits for a second slot", G.pitch_pending and G.has_weapon() and G.slot_fits(1))
 	_check("no strikes meanwhile", not G.strike(1))
 	G.place(1)
 	_check("both slots filled", G.shelf[0].weapon != null and G.shelf[1].weapon != null and not G.has_weapon() and not G.pitch_pending)
-	# Second Chance: 5 more forges once per stage.
-	G.gain_relic(&"second_chance")
-	_limit_on = true
-	G.stage_start_forges = G.forges - G.forge_limit()
-	_check("second chance: not out of forges yet", not G.out_of_forges())
-	_forge()
-	_check("second chance gives %d forges" % Cfg.SECOND_CHANCE_FORGES, G.forges_left() == Cfg.SECOND_CHANCE_FORGES - 1 and G.second_chance_used)
-	_limit_on = false
+	# Potions: Wild Card on the bench, dragged onto a part.
+	G.new_run(39)
+	G.set_shelf([{"conds": [{"t": "shape_at", "pos": 0, "shape": S.STAR}]}])
+	G.gold = 200
+	G.open_shop()
+	_check("the shop offers a potion", G.shop_potions.size() == Cfg.SHOP_POTIONS)
+	_check("buying it puts it on the bench", G.buy_potion(0) and G.bench[0] is Potion)
+	G.close_shop()
+	_forge([Part.make(S.CIRCLE, C.RED, 0), Part.make(S.SQUARE, C.BLUE, 0), Part.make(S.SQUARE, C.GREEN, 0)])
+	_check("a part can't be put in the potion's slot", not G.anvil_to_bench(0, 0))
+	_check("a potion isn't a bench part to swap in", not G.bench_to_anvil(0, 1))
+	_check("wild card potion: the part turns wild and the potion is spent", G.use_potion(0, 1) and (G.anvil[1] as Part).shape == S.WILD and G.bench[0] == null)
+	G.bench[0] = Potion.make(&"wild_card")
+	g = G.gold
+	_check("a potion in the bin sells for %d" % Cfg.POTION_SELL, G.bin_bench(0) and G.gold == g + Cfg.POTION_SELL)
 	G.new_run(35)
 	_check("a new run drops the relics", G.relics.is_empty() and not Part.red_triangle_wild)
 

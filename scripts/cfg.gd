@@ -85,71 +85,112 @@ const HOT_IRON_COOLDOWN := 0.3
 enum Tier { COMMON, UNCOMMON, RARE, LEGENDARY }
 const TIER_NAMES := ["Common", "Uncommon", "Rare", "Legendary"]
 const TIER_COLORS: Array[Color] = [Color("a8a6b4"), Color("5f7bff"), Color("ffd23f"), Color("ff8a1e")]
-const RELIC_TIER_WEIGHTS: Array[float] = [50.0, 30.0, 15.0, 5.0]
+const RELIC_TIER_WEIGHTS: Array[float] = [55.0, 39.0, 5.0, 1.0]   # per shop relic slot (placeholder)
 const RELIC_TIER_PRICES: Array[int] = [30, 45, 65, 100]
+# Trigger keywords: the card text starts with one, then a colon. Passive relics have none.
 const TRIGGER_NAMES := {&"forge": "On forge", &"strike": "On strike", &"sell": "On sell",
-	&"place": "On place", &"stage": "Per stage", &"active": "Active", &"passive": "Always"}
+	&"fill": "On fill", &"place": "On fill", &"stage": "Per stage", &"active": "Active", &"passive": ""}
 
-# Relic numbers (placeholders).
-const LUCKY_ANVIL_POINTS := 0.03            # from common, per copy
-const LUCKY_ANVIL_SPLIT := [0.25, 0.35, 0.25, 0.1, 0.05]   # uncommon .. mythic: the middle tiers get most
-const QUICK_STRIKE_MULT := 0.9              # charges refill 10% faster per copy (multiplied)
-const COIN_MAGNET_GOLD := 2
+# Relic numbers (placeholders). Names are the handoff's; the ids are the old relics'
+# (renamed in place, so saved runs still read): see RELICS below.
+const LUCKY_ANVIL_POINTS := 0.03            # Sparky: rare +3%, every lower tier pays in proportion
+const QUICK_STRIKE_MULT := 0.9              # Instant Coffee: 10% faster per copy (multiplied)
+const COIN_MAGNET_GOLD := 2                 # Tip Jar
+const COUPON_OFF := 2                       # Coupon: a paid strike costs 2 less per copy (at least 1)
+const POCKET_FURNACE_CHANCE := 0.10         # Gold Tooth: +10% per copy (added)
+const TWIN_SEEDS_POINTS := 0.01             # Walkie Talkie: double +1% per copy (was 0.5)
+const RAINBOW_DUST_POINTS := 0.01           # Paintbrush
+const STAR_SEEKER_STEP := 0.01              # Sheriff
+const WILD_SEEDS_POINTS := 0.01             # Clay
+const FINE_METAL_POINTS := 0.02             # Rubber Duck: uncommon +2%
+const HOARDER_GOLD := 2                     # Toolbox: per bench part, per copy
+const HAGGLER_DISCOUNT := 0.25              # Receipt
+const INK_BOTTLE_GOLD := 10                 # Ink Bottle: per copy
+const CRAYON_POINTS := 0.05                 # Red / Blue / Green / Yellow Crayon
+const HOT_HAND_FORGES := 1                  # Chili Pepper: free forges after a fill
+const HOT_HAND_COUNTS := true               # (flag) Chili Pepper's free forge still uses the stage limit
+const BULLSEYE_FLOOR := Rarity.RARE         # Bullseye: the middle part's lowest rarity
+const DEEP_BENCH_SLOTS := 1                 # Traffic Cone: per copy
+const DEEP_BENCH_MAX := 2                   # Traffic Cone: max copies (bench 1 + 2 = 3)
+const MIRROR_ANVIL_CHANCE := 0.20           # Matchbox: the bottom part copies the top part
+const GROWING_ANVIL_START := 1              # Basil
+const BATTERIES_FORGES := 3                 # Batteries: per copy, every stage
+const SHOEBOX_BACK_FREE := false            # (flag) Shoebox: moves back from the bench stay paid
+# Old relics' numbers (disabled, kept so they can be restored).
+const LUCKY_ANVIL_SPLIT := [0.25, 0.35, 0.25, 0.1, 0.05]
 const SPARK_PLUG_CHARGES := 1
-const LUCKY_TIN_POINTS := 0.01              # to rare, from common
-const DOUBLE_DOWN_POINTS := 0.005           # double and rainbow, each
-const POCKET_FURNACE_CHANCE := 0.10         # per copy: 1 - 0.9^copies
-const TWIN_SEEDS_POINTS := 0.005
-const RAINBOW_DUST_POINTS := 0.01
-const STAR_SEEKER_STEP := 0.01
-const WILD_SEEDS_POINTS := 0.01
-const FINE_METAL_POINTS := 0.02             # to uncommon only
-const HOARDER_GOLD := 1                     # per bench part, per copy
-const MIRROR_ANVIL_CHANCE := 0.20
+const LUCKY_TIN_POINTS := 0.01
+const DOUBLE_DOWN_POINTS := 0.005
 const COLOUR_BLEED_CHANCE := 0.20
-const GROWING_ANVIL_START := 1
 const COLOUR_LOCK_MULT := 2.0
-const HOT_HAND_FORGES := 3
-const HOT_HAND_COUNTS := true               # (flag) Hot Hand's free forges still count against the limit
 const SECOND_CHANCE_FORGES := 5
-const DEEP_BENCH_SLOTS := 1                 # per copy
-const HAGGLER_DISCOUNT := 0.25
 const WILD_CARD_BREAKS_STRAIGHT := true     # (flag) a Wild Card part is no longer a straight forge
 
+# "max": a stackable relic leaves the shop pool at that many copies. "tint": the icon's
+# colour instead of the tier's (the four crayons share one icon, recoloured).
 const RELICS: Array[Dictionary] = [
-	{"id": &"lucky_anvil", "name": "Lucky Anvil", "tier": Tier.COMMON, "stack": true, "trigger": &"forge", "odds": true},
-	{"id": &"quick_strike", "name": "Quick Strike", "tier": Tier.COMMON, "stack": true, "trigger": &"passive"},
-	{"id": &"coin_magnet", "name": "Coin Magnet", "tier": Tier.COMMON, "stack": true, "trigger": &"sell"},
-	{"id": &"steady_hands", "name": "Steady Hands", "tier": Tier.COMMON, "stack": false, "trigger": &"forge"},
-	{"id": &"spark_plug", "name": "Spark Plug", "tier": Tier.COMMON, "stack": true, "trigger": &"place"},
-	{"id": &"lucky_tin", "name": "Lucky Tin", "tier": Tier.COMMON, "stack": true, "trigger": &"forge", "odds": true},
-	{"id": &"double_down", "name": "Double Down", "tier": Tier.UNCOMMON, "stack": true, "trigger": &"passive", "odds": true},
-	{"id": &"pocket_furnace", "name": "Pocket Furnace", "tier": Tier.UNCOMMON, "stack": true, "trigger": &"sell"},
-	{"id": &"twin_seeds", "name": "Twin Seeds", "tier": Tier.UNCOMMON, "stack": true, "trigger": &"passive", "odds": true},
-	{"id": &"rainbow_dust", "name": "Rainbow Dust", "tier": Tier.UNCOMMON, "stack": true, "trigger": &"passive", "odds": true},
-	{"id": &"star_seeker", "name": "Star Seeker", "tier": Tier.UNCOMMON, "stack": true, "trigger": &"passive", "odds": true},
-	{"id": &"wild_seeds", "name": "Wild Seeds", "tier": Tier.UNCOMMON, "stack": true, "trigger": &"passive", "odds": true},
-	{"id": &"fine_metal", "name": "Fine Metal", "tier": Tier.UNCOMMON, "stack": true, "trigger": &"forge", "odds": true},
-	{"id": &"hoarders_bench", "name": "Hoarder's Bench", "tier": Tier.UNCOMMON, "stack": true, "trigger": &"sell"},
-	{"id": &"gilded_edge", "name": "Gilded Edge", "tier": Tier.UNCOMMON, "stack": false, "trigger": &"forge", "odds": true},
-	{"id": &"haggler", "name": "Haggler", "tier": Tier.UNCOMMON, "stack": false, "trigger": &"passive"},
-	{"id": &"deep_bench", "name": "Deep Bench", "tier": Tier.UNCOMMON, "stack": true, "trigger": &"passive"},
-	{"id": &"triangle_truth", "name": "Triangle Truth", "tier": Tier.RARE, "stack": false, "trigger": &"passive", "odds": true},
-	{"id": &"mirror_anvil", "name": "Mirror Anvil", "tier": Tier.RARE, "stack": false, "trigger": &"forge", "odds": true},
-	{"id": &"colour_bleed", "name": "Colour Bleed", "tier": Tier.RARE, "stack": false, "trigger": &"strike"},
-	{"id": &"head_start", "name": "Head Start", "tier": Tier.RARE, "stack": true, "trigger": &"stage"},
-	{"id": &"growing_anvil", "name": "Growing Anvil", "tier": Tier.RARE, "stack": false, "trigger": &"sell"},
-	{"id": &"spare_parts", "name": "Spare Parts", "tier": Tier.RARE, "stack": false, "trigger": &"sell"},
-	{"id": &"colour_lock", "name": "Colour Lock", "tier": Tier.RARE, "stack": false, "trigger": &"stage", "odds": true},
-	{"id": &"hot_hand", "name": "Hot Hand", "tier": Tier.RARE, "stack": false, "trigger": &"place"},
-	{"id": &"perfect_pitch", "name": "Perfect Pitch", "tier": Tier.LEGENDARY, "stack": false, "trigger": &"place"},
-	{"id": &"wild_card", "name": "Wild Card", "tier": Tier.LEGENDARY, "stack": false, "trigger": &"active"},
-	{"id": &"second_chance", "name": "Second Chance", "tier": Tier.LEGENDARY, "stack": false, "trigger": &"stage"},
+	{"id": &"lucky_anvil", "name": "Sparky", "tier": Tier.COMMON, "stack": true, "trigger": &"passive", "odds": true},
+	{"id": &"quick_strike", "name": "Instant Coffee", "tier": Tier.COMMON, "stack": true, "trigger": &"passive"},
+	{"id": &"coin_magnet", "name": "Tip Jar", "tier": Tier.COMMON, "stack": true, "trigger": &"passive"},
+	{"id": &"spark_plug", "name": "Coupon", "tier": Tier.COMMON, "stack": true, "trigger": &"passive"},
+	{"id": &"lucky_tin", "name": "Shoebox", "tier": Tier.COMMON, "stack": false, "trigger": &"passive"},
+	{"id": &"steady_hands", "name": "Free Sample", "tier": Tier.UNCOMMON, "stack": false, "trigger": &"passive"},
+	{"id": &"double_down", "name": "Twin Yolk", "tier": Tier.UNCOMMON, "stack": false, "trigger": &"passive"},
+	{"id": &"pocket_furnace", "name": "Gold Tooth", "tier": Tier.UNCOMMON, "stack": true, "trigger": &"passive"},
+	{"id": &"twin_seeds", "name": "Walkie Talkie", "tier": Tier.UNCOMMON, "stack": true, "trigger": &"passive", "odds": true},
+	{"id": &"rainbow_dust", "name": "Paintbrush", "tier": Tier.UNCOMMON, "stack": true, "trigger": &"passive", "odds": true},
+	{"id": &"star_seeker", "name": "Sheriff", "tier": Tier.UNCOMMON, "stack": true, "trigger": &"passive", "odds": true},
+	{"id": &"wild_seeds", "name": "Clay", "tier": Tier.UNCOMMON, "stack": true, "trigger": &"passive", "odds": true},
+	{"id": &"fine_metal", "name": "Rubber Duck", "tier": Tier.UNCOMMON, "stack": true, "trigger": &"passive", "odds": true},
+	{"id": &"hoarders_bench", "name": "Toolbox", "tier": Tier.UNCOMMON, "stack": true, "trigger": &"passive"},
+	{"id": &"haggler", "name": "Receipt", "tier": Tier.UNCOMMON, "stack": false, "trigger": &"passive"},
+	{"id": &"ink_bottle", "name": "Ink Bottle", "tier": Tier.UNCOMMON, "stack": true, "trigger": &"forge"},
+	{"id": &"red_crayon", "name": "Red Crayon", "tier": Tier.UNCOMMON, "stack": true, "trigger": &"passive", "odds": true, "crayon": Col.RED},
+	{"id": &"blue_crayon", "name": "Blue Crayon", "tier": Tier.UNCOMMON, "stack": true, "trigger": &"passive", "odds": true, "crayon": Col.BLUE},
+	{"id": &"green_crayon", "name": "Green Crayon", "tier": Tier.UNCOMMON, "stack": true, "trigger": &"passive", "odds": true, "crayon": Col.GREEN},
+	{"id": &"yellow_crayon", "name": "Yellow Crayon", "tier": Tier.UNCOMMON, "stack": true, "trigger": &"passive", "odds": true, "crayon": Col.YELLOW},
+	{"id": &"hot_hand", "name": "Chili Pepper", "tier": Tier.UNCOMMON, "stack": false, "trigger": &"fill"},
+	{"id": &"bullseye", "name": "Bullseye", "tier": Tier.RARE, "stack": false, "trigger": &"forge", "odds": true},
+	{"id": &"deep_bench", "name": "Traffic Cone", "tier": Tier.RARE, "stack": true, "max": DEEP_BENCH_MAX, "trigger": &"passive"},
+	{"id": &"triangle_truth", "name": "Ketchup", "tier": Tier.RARE, "stack": false, "trigger": &"passive", "odds": true},
+	{"id": &"mirror_anvil", "name": "Matchbox", "tier": Tier.RARE, "stack": false, "trigger": &"forge", "odds": true},
+	{"id": &"head_start", "name": "Pineapple", "tier": Tier.RARE, "stack": false, "trigger": &"passive"},
+	{"id": &"growing_anvil", "name": "Basil", "tier": Tier.RARE, "stack": false, "trigger": &"sell"},
+	{"id": &"spare_parts", "name": "Oven Mitt", "tier": Tier.RARE, "stack": false, "trigger": &"sell"},
+	{"id": &"perfect_pitch", "name": "Tuning Fork", "tier": Tier.RARE, "stack": false, "trigger": &"fill"},
+	{"id": &"batteries", "name": "Batteries", "tier": Tier.RARE, "stack": true, "trigger": &"passive"},
 ]
+
+# Potions (Handoff 2, 7b): one-time actives that live on the bench (one slot each), used
+# by dragging them. "target": anvil_part = dropped onto a part on the anvil.
+const POTIONS: Array[Dictionary] = [
+	{"id": &"wild_card", "name": "Wild Card", "price": 25, "target": &"anvil_part"},
+]
+const SHOP_POTIONS := 1
+const POTION_SELL := 5        # (flag) a potion in the bin sells for this flat amount
+
+
+static func potion(id: StringName) -> Dictionary:
+	for p in POTIONS:
+		if p.id == id:
+			return p
+	return {}
+
+
+static func potion_text(id: StringName) -> String:
+	match id:
+		&"wild_card":
+			return "Drag onto a part on the anvil: it becomes the wild shape."
+	return ""
 
 # The old relics, out of the shop (Handoff 2). Their code still works: move one back into
 # RELICS (with a tier, stack and trigger) to restore it.
 const RELICS_DISABLED: Array[Dictionary] = [
+	{"id": &"gilded_edge", "name": "Gilded Edge", "price": 45, "odds": true},
+	{"id": &"colour_bleed", "name": "Colour Bleed", "price": 65},
+	{"id": &"colour_lock", "name": "Colour Lock", "price": 65, "odds": true},
+	{"id": &"second_chance", "name": "Second Chance", "price": 100},
+	{"id": &"wild_card", "name": "Wild Card (relic)", "price": 100},
 	{"id": &"lucky_anvil_old", "name": "Lucky Anvil (old)", "price": 60, "odds": true},
 	{"id": &"star_seeker_old", "name": "Star Seeker (old)", "price": 70, "odds": true},
 	{"id": &"prism", "name": "Prism", "price": 80, "odds": true},
@@ -176,7 +217,11 @@ static func relic_tag(id: StringName) -> String:
 	var r := relic(id)
 	if not r.has("tier"):
 		return "Disabled"
-	return "%s  -  %s  -  %s" % [TIER_NAMES[r.tier], "Stacks" if r.stack else "Unique", TRIGGER_NAMES[r.trigger]]
+	# Tier and Stacks / Unique only: the trigger keyword starts the card text.
+	var stack := "Unique"
+	if r.stack:
+		stack = "Stacks (max %d)" % r.max if r.has("max") else "Stacks"
+	return "%s  -  %s" % [TIER_NAMES[r.tier], stack]
 
 
 static func relic(id: StringName) -> Dictionary:
@@ -202,66 +247,74 @@ static func _pts(x: float) -> String:
 static func _relic_body(id: StringName) -> String:
 	match id:
 		&"lucky_anvil":
-			return "Move %s%% of chance from common to the higher rarities, mostly rare and epic. Per copy." % _pts(LUCKY_ANVIL_POINTS)
+			return "Rare chance +%s%%." % _pts(LUCKY_ANVIL_POINTS)
 		&"quick_strike":
-			return "Free strikes refill %d%% faster. Per copy, multiplied." % roundi((1.0 - QUICK_STRIKE_MULT) * 100)
+			return "Strikes recharge %d%% faster." % roundi((1.0 - QUICK_STRIKE_MULT) * 100)
 		&"coin_magnet":
-			return "+%d gold on every sale. Per copy." % COIN_MAGNET_GOLD
-		&"steady_hands":
-			return "The first strike on each new weapon is free, even with no charges left."
+			return "+%d gold on every sale." % COIN_MAGNET_GOLD
 		&"spark_plug":
-			return "Restore %d free strike. Per copy." % SPARK_PLUG_CHARGES
+			return "Strikes cost %d gold less." % COUPON_OFF
 		&"lucky_tin":
-			return "Rare chance +%s%%, taken from common. Per copy." % _pts(LUCKY_TIN_POINTS)
+			return "Moving a part to the bench is free."
+		&"steady_hands":
+			return "First strike on each new weapon is free."
 		&"double_down":
-			return "Double chance and rainbow chance +%s%% each. Per copy." % _pts(DOUBLE_DOWN_POINTS)
+			return "Your first forge each stage has a double."
 		&"pocket_furnace":
-			return "%d%% chance the sale pays double. Per copy." % roundi(POCKET_FURNACE_CHANCE * 100)
+			return "%d%% chance a sale pays double." % roundi(POCKET_FURNACE_CHANCE * 100)
 		&"twin_seeds":
-			return "Double chance +%s%%. Per copy." % _pts(TWIN_SEEDS_POINTS)
+			return "Double shapes +%s%%." % _pts(TWIN_SEEDS_POINTS)
 		&"rainbow_dust":
-			return "Rainbow chance +%s%%. Per copy." % _pts(RAINBOW_DUST_POINTS)
+			return "Rainbow +%s%%." % _pts(RAINBOW_DUST_POINTS)
 		&"star_seeker":
-			return "Star chance +%s%%; the other shapes shrink. Per copy." % _pts(STAR_SEEKER_STEP)
+			return "Star +%s%%." % _pts(STAR_SEEKER_STEP)
 		&"wild_seeds":
-			return "Wild shape chance +%s%%. Per copy." % _pts(WILD_SEEDS_POINTS)
+			return "Wild shape +%s%%." % _pts(WILD_SEEDS_POINTS)
 		&"fine_metal":
-			return "Move %s%% of chance from common to uncommon. Per copy." % _pts(FINE_METAL_POINTS)
+			return "Uncommon +%s%%." % _pts(FINE_METAL_POINTS)
 		&"hoarders_bench":
-			return "+%d gold for each part on your bench. Per copy." % HOARDER_GOLD
-		&"gilded_edge":
-			return "A part that rolls a double is one rarity higher."
+			return "+%d gold per bench part on every sale." % HOARDER_GOLD
 		&"haggler":
-			return "Everything in the shop costs %d%% less." % roundi(HAGGLER_DISCOUNT * 100)
+			return "Shop prices -%d%%." % roundi(HAGGLER_DISCOUNT * 100)
+		&"ink_bottle":
+			return "if all three parts match in colour, gain %d gold." % INK_BOTTLE_GOLD
+		&"red_crayon", &"blue_crayon", &"green_crayon", &"yellow_crayon":
+			return "%s +%s%%." % [COLOR_NAMES[int(relic(id).crayon)].capitalize(), _pts(CRAYON_POINTS)]
+		&"hot_hand":
+			return "your next forge is free." if HOT_HAND_FORGES == 1 else "your next %d forges are free." % HOT_HAND_FORGES
+		&"bullseye":
+			return "middle part is %s or better." % RARITY_NAMES[BULLSEYE_FLOOR].capitalize()
 		&"deep_bench":
-			return "+%d bench slot. Per copy." % DEEP_BENCH_SLOTS
+			return "+%d bench slot." % DEEP_BENCH_SLOTS
 		&"triangle_truth":
 			return "Red triangles count as every shape."
 		&"mirror_anvil":
-			return "%d%% chance the middle part copies the top part. Never on strikes." % roundi(MIRROR_ANVIL_CHANCE * 100)
-		&"colour_bleed":
-			return "After a strike rerolls a part, each other part has a %d%% chance to take its colour." % roundi(COLOUR_BLEED_CHANCE * 100)
+			return "%d%% chance the bottom part copies the top part." % roundi(MIRROR_ANVIL_CHANCE * 100)
 		&"head_start":
-			return "One random requirement of one random slot is already met. Never Pristine. Per copy."
+			return "At the start of each stage, one random requirement is already met."
 		&"growing_anvil":
-			return "+%d gold per sale, and +1 more for the rest of the run each time you fill a slot." % GROWING_ANVIL_START
+			return "+%d gold. +1 more each time you fill a slot." % GROWING_ANVIL_START
 		&"spare_parts":
-			return "One random part of the sold weapon goes to your bench, if there is room."
-		&"colour_lock":
-			return "Pick a colour: it is %s times as likely this stage; the others shrink." % num(COLOUR_LOCK_MULT)
-		&"hot_hand":
-			return "Your next %d forges cost no gold%s." % [HOT_HAND_FORGES, " (they still use the forge limit)" if HOT_HAND_COUNTS else ""]
+			return "one random part goes to your bench, if there's room."
 		&"perfect_pitch":
-			return "A straight forge that fits several slots fills 2 of them. You pick."
-		&"wild_card":
-			return "Once per stage: click it, then a part on the anvil. That part becomes the wild shape."
-		&"second_chance":
-			return "Once per stage, when you run out of forges with slots unfilled, get %d more." % SECOND_CHANCE_FORGES
+			return "a straight forge that fits several slots fills two of them. You pick."
+		&"batteries":
+			return "+%d forges each stage." % BATTERIES_FORGES
 	return ""
 
 
 static func _old_relic_text(id: StringName) -> String:
 	match id:
+		&"gilded_edge":
+			return "A part that rolls a double is one rarity higher."
+		&"colour_bleed":
+			return "After a strike rerolls a part, each other part has a %d%% chance to take its colour." % roundi(COLOUR_BLEED_CHANCE * 100)
+		&"colour_lock":
+			return "Pick a colour: it is %s times as likely this stage; the others shrink." % num(COLOUR_LOCK_MULT)
+		&"wild_card":
+			return "Once per stage: click it, then a part on the anvil. That part becomes the wild shape."
+		&"second_chance":
+			return "Once per stage, when you run out of forges with slots unfilled, get %d more." % SECOND_CHANCE_FORGES
 		&"lucky_anvil_old":
 			return "Every %s forge has at least 1 rare or better part." % ordinal(LUCKY_ANVIL_EVERY)
 		&"dye_lock":

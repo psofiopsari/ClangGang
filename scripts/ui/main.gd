@@ -79,15 +79,21 @@ func _ready() -> void:
 	_flash.size = SCREEN
 	_flash.color = Color(1, 0.8, 0.3, 0)
 	_fx.add_child(_flash)
-	add_child(ShopOverlay.new())
+	var shop := ShopOverlay.new()
+	add_child(shop)
 	_colour_lock = ColourLockOverlay.new()
 	add_child(_colour_lock)
 	_fluke = FlukeOverlay.new()
 	_hall = HallScreen.new()
-	add_child(StageOverlay.new())
-	add_child(WinOverlay.new())
+	var stage_ov := StageOverlay.new()
+	var win_ov := WinOverlay.new()
+	add_child(stage_ov)
+	add_child(win_ov)
 	add_child(_fluke)
 	add_child(_hall)
+	# Overlays sit above the hammer (z 5, so its wind-up reaches over the right panel).
+	for ov: Control in [shop, _colour_lock, stage_ov, win_ov, _fluke, _hall]:
+		ov.z_index = 10
 	_apply_cosmetics()
 	Game.album_found.connect(func(_c: Array) -> void: _apply_cosmetics())
 	_debug = DebugPanel.new()
@@ -104,6 +110,7 @@ func _ready() -> void:
 			_celebrate(i, i * PartTile.POP_STAGGER))
 	Game.struck.connect(func(pos: int) -> void: _celebrate(pos, 0.0))
 	Game.relic_fired.connect(_on_relic_fired)
+	Game.potion_used.connect(_on_potion_used)
 	Game.forged.connect(func(_w: Array) -> void: _truth_check())
 	Game.struck.connect(func(_p: int) -> void: _truth_check())
 	_rebuild_relics()
@@ -454,6 +461,15 @@ func _process(delta: float) -> void:
 		_toast_t -= delta
 		_toast.modulate.a = clampf(_toast_t / 0.4, 0.0, 1.0)
 	_bench_tip.visible = false   # (user: the tooltip says it)
+
+
+## A potion was spent: its word pops where it acted, with a small burst.
+func _on_potion_used(_id: StringName, where: String, text: String) -> void:
+	var at := _where_pos(where)
+	if at == Vector2.INF:
+		return
+	FloatText.spawn(_fx, at, text, Color("c98bff"), 30)
+	Burst.spawn(_fx, at, Color("c98bff"), 18, 0.6)
 
 
 ## A relic did something: its number or marker pops where it acted.

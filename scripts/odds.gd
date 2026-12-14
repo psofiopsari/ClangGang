@@ -66,20 +66,20 @@ static func slot_odds(conds: Array, m: Dictionary, outcomes: Array = []) -> floa
 	if outcomes.is_empty():
 		outcomes = part_outcomes(m)
 	var lucky: bool = m.lucky
-	var groups: Dictionary = {}
-	for o in outcomes:
-		var key := signature(o[0], conds, lucky)
-		if groups.has(key):
-			groups[key][1] += o[1]
-		else:
-			groups[key] = [o[0], o[1]]
-	var g: Array = groups.values()
+	var g := _groups(outcomes, conds, lucky)
+	# Bullseye: the middle part rolls from its own (floored) chances.
+	var gm := g
+	var mid_floor := int(m.get("mid_floor", -1))
+	if mid_floor > 0:
+		var mm: Dictionary = m.duplicate()
+		mm.rarity = Chances.floored(m.rarity, mid_floor)
+		gm = _groups(part_outcomes(mm), conds, lucky)
 	var plain := 0.0
 	var boosted := 0.0
 	var rw: Array = m.rarity
 	var rare_w: float = rw[2] + rw[3] + rw[4] + rw[5]
 	for a in g:
-		for b in g:
+		for b in gm:
 			for c in g:
 				var q: float = a[1] * b[1] * c[1]
 				var w := [a[0], b[0], c[0]]
@@ -92,7 +92,7 @@ static func slot_odds(conds: Array, m: Dictionary, outcomes: Array = []) -> floa
 					if hit:
 						boosted += q
 					continue
-				# Lucky Anvil: no rare part, so one random part becomes rare or better.
+				# Lucky Anvil (old): no rare part, so one random part becomes rare or better.
 				for j in 3:
 					for r in [Cfg.Rarity.RARE, Cfg.Rarity.EPIC, Cfg.Rarity.LEGENDARY, Cfg.Rarity.MYTHIC]:
 						var lifted := w.duplicate()
@@ -103,18 +103,29 @@ static func slot_odds(conds: Array, m: Dictionary, outcomes: Array = []) -> floa
 							boosted += q / 3.0 * rw[r] / rare_w
 	var mirror: float = m.get("mirror", 0.0)
 	if mirror > 0.0:
-		# Mirror Anvil: sometimes the middle part is a copy of the top part.
+		# Matchbox: sometimes the bottom part is a copy of the top part.
 		var copied := 0.0
 		for a in g:
-			for c in g:
-				if ShelfData.matches([a[0], a[0], c[0]], conds):
-					copied += a[1] * c[1]
+			for b in gm:
+				if ShelfData.matches([a[0], b[0], a[0]], conds):
+					copied += a[1] * b[1]
 		plain = plain * (1.0 - mirror) + copied * mirror
 	if not lucky:
 		return plain
 	var every := float(Cfg.LUCKY_ANVIL_EVERY)
 	return plain * (every - 1.0) / every + boosted / every
 
+
+## Parts that look the same to these conditions, merged: [[Part, chance], ...].
+static func _groups(outcomes: Array, conds: Array, lucky: bool) -> Array:
+	var groups: Dictionary = {}
+	for o in outcomes:
+		var key := signature(o[0], conds, lucky)
+		if groups.has(key):
+			groups[key][1] += o[1]
+		else:
+			groups[key] = [o[0], o[1]]
+	return groups.values()
 
 ## Monte Carlo check (debug): share of `n` random forges that fit each slot.
 static func sample(shelf_conds: Array, m: Dictionary, n: int) -> Array[float]:

@@ -1,6 +1,6 @@
 class_name ShopOverlay
 extends Control
-## The shop that opens every N forges: 3 relics and 3 parts, your bench with the bin, a
+## The shop that opens every N forges: 3 relics, 3 parts and a potion, your bench with the bin, a
 ## Peek button (hold, or hold Tab) and Close.
 
 var _cards: Dictionary = {}   # "relic:i" / "part:i" -> Control
@@ -14,6 +14,7 @@ const PANEL_X := (1920 - PANEL_W) / 2
 const CARD_W := 392
 const CARD_GAP := 24
 const CARD_PAD := 18
+const POTION_W := 300         # the potion card beside the bench
 
 
 func _init() -> void:
@@ -102,6 +103,14 @@ func _rebuild() -> void:
 	var fill := Control.new()
 	fill.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	bottom.add_child(fill)
+	# Potions (one-time actives for the bench), beside the bench they go to.
+	for i in Game.shop_potions.size():
+		var pc := _potion_card(i)
+		bottom.add_child(pc)
+		_cards["potion:%d" % i] = pc
+		var g2 := Control.new()
+		g2.custom_minimum_size = Vector2(CARD_GAP, 0)
+		bottom.add_child(g2)
 	var close := Button.new()
 	close.text = "Close   (Esc)"
 	close.focus_mode = Control.FOCUS_NONE
@@ -112,6 +121,10 @@ func _rebuild() -> void:
 	bottom.add_child(close)
 	_box.add_child(bottom)
 	visible = true
+	for key: String in _cards:
+		if _cards[key].has_meta("glow"):
+			Sfx.relic_active_ready()   # a rare or legendary offer: a short sound
+			break
 	_refresh()
 
 
@@ -127,6 +140,25 @@ func _relic_card(i: int) -> Control:
 	var o := Game.shop_relics[i]
 	var r := Cfg.relic(o.id)
 	var c := _card()
+	if int(r.tier) >= Cfg.Tier.RARE:
+		# Rare and legendary offers feel special: a slow glow in the tier colour around the
+		# card, and a flourish (a bright flash fading out) when the shop opens.
+		var glow := Control.new()
+		glow.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		glow.set_anchors_preset(Control.PRESET_FULL_RECT)
+		var born := Time.get_ticks_msec() / 1000.0
+		var col: Color = Cfg.TIER_COLORS[r.tier]
+		glow.draw.connect(func() -> void:
+			var t := Time.get_ticks_msec() / 1000.0
+			var flash := clampf(1.0 - (t - born) / 0.8, 0.0, 1.0)
+			var a := 0.35 + 0.25 * sin(t * 3.0) + 0.6 * flash
+			var rr := Rect2(Vector2.ZERO, glow.size)
+			for k in 3:
+				PartDraw._frame(glow, rr.grow(CARD_PAD - 6 + k * 3), Color(col, a / (k + 1)), 2)
+			if flash > 0.0:
+				glow.draw_rect(rr, Color(col, 0.25 * flash)))
+		c.add_child(glow)
+		c.set_meta("glow", glow)
 	var v := VBoxContainer.new()
 	v.add_theme_constant_override("separation", 8)
 	c.add_child(v)
@@ -190,6 +222,38 @@ func _part_card(i: int) -> Control:
 	return c
 
 
+func _potion_card(i: int) -> Control:
+	var o := Game.shop_potions[i]
+	var c := _card()
+	c.custom_minimum_size = Vector2(POTION_W, 0)
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 8)
+	c.add_child(v)
+	var h := HBoxContainer.new()
+	h.add_theme_constant_override("separation", 12)
+	var pic := PartTile.new("preview", 0, 72)
+	pic.fixed_potion = Potion.make(o.id)
+	h.add_child(pic)
+	var tw := POTION_W - CARD_PAD * 2 - 72 - 12
+	var names := VBoxContainer.new()
+	names.add_theme_constant_override("separation", 0)
+	var nm := Main.label(String(Cfg.potion(o.id).name), 24, Color("c98bff"))
+	nm.custom_minimum_size.x = tw
+	names.add_child(nm)
+	names.add_child(Main.label("Potion, goes to your bench", 14, Cfg.MUTED))
+	h.add_child(names)
+	v.add_child(h)
+	v.add_child(Words.label(Cfg.potion_text(o.id), 17, Cfg.MUTED, POTION_W - CARD_PAD * 2))
+	var b := Button.new()
+	b.focus_mode = Control.FOCUS_NONE
+	b.name = "Buy"
+	b.custom_minimum_size = Vector2(0, 46)
+	b.add_theme_font_size_override("font_size", Ui.fs(22))
+	b.pressed.connect(func() -> void: Game.buy_potion(i))
+	v.add_child(b)
+	return c
+
+
 func _refresh() -> void:
 	if not visible or _gold == null:
 		return
@@ -201,7 +265,7 @@ func _refresh() -> void:
 	_bench.text = "Bench: %d of %d slots free%s" % [free, Game.bench.size(), "" if free > 0 else " (bench full: free a slot to buy parts)"]
 	for key: String in _cards:
 		var i := int(key.get_slice(":", 1))
-		var o: Dictionary = Game.shop_relics[i] if key.begins_with("relic") else Game.shop_parts[i]
+		var o: Dictionary = Game.shop_relics[i] if key.begins_with("relic") else (Game.shop_potions[i] if key.begins_with("potion") else Game.shop_parts[i])
 		var b: Button = _cards[key].find_child("Buy", true, false)
 		if o.sold:
 			b.text = "Bought"
@@ -222,6 +286,9 @@ func _process(delta: float) -> void:
 		return
 	var held := _peek or Input.is_key_pressed(KEY_TAB)
 	modulate.a = move_toward(modulate.a, 0.06 if held else 1.0, delta * 9.0)
+	for key: String in _cards:
+		if _cards[key].has_meta("glow"):
+			(_cards[key].get_meta("glow") as Control).queue_redraw()
 
 
 func _unhandled_key_input(e: InputEvent) -> void:

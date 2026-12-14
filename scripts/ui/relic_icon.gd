@@ -42,6 +42,8 @@ func _process(delta: float) -> void:
 	_flash = maxf(0.0, _flash - delta)
 	var k := _flash / 0.6
 	scale = Vector2.ONE * (1.0 + 0.18 * k * k)
+	# A brief shake when it does something (every relic, so the UI feels alive).
+	rotation = sin(_flash * 60.0) * 0.16 * k
 	mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND if _is_active() else Control.CURSOR_ARROW
 	queue_redraw()
 
@@ -50,6 +52,8 @@ func _draw() -> void:
 	var r := Rect2(Vector2.ZERO, size)
 	var rel := Cfg.relic(id)
 	var col: Color = Cfg.TIER_COLORS[int(rel.get("tier", 0))] if rel.has("tier") else Cfg.MUTED
+	if rel.has("crayon"):
+		col = Cfg.PART_COLORS[int(rel.crayon)]   # the four crayons: one icon, recoloured
 	draw_rect(r, col.darkened(0.75))
 	PartDraw._frame(self, r, col, 2)
 	var words: PackedStringArray = String(rel.name).split(" ")

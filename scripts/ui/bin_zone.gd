@@ -1,6 +1,6 @@
 class_name BinZone
 extends Control
-## The bin: shows up only while a bench part is being dragged. Drop the part in to sell it
+## The bin: shows up only while a bench part or potion is dragged. Drop it in to sell it
 ## at its normal value. Hovering with a part shows what it sells for.
 
 var _hot := false          # a bench part is over it
@@ -67,7 +67,7 @@ func _draw() -> void:
 func _can_drop_data(_at: Vector2, data: Variant) -> bool:
 	var ok: bool = data is Dictionary and data.get("src", "") == "bench" and int(data.i) < Game.bench.size() and Game.bench[data.i] != null
 	_hot = ok
-	_price = (Game.bench[data.i] as Part).value() if ok else 0
+	_price = Game.bench_sell_value(int(data.i)) if ok else 0
 	return ok
 
 
@@ -77,4 +77,4 @@ func _drop_data(_at: Vector2, data: Variant) -> void:
 
 
 func _get_tooltip(_at: Vector2) -> String:
-	return "Bin: drop a bench part here to sell it for its full value." if _show > 0.0 else ""
+	return "Bin: drop a bench part here to sell it for its full value (a potion for %d)." % Cfg.POTION_SELL if _show > 0.0 else ""
