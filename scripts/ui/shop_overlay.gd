@@ -164,13 +164,13 @@ func _relic_card(i: int) -> Control:
 	c.add_child(v)
 	var h := HBoxContainer.new()
 	h.add_theme_constant_override("separation", 12)
-	var icon := RelicIcon.new(o.id, 64)   # same size as the relic row (32 px art at 2x)
+	var icon := RelicIcon.new(o.id, 96)   # same size as the relic row (32 px art at 3x)
 	icon.shop_preview = true
 	h.add_child(icon)
 	var names := VBoxContainer.new()
 	names.add_theme_constant_override("separation", 0)
 	var tier_col: Color = Cfg.TIER_COLORS[r.tier]
-	var nw := CARD_W - CARD_PAD * 2 - 76
+	var nw := CARD_W - CARD_PAD * 2 - 108
 	var nm := Main.label(r.name, 26, tier_col)
 	nm.custom_minimum_size.x = nw
 	nm.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
