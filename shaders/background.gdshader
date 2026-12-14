@@ -3,6 +3,7 @@ shader_type canvas_item;
 // like the user's border art), slow and faint so it never competes with the game.
 // mode 0: a black night with small pixel stars that twinkle.
 // mode 1: a faded rainbow swirl that turns and wanders slowly (Balatro-like).
+// mode 2: daylight, a bright blue sky with slow pixel clouds.
 
 uniform int mode = 0;
 uniform vec2 size = vec2(1920.0, 1080.0);
@@ -79,10 +80,60 @@ vec3 swirl(vec2 ap) {
 	return mix(base, c, fade);
 }
 
+// Daylight (mode 2): a clear blue sky, lighter toward the bottom, with pixel clouds
+// drifting slowly to the right. Full brightness: no dark overlay.
+uniform vec3 sky_top = vec3(0.24, 0.55, 0.93);
+uniform vec3 sky_bottom = vec3(0.58, 0.81, 1.0);
+uniform float cloud_speed = 1.6;       // art pixels per second
+uniform float cloud_scale = 0.012;     // smaller = bigger clouds
+uniform float cloud_cover = 0.56;      // higher = fewer clouds
+
+float vnoise(vec2 p) {
+	vec2 i = floor(p);
+	vec2 f = fract(p);
+	f = f * f * (3.0 - 2.0 * f);
+	float a = hash(i);
+	float b = hash(i + vec2(1.0, 0.0));
+	float c = hash(i + vec2(0.0, 1.0));
+	float d = hash(i + vec2(1.0, 1.0));
+	return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
+}
+
+float fbm(vec2 p) {
+	float v = 0.0;
+	float amp = 0.5;
+	for (int i = 0; i < 4; i++) {
+		v += amp * vnoise(p);
+		p *= 2.03;
+		amp *= 0.5;
+	}
+	return v;
+}
+
+vec3 daylight(vec2 ap) {
+	vec2 res = size / px;
+	float y = clamp(ap.y / res.y, 0.0, 1.0);
+	vec3 col = mix(sky_top, sky_bottom, floor(y * 8.0) / 8.0);   // banded, like pixel art
+	vec2 p = (ap - vec2(TIME * cloud_speed, 0.0)) * cloud_scale * vec2(0.55, 1.0);   // wide, flat clouds
+	float n = fbm(p);
+	if (n > cloud_cover) {
+		// Shade from below: the cloud a little higher up is the lit top.
+		float above = fbm(p - vec2(0.0, 2.0 * cloud_scale));
+		vec3 white = vec3(1.0);
+		vec3 shade = vec3(0.80, 0.88, 0.98);
+		col = above > cloud_cover ? white : shade;
+		if (n < cloud_cover + 0.025)
+			col = mix(col, vec3(0.86, 0.93, 1.0), 0.6);   // soft rim
+		if (above <= cloud_cover && n > cloud_cover + 0.04)
+			col = white;
+	}
+	return col;
+}
+
 uniform vec2 rect_pos = vec2(0.0);           // where this rect sits on screen (a window shows its part of the sky)
 uniform vec2 rect_size = vec2(1920.0, 1080.0);
 
 void fragment() {
 	vec2 ap = floor((rect_pos + UV * rect_size) / px);   // the art pixel this screen pixel belongs to
-	COLOR = vec4(mode == 0 ? night(ap) : swirl(ap), 1.0);
+	COLOR = vec4(mode == 0 ? night(ap) : mode == 1 ? swirl(ap) : daylight(ap), 1.0);
 }

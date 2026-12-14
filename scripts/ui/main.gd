@@ -372,6 +372,15 @@ func _build_right() -> void:
 	hall_btn.position = Vector2(x, RIGHT.end.y - 70)
 	hall_btn.pressed.connect(func() -> void: _hall.open())
 	add_child(hall_btn)
+	# Testing: switch the background (also on B).
+	_bg_btn = Button.new()
+	_bg_btn.text = "BG: %s  (B)" % BG_NAMES[clampi(_bg_mode(), 0, BG_NAMES.size() - 1)]
+	_bg_btn.focus_mode = Control.FOCUS_NONE
+	_bg_btn.add_theme_font_size_override("font_size", Ui.fs(16))
+	_bg_btn.size = Vector2(240, 36)
+	_bg_btn.position = Vector2(x, RIGHT.end.y - 116)
+	_bg_btn.pressed.connect(_next_background)
+	add_child(_bg_btn)
 	_seed = _place(label("", 14, Cfg.MUTED), Vector2(RIGHT.end.x - 172, RIGHT.end.y - 50)) as Label
 	_seed.size = Vector2(140, 20)
 	_seed.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
@@ -630,6 +639,25 @@ func _on_denied(reason: String, where: String) -> void:
 const SETTINGS := "user://settings.cfg"
 
 
+const BG_NAMES := ["Night sky", "Rainbow swirl", "Daylight"]
+var _bg_btn: Button
+
+
+## Testing: cycles the backgrounds (B or the button); remembered in settings.
+func _next_background() -> void:
+	var m := (_bg_mode() + 1) % BG_NAMES.size()
+	var cf := ConfigFile.new()
+	cf.load(SETTINGS)
+	cf.set_value("look", "background", m)
+	cf.save(SETTINGS)
+	(_bg.material as ShaderMaterial).set_shader_parameter("mode", m)
+	Ui.bg_mode = m
+	_toast.text = "Background: " + String(BG_NAMES[m]).to_lower()
+	_toast_t = 1.6
+	if _bg_btn != null:
+		_bg_btn.text = "BG: %s  (B)" % BG_NAMES[m]
+
+
 func _bg_mode() -> int:
 	var cf := ConfigFile.new()
 	cf.load(SETTINGS)
@@ -653,15 +681,7 @@ func _unhandled_input(e: InputEvent) -> void:
 					Game.next_stage()
 					get_viewport().set_input_as_handled()
 			KEY_B:
-				var m := (_bg_mode() + 1) % 2
-				var cf := ConfigFile.new()
-				cf.load(SETTINGS)
-				cf.set_value("look", "background", m)
-				cf.save(SETTINGS)
-				(_bg.material as ShaderMaterial).set_shader_parameter("mode", m)
-				Ui.bg_mode = m
-				_toast.text = ["Background: night sky", "Background: rainbow swirl"][m]
-				_toast_t = 1.6
+				_next_background()
 			KEY_C:
 				_crt.visible = not _crt.visible
 				var cf2 := ConfigFile.new()
