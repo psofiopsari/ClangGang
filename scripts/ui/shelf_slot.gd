@@ -184,12 +184,12 @@ func _draw_pay(well: Rect2, done: bool) -> void:
 		return
 	var a := 0.4 if done else 1.0
 	var c := Vector2(well.position.x + 16, well.position.y + 16)
-	# The user's 16 px coin at 2x; else a drawn one.
-	if not Ui.draw_art(self, "coin_icon_16", c - Vector2(14, 14), Ui.ICON_SCALE, Color(1, 1, 1, a)):
+	# The user's 16 px coin at 1x (true size); else a drawn one.
+	if not Ui.draw_art(self, "coin_icon_16", c - Vector2(6, 6), 1, Color(1, 1, 1, a)):
 		draw_circle(c, 7, Color(Cfg.GOLD, a))
 		draw_circle(c, 4, Color(Cfg.GOLD.darkened(0.35), a))
 	else:
-		c.x += 6
+		c.x += 0
 	var font := get_theme_default_font()
 	draw_string_outline(font, c + Vector2(11, 6), str(pay), HORIZONTAL_ALIGNMENT_LEFT, -1, Ui.fs(17), 4, Color(0, 0, 0, 0.8 * a))
 	draw_string(font, c + Vector2(11, 6), str(pay), HORIZONTAL_ALIGNMENT_LEFT, -1, Ui.fs(17), Color(Cfg.GOLD, a))
@@ -264,8 +264,8 @@ func _draw() -> void:
 	_draw_pay(well, done)
 	if _pristine():
 		var pc := Ui.PRISTINE if not done else Color(Ui.PRISTINE, 0.45)
-		# The user's Pristine icon at 2x, sitting on the top edge; else the old pill.
-		if not Ui.draw_art(self, "pristine_icon_16", Vector2(roundf(size.x * 0.5) - 16, -8), Ui.ICON_SCALE):   # centred on the box's top line (art row 2), solid
+		# The user's Pristine icon at 1x (true size), sitting on the top edge; else the old pill.
+		if not Ui.draw_art(self, "pristine_icon_16", Vector2(roundf(size.x * 0.5) - 8, -6), 1):   # centred on the box's top line (art row 2), solid
 			Ui.pill(self, Vector2(size.x * 0.5, 1), "◆ PRISTINE", 12, Color("0b1a20"), pc)
 
 	# The chance: big, coloured by difficulty, with "1 in N" under it.

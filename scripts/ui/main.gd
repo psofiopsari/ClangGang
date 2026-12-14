@@ -297,13 +297,13 @@ func _build_centre() -> void:
 	_pristine_tag = _place(label("", 15, Ui.PRISTINE), Vector2(CENTRE.position.x + 200, top + 22)) as Label
 	_pristine_tag.size = Vector2(CENTRE.size.x - 222, 24)
 	_pristine_tag.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	# The user's Pristine icon at 2x, just left of the word.
+	# The user's Pristine icon at 1x (true size), just left of the word.
 	_pristine_icon = TextureRect.new()
 	_pristine_icon.texture = Ui.art("pristine_icon_16")
-	_pristine_icon.size = Vector2(32, 32)
+	_pristine_icon.size = Vector2(16, 16)
 	_pristine_icon.stretch_mode = TextureRect.STRETCH_SCALE
 	_pristine_icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_pristine_icon.position = Vector2(CENTRE.end.x - 22 - 96 - 40, top + 18)
+	_pristine_icon.position = Vector2(CENTRE.end.x - 22 - 96 - 24, top + 26)
 	_pristine_icon.visible = false
 	add_child(_pristine_icon)
 	var tile := 96
