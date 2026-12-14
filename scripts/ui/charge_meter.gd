@@ -25,9 +25,9 @@ func _draw() -> void:
 	var icon := Ui.art("strike_icon_16") != null
 	for i in Game.max_charges():
 		if icon:
-			# The user's strike icon at 2x; a used charge is a dark silhouette.
+			# The user's 16 px strike icon at 1x (true size); a used charge is a dark silhouette.
 			var m := Color.WHITE if i < Game.charges else Color(0.16, 0.15, 0.2, 1)
-			Ui.draw_art(self, "strike_icon_16", Vector2(x + i * 38, 0), Ui.ICON_SCALE, m)
+			Ui.draw_art(self, "strike_icon_16", Vector2(x + i * 24, 7), 1, m)
 			continue
 		var c := Vector2(x + i * 30 + 10, 15)
 		draw_circle(c, 10, Color("2a2a34"))
@@ -46,5 +46,5 @@ func _make_custom_tooltip(_for_text: String) -> Object:
 			{"row": ["Charges", "%d / %d" % [Game.charges, Game.max_charges()], Cfg.GOOD]},
 			{"row": ["Next charge", next, Cfg.TEXT]},
 			{"sub": ["Refills", "1 every %s s" % Cfg.num(Game.refill_time())]},
-		], [{"text": "A strike rerolls one part, or moves a part to or from the bench.", "color": TooltipCard.SUB}, {"text": "With no charges left, the next strike costs %d gold; each paid strike on the same weapon costs more (%s ...). A new forge resets it." % [Game.gold_strike_cost(), ", ".join(PackedStringArray(Cfg.strike_prices(5, Cfg.CHEAP_HANDS_OFF if Game.has_relic(&"cheap_hands") else 0).map(func(n: int) -> String: return str(n))))], "color": TooltipCard.SUB}]],
+		], [{"text": "A strike rerolls one part, or moves a part to or from the bench.", "color": TooltipCard.SUB}, {"text": "With no charges left, the next strike costs %d gold; each paid strike on the same weapon costs more (%s ...). A new forge resets it." % [Game.gold_strike_cost(), ", ".join(PackedStringArray(Cfg.strike_prices(5, Game.strike_off()).map(func(n: int) -> String: return str(n))))], "color": TooltipCard.SUB}]],
 		"controls": [["Click", "A part on the anvil to strike it"]]})

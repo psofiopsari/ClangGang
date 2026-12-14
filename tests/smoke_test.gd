@@ -104,7 +104,7 @@ func _run() -> void:
 	_check("non-matching slot doesn't", not G.slot_fits(0))
 	_check("place", G.place(7) and G.shelf[7].weapon != null and not G.has_weapon())
 	var g0: int = G.gold
-	_check("forge after placing is free", G.forge_cost() == 0 and _forge() and G.gold == g0 and G.forge_cost() == Cfg.FORGE_COST)
+	_check("forge after placing costs gold", G.forge_cost() == Cfg.FORGE_COST and _forge() and G.gold == g0 - Cfg.FORGE_COST)
 	# Step 5: bench
 	_forge([Part.make(S.STAR, C.RAINBOW, 4), Part.make(S.SQUARE, C.RED, 0), Part.make(S.SQUARE, C.BLUE, 0)])
 	_check("save to bench", G.anvil_to_bench(0, 0) and G.bench[0] != null and G.anvil[0] == null)
@@ -297,7 +297,7 @@ func _stages() -> void:
 	G.place(0)
 	_forge([Part.make(S.CIRCLE, C.RED, 0), Part.make(S.SQUARE, C.RED, 0), Part.make(S.SQUARE, C.BLUE, 0)])
 	G.place(1)
-	_check("stage cleared: slot gold plus the leftover bonus", G.stage_done and not G.is_won and G.gold == g0 + pays + Stages.bonus(G.forge_limit() - G.stage_forges()))
+	_check("stage cleared: slot gold plus the leftover bonus", G.stage_done and not G.is_won and G.gold == g0 + pays - Cfg.FORGE_COST + Stages.bonus(G.forge_limit() - G.stage_forges()))
 	_check("the stage is logged", G.stage_log.size() == 1 and G.stage_log[0].forges == G.stage_forges())
 	_check("no forging while the stage card shows", not _forge())
 	G.bench[0] = Part.make(S.STAR, C.RED, 2)
@@ -406,17 +406,20 @@ func _relics() -> void:
 	var expect: int = G.sale_price() - Cfg.FORGE_COST
 	_forge()
 	_check("a sale pays its bonus", G.gold == g + expect)
-	# Basil grows with each filled slot; Chili Pepper: one free forge after the free one.
-	G.gain_relic(&"hot_hand")
+	# A fill no longer makes the next forge free; without Chili Pepper it costs gold.
 	G.set_shelf([{"conds": [{"t": "shape_at", "pos": 0, "shape": S.CIRCLE}]}, {"conds": [{"t": "shape_at", "pos": 0, "shape": S.STAR}]}])
 	_forge([Part.make(S.CIRCLE, C.RED, 0), Part.make(S.SQUARE, C.RED, 0), Part.make(S.SQUARE, C.BLUE, 0)])
 	G.place(0)
 	_check("basil +1 per filled slot", G.growing_bonus == Cfg.GROWING_ANVIL_START + 1)
-	_check("chili pepper: a free forge waits", G.hot_forges == 1 and G.forge_cost() == 0)
+	_check("the forge after a fill costs gold", G.forge_cost() == Cfg.FORGE_COST)
+	# Chili Pepper: on fill, the next forge is free.
+	G.gain_relic(&"hot_hand")
+	G.set_shelf([{"conds": [{"t": "shape_at", "pos": 0, "shape": S.CIRCLE}]}, {"conds": [{"t": "shape_at", "pos": 0, "shape": S.STAR}]}])
+	_forge([Part.make(S.CIRCLE, C.RED, 0), Part.make(S.SQUARE, C.RED, 0), Part.make(S.SQUARE, C.BLUE, 0)])
+	G.place(0)
+	_check("chili pepper: the next forge is free", G.hot_forges == 1 and G.forge_cost() == 0)
 	_forge()
-	_check("the forge after a fill is free and keeps the chili", G.hot_forges == 1 and G.forge_cost() == 0)
-	_forge()
-	_check("then the chili's forge, then paid again", G.hot_forges == 0 and G.forge_cost() == Cfg.FORGE_COST)
+	_check("then forges cost gold again", G.hot_forges == 0 and G.forge_cost() == Cfg.FORGE_COST)
 	# Gold Tooth: copies add.
 	G.gain_relic(&"pocket_furnace")
 	G.gain_relic(&"pocket_furnace")

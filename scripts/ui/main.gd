@@ -386,7 +386,7 @@ func _rebuild_relics() -> void:
 		_relic_row.add_child(label("None yet.", 18, Cfg.MUTED))
 	# One badge per relic (stacks show their count). Smaller badges once a row is full.
 	var ids := _relic_ids()
-	var px := 57 if ids.size() <= 9 else 45
+	var px := 64 if ids.size() <= 9 else 45   # 64: 32 px relic art at 2x
 	_relic_row.add_theme_constant_override("v_separation", 8)
 	for id in ids:
 		_relic_row.add_child(RelicIcon.new(id, px))

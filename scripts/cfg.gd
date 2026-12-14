@@ -30,6 +30,7 @@ const ODDS_LINE_SPECIAL := 0.001
 
 # --- Gold ----------------------------------------------------------------
 const START_GOLD := 30
+const FREE_FORGE_AFTER_FILL := false   # (user, 2026-12-14: removed) the forge after filling a slot was free
 const FORGE_COST := 10              # above the average sale (about 8): forging alone loses gold; slots, the
                                     # leftover bonus and rare parts pay. (Handoff 2: forge must cost more.)
 # A part sells for VALUE_SCALE / sqrt(how rare it is): rarer parts pay much more.

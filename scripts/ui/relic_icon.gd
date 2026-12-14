@@ -48,22 +48,44 @@ func _process(delta: float) -> void:
 	queue_redraw()
 
 
+static var _art := {}
+
+
+## A relic's art: art/relics/<name>.png, its name in lower case with underscores
+## ("coupon", "tip_jar"). Null when there is none (the code badge draws instead).
+static func art(relic_id: StringName) -> Texture2D:
+	if _art.has(relic_id):
+		return _art[relic_id]
+	var file := String(Cfg.relic(relic_id).get("name", relic_id)).to_lower().replace("'", "").replace(" ", "_")
+	var path := "res://art/relics/%s.png" % file
+	var t: Texture2D = load(path) as Texture2D if ResourceLoader.exists(path) else null
+	_art[relic_id] = t
+	return t
+
+
 func _draw() -> void:
 	var r := Rect2(Vector2.ZERO, size)
 	var rel := Cfg.relic(id)
 	var col: Color = Cfg.TIER_COLORS[int(rel.get("tier", 0))] if rel.has("tier") else Cfg.MUTED
 	if rel.has("crayon"):
 		col = Cfg.PART_COLORS[int(rel.crayon)]   # the four crayons: one icon, recoloured
-	draw_rect(r, col.darkened(0.75))
-	PartDraw._frame(self, r, col, 2)
-	var words: PackedStringArray = String(rel.name).split(" ")
-	var ini := ""
-	for w in words:
-		ini += w.substr(0, 1)
 	var font := get_theme_default_font()
-	var fs := int(size.y * 0.42)
-	var w := font.get_string_size(ini, HORIZONTAL_ALIGNMENT_LEFT, -1, Ui.fs(fs)).x
-	draw_string(font, Vector2((size.x - w) * 0.5, size.y * 0.5 + fs * 0.35), ini, HORIZONTAL_ALIGNMENT_LEFT, -1, Ui.fs(fs), Color.WHITE)
+	var tex := art(id)
+	if tex != null:
+		# The user's relic art (32 px) at a whole-number scale: 2x when there is room.
+		var k := maxi(1, int(size.x / tex.get_width()))
+		var sz := tex.get_size() * k
+		draw_texture_rect(tex, Rect2(((size - sz) * 0.5).round(), sz), false)
+	else:
+		draw_rect(r, col.darkened(0.75))
+		PartDraw._frame(self, r, col, 2)
+		var words: PackedStringArray = String(rel.name).split(" ")
+		var ini := ""
+		for w in words:
+			ini += w.substr(0, 1)
+		var fs := int(size.y * 0.42)
+		var w := font.get_string_size(ini, HORIZONTAL_ALIGNMENT_LEFT, -1, Ui.fs(fs)).x
+		draw_string(font, Vector2((size.x - w) * 0.5, size.y * 0.5 + fs * 0.35), ini, HORIZONTAL_ALIGNMENT_LEFT, -1, Ui.fs(fs), Color.WHITE)
 	if not shop_preview:
 		# Count of a stacked relic, or the number a relic keeps (Growing Anvil).
 		var badge := ""

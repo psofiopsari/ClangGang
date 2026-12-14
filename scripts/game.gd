@@ -57,7 +57,7 @@ var last_fluke := {}             # {weapon, odds, saved}: the latest fluke, for 
 var carry := 0                 # forges carried into this stage (Stages.LIMIT_CARRIES)
 
 var gold := 0
-var free_forge := false        # the forge after placing a weapon costs nothing
+var free_forge := false        # the forge after a fill costs nothing (only with Cfg.FREE_FORGE_AFTER_FILL)
 var forges := 0
 var stage_start_forges := 0     # `forges` when this stage was dealt
 var stage_log: Array[Dictionary] = []   # per cleared stage: {stage, forges, target, bonus}
@@ -238,8 +238,12 @@ func refill_time() -> float:
 
 ## The gold price of the next paid strike on this weapon (rises with each one).
 func gold_strike_cost() -> int:
-	var off := Cfg.COUPON_OFF * relic_count(&"spark_plug") + (Cfg.CHEAP_HANDS_OFF if has_relic(&"cheap_hands") else 0)
-	return Cfg.strike_price(paid_strikes, off)
+	return Cfg.strike_price(paid_strikes, strike_off())
+
+
+## How much less every paid strike costs (Coupon, per copy; old Cheap Hands).
+func strike_off() -> int:
+	return Cfg.COUPON_OFF * relic_count(&"spark_plug") + (Cfg.CHEAP_HANDS_OFF if has_relic(&"cheap_hands") else 0)
 
 
 ## Pay for one strike: a free charge, else gold at the rising price. False (and a "Not
@@ -652,7 +656,7 @@ func place(i: int) -> bool:
 	var second := pitch_pending
 	var can_pitch := not second and has_relic(&"perfect_pitch") and is_straight()
 	shelf[i].weapon = anvil.duplicate()
-	free_forge = true
+	free_forge = Cfg.FREE_FORGE_AFTER_FILL
 	var pay: int = shelf[i].gold
 	if pay > 0:
 		gold += pay
