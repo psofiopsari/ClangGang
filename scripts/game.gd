@@ -1071,8 +1071,11 @@ func anvil_to_bench(pos: int, b: int) -> bool:
 func bench_to_anvil(b: int, pos: int) -> bool:
 	if not has_weapon() or not (bench[b] is Part) or shop_is_open:
 		return false
-	# Moving a part from the bench onto the weapon is a strike.
-	if not _pay_strike("bench:%d" % b):
+	# Moving a part from the bench onto the weapon is a strike. Shoebox: free when it is a
+	# swap (a weapon part goes to the bench), with Cfg.SHOEBOX_BACK_FREE.
+	if has_relic(&"lucky_tin") and Cfg.SHOEBOX_BACK_FREE and anvil[pos] != null:
+		relic_fired.emit(&"lucky_tin", "bench:%d" % b, "Free")
+	elif not _pay_strike("bench:%d" % b):
 		return false
 	var old: Part = anvil[pos]
 	anvil[pos] = bench[b]

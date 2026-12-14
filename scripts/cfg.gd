@@ -116,7 +116,7 @@ const DEEP_BENCH_MAX := 2                   # Traffic Cone: max copies (bench 1 
 const MIRROR_ANVIL_CHANCE := 0.20           # Matchbox: the bottom part copies the top part
 const GROWING_ANVIL_START := 1              # Basil
 const BATTERIES_FORGES := 3                 # Batteries: per copy, every stage
-const SHOEBOX_BACK_FREE := false            # (flag) Shoebox: moves back from the bench stay paid
+const SHOEBOX_BACK_FREE := true             # (user, 2026-12-14) Shoebox: a swap with a full bench slot is free too
 # Old relics' numbers (disabled, kept so they can be restored).
 const LUCKY_ANVIL_SPLIT := [0.25, 0.35, 0.25, 0.1, 0.05]
 const SPARK_PLUG_CHARGES := 1
