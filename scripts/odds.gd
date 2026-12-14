@@ -62,7 +62,9 @@ static func signature(p: Part, conds: Array, lucky: bool) -> String:
 	return str(k)
 
 
-static func slot_odds(conds: Array, m: Dictionary, outcomes: Array = []) -> float:
+## `stop` (optional) is asked between rows; when it returns true the work is dropped
+## and the result is -1 (a newer calculation replaced this one).
+static func slot_odds(conds: Array, m: Dictionary, outcomes: Array = [], stop := Callable()) -> float:
 	if outcomes.is_empty():
 		outcomes = part_outcomes(m)
 	var lucky: bool = m.lucky
@@ -78,7 +80,14 @@ static func slot_odds(conds: Array, m: Dictionary, outcomes: Array = []) -> floa
 	var boosted := 0.0
 	var rw: Array = m.rarity
 	var rare_w: float = rw[2] + rw[3] + rw[4] + rw[5]
-	for a in g:
+	var fast := not lucky and mid_floor <= 0 and _order_free(conds)
+	if fast:
+		plain = _order_free_odds(g, conds, stop)
+		if plain < 0.0:
+			return -1.0
+	for a in ([] if fast else g):
+		if stop.is_valid() and stop.call():
+			return -1.0
 		for b in gm:
 			for c in g:
 				var q: float = a[1] * b[1] * c[1]
@@ -114,6 +123,54 @@ static func slot_odds(conds: Array, m: Dictionary, outcomes: Array = []) -> floa
 		return plain
 	var every := float(Cfg.LUCKY_ANVIL_EVERY)
 	return plain * (every - 1.0) / every + boosted / every
+
+
+## True when no condition looks at a position: the order of the three parts doesn't matter.
+static func _order_free(conds: Array) -> bool:
+	for c: Dictionary in conds:
+		match c.t:
+			"same_color", "different_shapes", "count":
+				pass
+			"double":
+				if int(c.pos) >= 0:
+					return false
+			_:
+				return false
+	return true
+
+
+## Order-free conditions: add up each unordered triple once, times its orderings.
+## Same Colour prunes pairs that share no colour. Returns -1 when `stop` says so.
+static func _order_free_odds(g: Array, conds: Array, stop: Callable) -> float:
+	var same_col := conds.any(func(c: Dictionary) -> bool: return c.t == "same_color")
+	var masks: Array[int] = []
+	for e in g:
+		var mk := 0
+		for col in 4:
+			if (e[0] as Part).color_count(col) > 0:
+				mk |= 1 << col
+		masks.append(mk)
+	var n := g.size()
+	var total := 0.0
+	for i in n:
+		if stop.is_valid() and stop.call():
+			return -1.0
+		for j in range(i, n):
+			var ij := masks[i] & masks[j]
+			if same_col and ij == 0:
+				continue
+			for k in range(j, n):
+				if same_col and (ij & masks[k]) == 0:
+					continue
+				if not ShelfData.matches([g[i][0], g[j][0], g[k][0]], conds):
+					continue
+				var ways := 6.0
+				if i == j and j == k:
+					ways = 1.0
+				elif i == j or j == k:
+					ways = 3.0
+				total += g[i][1] * g[j][1] * g[k][1] * ways
+	return total
 
 
 ## Parts that look the same to these conditions, merged: [[Part, chance], ...].

@@ -943,11 +943,16 @@ func refresh_odds() -> void:
 	_odds_job += 1
 	var job := _odds_job
 	_wait_odds_task()
+	# A newer job cancels this one (the slow slots took minutes, and waiting froze the game).
+	var stop := func() -> bool: return _odds_job != job
 	_odds_task = WorkerThreadPool.add_task(func() -> void:
 		var outcomes := Odds.part_outcomes(m)
 		var res: Array = []
 		for c in todo:
-			res.append(Odds.slot_odds(c, m, outcomes))
+			var x := Odds.slot_odds(c, m, outcomes, stop)
+			if x < 0.0:
+				return
+			res.append(x)
 		_apply_odds.call_deferred(job, m, todo, res))
 
 
