@@ -35,12 +35,16 @@ func _draw() -> void:
 			draw_circle(c, 8, Cfg.GOOD)
 	var bar := Rect2(110, 34, 230, 6)
 	draw_rect(bar, Color("24242c"))
+	if Game.out_of_forges():
+		# Out of forges: no more refills. The bar stays empty, with a short note on it.
+		draw_string(font, Vector2(110, 33), "No refills", HORIZONTAL_ALIGNMENT_LEFT, -1, Ui.fs(14), Cfg.BAD)
+		return
 	var k := 1.0 if Game.charges >= Game.max_charges() else Game.charge_progress / Game.refill_time()
 	draw_rect(Rect2(bar.position, Vector2(roundf(bar.size.x * k), bar.size.y)), Cfg.GOOD.darkened(0.25))
 
 
 func _make_custom_tooltip(_for_text: String) -> Object:
-	var next := "Full" if Game.charges >= Game.max_charges() else "in %s s" % Cfg.num(ceilf(Game.refill_time() - Game.charge_progress))
+	var next := "None (out of forges)" if Game.out_of_forges() else "Full" if Game.charges >= Game.max_charges() else "in %s s" % Cfg.num(ceilf(Game.refill_time() - Game.charge_progress))
 	return TooltipCard.build({"title": "Free strikes", "color": Cfg.GOOD, "tag": "Strike charges",
 		"sections": [[
 			{"row": ["Charges", "%d / %d" % [Game.charges, Game.max_charges()], Cfg.GOOD]},

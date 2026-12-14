@@ -673,6 +673,21 @@ func _forge_limit() -> void:
 	_limit_on = false
 	G.new_run(5)
 	_check("a new run clears the loss", not G.lost and G.forges_left() == Stages.limit(1))
+	# Out of forges: no refills, paid strikes still work, stuck = lost.
+	_limit_on = true
+	G.set_shelf([{"conds": [{"t": "shape_at", "pos": 0, "shape": S.STAR}]}])
+	G.gold = 10000
+	G.stage_start_forges = G.forges - G.forge_limit() + 1
+	_forge([Part.make(S.CIRCLE, C.RED, 0), Part.make(S.SQUARE, C.RED, 0), Part.make(S.SQUARE, C.BLUE, 0)])
+	G.charges = 0
+	G._process(1000.0)
+	_check("out of forges: strikes stop refilling", G.charges == 0 and not G.lost)
+	_check("paid strikes still work", G.strike(2) and not G.lost)
+	G.gold = 0
+	G._process(0.1)
+	_check("no strikes, no gold, no fit: the run is lost", G.lost)
+	_limit_on = false
+	G.new_run(5)
 
 
 ## Handoff 2 step 6: the halls.

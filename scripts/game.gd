@@ -151,6 +151,12 @@ func _process(delta: float) -> void:
 		elapsed += delta
 	if cooldown_left > 0.0:
 		cooldown_left = maxf(0.0, cooldown_left - delta)
+	# Out of forges: strikes stop refilling (else you could strike forever); what is left
+	# and gold must do. Stuck with nothing that could still help: the run is lost.
+	if out_of_forges():
+		if stuck():
+			end_run()
+		return
 	if charges < max_charges():
 		charge_progress += delta
 		var need := refill_time()
@@ -722,6 +728,23 @@ func forges_left() -> int:
 ## The limit is used up (only matters when it ends runs).
 func out_of_forges() -> bool:
 	return Stages.LIMIT_ENDS_RUN and forges_left() <= 0 and not _second_chance_ready()
+
+
+## Out of forges with nothing left that could make the weapon fit: no free strike, not
+## enough gold for a paid one, no potion on the bench and no free Shoebox swap.
+func stuck() -> bool:
+	if not out_of_forges() or lost or is_won or stage_done or shop_is_open or pitch_pending:
+		return false
+	if not has_weapon():
+		return true
+	if not fitting.is_empty() or steady_ready or charges > 0:
+		return false
+	if gold >= gold_strike_cost():
+		return false
+	for b in bench:
+		if b is Potion or (b is Part and has_relic(&"lucky_tin") and Cfg.SHOEBOX_BACK_FREE):
+			return false
+	return true
 
 
 ## Out of forges: the weapon on the anvil (if any) can still be struck and placed; with
