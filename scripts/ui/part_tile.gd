@@ -143,6 +143,7 @@ func _draw() -> void:
 
 ## Tiles at least this big write the part's chance to roll along their bottom edge.
 const CHANCE_MIN_SIZE := 90.0
+var chance_right := -1.0   # anvil: the x (in the tile) the chance ends at, lined up with Pristine (set by Main)
 
 
 func _draw_chance(r: Rect2, chance: float) -> void:
@@ -159,6 +160,8 @@ func _draw_chance(r: Rect2, chance: float) -> void:
 	if role == "anvil":
 		# The anvil has room at the side: the number sits right of the part.
 		at = Vector2(roundf(r.get_center().x + art_h * 0.5) + 30.0, roundf(r.get_center().y) + 7.0)
+		if chance_right >= 0.0:
+			at.x = roundf(chance_right - w)   # right-aligned, so longer numbers grow to the left
 	draw_string(font, at, t, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(1, 1, 1, 0.6))
 
 

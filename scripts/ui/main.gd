@@ -314,6 +314,7 @@ func _build_centre() -> void:
 	for i in 3:
 		var t := PartTile.new("anvil", i, tile)
 		t.position = Vector2(roundf(cx - tile * 0.5), top + 48 + i * (tile + 24))
+		t.chance_right = CENTRE.end.x - 22 - t.position.x   # the Pristine tag's right edge
 		add_child(t)
 		_anvil_tiles.append(t)
 
