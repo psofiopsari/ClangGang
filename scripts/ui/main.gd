@@ -356,13 +356,14 @@ func _build_centre() -> void:
 
 func _build_right() -> void:
 	_panel(RIGHT, "side_panel_224x352")
-	var x := RIGHT.position.x + 24
+	# Everything lines up on the chance table, which is centred in the panel (user, 2026-12-15).
+	var x := RIGHT.position.x + roundf((RIGHT.size.x - OddsPanel.TABLE_W) * 0.5)
 	_place(Ui.heading("Chances"), Vector2(x, RIGHT.position.y + 18))
 	_place(OddsPanel.new(), Vector2(x, RIGHT.position.y + 72))
 	_place(Ui.heading("Relics"), Vector2(x, RIGHT.position.y + 358))
 	_relic_row = HFlowContainer.new()
 	_relic_row.position = Vector2(x, RIGHT.position.y + 412)
-	_relic_row.size = Vector2(RIGHT.size.x - 48, 60)
+	_relic_row.size = Vector2(OddsPanel.TABLE_W, 60)
 	_relic_row.add_theme_constant_override("h_separation", 10)
 	add_child(_relic_row)
 	# The Hall of Fame (flukes and the album), also on H.
@@ -393,7 +394,7 @@ func _build_right() -> void:
 	_bg_btn.position = Vector2(x, RIGHT.end.y - 116)
 	_bg_btn.pressed.connect(_next_background)
 	add_child(_bg_btn)
-	_seed = _place(label("", 14, Cfg.MUTED), Vector2(RIGHT.end.x - 172, RIGHT.end.y - 50)) as Label
+	_seed = _place(label("", 14, Cfg.MUTED), Vector2(x + OddsPanel.TABLE_W - 140, RIGHT.end.y - 50)) as Label   # right edge on the table's
 	_seed.size = Vector2(140, 20)
 	_seed.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 

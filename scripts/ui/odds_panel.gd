@@ -8,6 +8,7 @@ extends Control
 ## the chance of at least one in a forge of 3.
 
 const COL_W := 205.0                       # average, for the panel size
+const TABLE_W := 601.0   # from the first column's left to the last number's right edge (COL_X[2] + COL_WIDTH[2] - 14)
 const COL_X: Array[float] = [0.0, 204.0, 436.0]   # where each column starts
 const COL_WIDTH: Array[float] = [204.0, 232.0, 179.0]  # rarity, shape (has icons), colour
 const ROW := 36.0
