@@ -36,6 +36,7 @@ func _init() -> void:
 			line += "  %d: 1 in %s" % [st, _short(1.0 / o)]
 		print(line)
 	_per_stage(m, outcomes, float(total) / n)
+	_first_shop(float(total) / n)
 	quit()
 
 
@@ -81,3 +82,27 @@ func _short(x: float) -> String:
 	if x >= 1e3:
 		return "%.1fk" % (x / 1e3)
 	return str(roundi(x))
+
+
+## The first shop (after Cfg.SHOP_EVERY forges, no relics): gold in hand vs what is on offer.
+func _first_shop(mean_sale: float) -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 11
+	var wsum := 0.0
+	var relic := 0.0
+	for t in Cfg.RELIC_TIER_WEIGHTS.size():
+		wsum += Cfg.RELIC_TIER_WEIGHTS[t]
+		relic += Cfg.RELIC_TIER_WEIGHTS[t] * Cfg.boosted(Cfg.RELIC_TIER_PRICES[t])
+	relic /= wsum
+	var part := 0.0
+	for i in 20000:
+		part += Cfg.boosted(Roller.shop_price(Roller.roll_shop_part(rng)))
+	part /= 20000.0
+	var potion := Cfg.boosted(int(Cfg.POTIONS[0].price))
+	var offer := Cfg.SHOP_RELICS * relic + Cfg.SHOP_PARTS * part + Cfg.SHOP_POTIONS * potion
+	var gold := Cfg.START_GOLD + Cfg.SHOP_EVERY * (mean_sale - Cfg.FORGE_COST)
+	print("\nfirst shop (after %d forges, sales only, no slot gold): about %d gold in hand" % [Cfg.SHOP_EVERY, roundi(gold)])
+	print("on offer: %d relics at about %d each, %d parts at about %d each, %d potion at %d = about %d in all" % [
+		Cfg.SHOP_RELICS, roundi(relic), Cfg.SHOP_PARTS, roundi(part), Cfg.SHOP_POTIONS, potion, roundi(offer)])
+	print("you can afford about %.1f relics, %.0f%% of the whole offer (target: about half)" % [gold / relic, 100.0 * gold / offer])
+	print("a full stage-1 limit of forges (%d) earns about %d from sales alone" % [Stages.limit(1), roundi(Stages.limit(1) * (mean_sale - Cfg.FORGE_COST))])
