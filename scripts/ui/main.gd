@@ -18,6 +18,7 @@ var _shop_in: Label
 var _seed: Label
 var _hint: Label
 var _toast: Label
+var _help: HelpOverlay
 var _toast_t := 0.0
 var _stage_title: Label
 var _filled: Label
@@ -85,14 +86,16 @@ func _ready() -> void:
 	add_child(_colour_lock)
 	_fluke = FlukeOverlay.new()
 	_hall = HallScreen.new()
+	_help = HelpOverlay.new()
 	var stage_ov := StageOverlay.new()
 	var win_ov := WinOverlay.new()
 	add_child(stage_ov)
 	add_child(win_ov)
 	add_child(_fluke)
 	add_child(_hall)
+	add_child(_help)
 	# Overlays sit above the hammer (z 5, so its wind-up reaches over the right panel).
-	for ov: Control in [shop, _colour_lock, stage_ov, win_ov, _fluke, _hall]:
+	for ov: Control in [shop, _colour_lock, stage_ov, win_ov, _fluke, _hall, _help]:
 		ov.z_index = 10
 	_apply_cosmetics()
 	Game.album_found.connect(func(_c: Array) -> void: _apply_cosmetics())
@@ -347,10 +350,6 @@ func _build_centre() -> void:
 	_toast = _place(label("", 22, Cfg.BAD), Vector2(CENTRE.position.x, top + 866)) as Label
 	_toast.size = Vector2(CENTRE.size.x, 32)
 	_toast.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	var help := label("Click: strike   Drag: bench   Space: forge\nEnter: next   M: mute   C: CRT   F1: debug   F11", 14, Cfg.MUTED)
-	help.size = Vector2(CENTRE.size.x, 40)
-	help.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_place(help, Vector2(CENTRE.position.x, CENTRE.end.y - 46))
 
 
 func _build_right() -> void:
@@ -373,6 +372,16 @@ func _build_right() -> void:
 	hall_btn.position = Vector2(x, RIGHT.end.y - 70)
 	hall_btn.pressed.connect(func() -> void: _hall.open())
 	add_child(hall_btn)
+	# Help: how to play and the keys (the screen itself carries no hint text).
+	var help_btn := Button.new()
+	help_btn.text = "?"
+	help_btn.tooltip_text = "How to play"
+	help_btn.focus_mode = Control.FOCUS_NONE
+	help_btn.add_theme_font_size_override("font_size", Ui.fs(24))
+	help_btn.size = Vector2(48, 48)
+	help_btn.position = Vector2(x + 252, RIGHT.end.y - 70)
+	help_btn.pressed.connect(func() -> void: _help.open())
+	add_child(help_btn)
 	# Testing: switch the background (also on B).
 	_bg_btn = Button.new()
 	_bg_btn.text = "BG: %s  (B)" % BG_NAMES[clampi(_bg_mode(), 0, BG_NAMES.size() - 1)]
@@ -686,7 +695,7 @@ func _unhandled_input(e: InputEvent) -> void:
 					if _hall.visible:
 						_hall.open()
 			KEY_SPACE:
-				if not Game.shop_is_open and not Game.is_won and not Game.stage_done and not _fluke.visible and not _hall.visible:
+				if not Game.shop_is_open and not Game.is_won and not Game.stage_done and not _fluke.visible and not _hall.visible and not _help.visible:
 					_forge_btn.smack()
 				get_viewport().set_input_as_handled()
 			KEY_ENTER, KEY_KP_ENTER:
