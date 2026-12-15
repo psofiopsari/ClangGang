@@ -276,3 +276,35 @@ static func frame_style(margin := 18, name := "side_panel_224x352") -> StyleBox:
 	s.axis_stretch_horizontal = StyleBoxTexture.AXIS_STRETCH_MODE_STRETCH
 	s.axis_stretch_vertical = StyleBoxTexture.AXIS_STRETCH_MODE_STRETCH
 	return s
+
+
+## A 1 art-pixel outline around a piece of art (4 neighbours: even on slopes), in one colour, on a canvas
+## 1 px bigger on every side; draw it 1 art px up-left of the art. Cached.
+static func outline_of(name: String, col: Color) -> Texture2D:
+	var key := "%s|outline|%s" % [name, col.to_html()]
+	if _art.has(key):
+		return _art[key]
+	var t := art(name)
+	if t == null:
+		return null
+	var src := t.get_image()
+	if src.is_compressed():
+		src.decompress()
+	src.convert(Image.FORMAT_RGBA8)
+	var w := src.get_width() + 2
+	var h := src.get_height() + 2
+	var out := Image.create(w, h, false, Image.FORMAT_RGBA8)
+	for y in h:
+		for x in w:
+			var hit := false
+			for dy in range(-1, 2):
+				for dx in range(-1, 2):
+					var sx := x - 1 + dx
+					var sy := y - 1 + dy
+					if absi(dx) + absi(dy) <= 1 and sx >= 0 and sy >= 0 and sx < src.get_width() and sy < src.get_height() and src.get_pixel(sx, sy).a > 0.5:
+						hit = true
+			if hit:
+				out.set_pixel(x, y, col)
+	var tex := ImageTexture.create_from_image(out)
+	_art[key] = tex
+	return tex

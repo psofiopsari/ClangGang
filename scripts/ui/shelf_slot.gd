@@ -27,6 +27,7 @@ const TEXT_H := 96    # ends above the box art's window (screen y 105)
 const WELL_Y := 117
 const WELL_H := 117
 const BOX_ART := "pyramid_box_a_64x96"
+const PRISTINE_RING := Color("100b16")   # the panel's background behind the boxes
 const WINDOW := Rect2(27, 108, 138, 138)   # the art's see-through window (art 9..54, 36..81)
 
 
@@ -265,7 +266,12 @@ func _draw() -> void:
 	if _pristine():
 		var pc := Ui.PRISTINE if not done else Color(Ui.PRISTINE, 0.45)
 		# The user's Pristine icon at 1x (true size), sitting on the top edge; else the old pill.
-		if not Ui.draw_art(self, "pristine_icon_16", Vector2(roundf(size.x * 0.5) - 8, -6), 1):   # centred on the box's top line (art row 2), solid
+		# At 2x (32 px), centred on the box's top line (art row 2) as before, with a 2 px
+		# outline in the panel's background colour (user, 2026-12-15; the anvil keeps 16 px).
+		var ring := Ui.outline_of("pristine_icon_16", PRISTINE_RING)
+		if ring != null:
+			draw_texture_rect(ring, Rect2(Vector2(roundf(size.x * 0.5) - 18, -16), ring.get_size() * 2), false)
+		if not Ui.draw_art(self, "pristine_icon_16", Vector2(roundf(size.x * 0.5) - 16, -14), 2):
 			Ui.pill(self, Vector2(size.x * 0.5, 1), "◆ PRISTINE", 12, Color("0b1a20"), pc)
 
 	# The chance: big, coloured by difficulty, with "1 in N" under it.
