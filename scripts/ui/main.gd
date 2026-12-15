@@ -356,11 +356,11 @@ func _build_centre() -> void:
 func _build_right() -> void:
 	_panel(RIGHT, "side_panel_224x352")
 	var x := RIGHT.position.x + 24
-	_place(Ui.heading("Chances", "Per part of a forge. Hover a line."), Vector2(x, RIGHT.position.y + 18))
-	_place(OddsPanel.new(), Vector2(x, RIGHT.position.y + 104))
-	_place(Ui.heading("Relics", "They change the rules. Hover one."), Vector2(x, RIGHT.position.y + 390))
+	_place(Ui.heading("Chances"), Vector2(x, RIGHT.position.y + 18))
+	_place(OddsPanel.new(), Vector2(x, RIGHT.position.y + 72))
+	_place(Ui.heading("Relics"), Vector2(x, RIGHT.position.y + 358))
 	_relic_row = HFlowContainer.new()
-	_relic_row.position = Vector2(x, RIGHT.position.y + 476)
+	_relic_row.position = Vector2(x, RIGHT.position.y + 412)
 	_relic_row.size = Vector2(RIGHT.size.x - 48, 60)
 	_relic_row.add_theme_constant_override("h_separation", 10)
 	add_child(_relic_row)
