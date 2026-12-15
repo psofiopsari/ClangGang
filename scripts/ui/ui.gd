@@ -10,7 +10,7 @@ const PANEL_TOP := Color("3a3748")       # the lit top edge
 const CARD_FILL := Color("1c1b25")
 const CARD_FILL_DONE := Color("141319")
 const WELL := Color("0d0c12")
-const PRISTINE := Color("8fe6ff")
+const PRISTINE := Color("70a8f6")   # the main blue of the user's Pristine icon
 const EMBER := Color("e8742a")
 const EMBER_DARK := Color("8a3a12")
 
