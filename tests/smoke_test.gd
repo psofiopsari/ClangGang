@@ -419,8 +419,13 @@ func _relics() -> void:
 	G.charges = 0
 	G.gold = 50
 	_check("shoebox: to the bench costs nothing", G.anvil_to_bench(0, 0) and G.gold == 50 and G.charges == 0)
-	_check("shoebox: a swap with the full bench slot is free", G.anvil_to_bench(1, 0) and G.gold == 50)
-	_check("shoebox: dragging the bench part onto the totem is free too", G.bench_to_anvil(0, 2) and G.gold == 50)
+	var shoe_cost: int = G.gold_strike_cost()
+	_check("shoebox: the second bench move costs a strike", G.anvil_to_bench(1, 0) and G.gold == 50 - shoe_cost)
+	_check("shoebox: its text", Cfg.relic_text(&"lucky_tin") == "Your first bench move each forge is free.")
+	_forge([Part.make(S.CIRCLE, C.RED, 0), Part.make(S.SQUARE, C.RED, 0), Part.make(S.SQUARE, C.BLUE, 0)])
+	G.charges = 0
+	G.gold = 50
+	_check("shoebox: free again on the next forge", G.bench_to_anvil(0, 2) and G.gold == 50)
 	# Sales: Cash Register, Toolbox, Basil.
 	G.new_run(32)
 	G.gain_relic(&"coin_magnet")

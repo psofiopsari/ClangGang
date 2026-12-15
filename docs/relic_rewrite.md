@@ -14,7 +14,7 @@ it changes ("+1% Uncommon"). No explaining where the chance comes from.
 | 2 | Quick Strike | Instant Coffee | Common | Stacks | Strikes recharge 10% faster. | As the handoff. | Built |
 | 3 | Coin Magnet | Cash Register | Common | Stacks | +2 gold on every sale. | As the handoff. | Built |
 | 4 | Spark Plug | Coupon | Common | Stacks | Strikes cost 2 gold less. | As the handoff. | Built |
-| 5 | Lucky Tin | Shoebox | Common | Unique | Moving a part to the bench is free. | As the handoff. | Built |
+| 5 | Lucky Tin | Shoebox | Common | Unique | Your first bench move each forge is free. | User 2026-12-15: once per forge (was every move, endless free reordering). | Built |
 | 6 | Steady Hands | Free Sample | Uncommon | Unique | First strike on each new totem is free. | As the handoff. | Built |
 | 7 | Double Down | Twin Yolk | Uncommon | Unique | Your first forge each stage has a double. | As the handoff. | Built |
 | 8 | Pocket Furnace | Gold Tooth | Uncommon | Stacks | 10% chance a sale pays double. | As the handoff. | Built |

@@ -273,7 +273,7 @@ static func _relic_body(id: StringName) -> String:
 		&"spark_plug":
 			return "Strikes cost %d gold less." % COUPON_OFF
 		&"lucky_tin":
-			return "Moving a part to the bench is free."
+			return "Your first bench move each forge is free."
 		&"steady_hands":
 			return "%d%% chance it costs nothing." % roundi(FREE_SAMPLE_CHANCE * 100)
 		&"double_down":

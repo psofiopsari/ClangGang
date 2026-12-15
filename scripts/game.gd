@@ -70,6 +70,7 @@ var timing := false
 
 var anvil: Array = []            # [] = nothing on the anvil, else 3 entries (Part or null)
 var anvil_struck := false       # a strike or bench move touched this totem (not a straight forge)
+var shoebox_used := false      # Shoebox: this totem's free bench move is spent (user, 2026-12-15)
 var paid_strikes := 0           # gold strikes on this totem (each one costs more); 0 after a forge
 var cooldown_left := 0.0
 var charges := 0
@@ -411,6 +412,7 @@ func forge(forced: Array = []) -> bool:
 	else:
 		anvil = forced
 	anvil_struck = false
+	shoebox_used = false
 	paid_strikes = 0
 	# Fresh free strikes for the new totem (nothing refills while you wait).
 	charges = max_charges()
@@ -739,7 +741,7 @@ func stuck() -> bool:
 	if gold >= gold_strike_cost():
 		return false
 	for b in bench:
-		if b is Potion or (b is Part and has_relic(&"lucky_tin") and Cfg.SHOEBOX_BACK_FREE):
+		if b is Potion or (b is Part and _shoebox_free()):
 			return false
 	return true
 
@@ -1069,7 +1071,8 @@ func anvil_to_bench(pos: int, b: int) -> bool:
 		return false
 	# Moving a part to the bench is a strike. Shoebox: free when nothing comes back
 	# (a swap brings a bench part onto the totem, which stays paid; Cfg.SHOEBOX_BACK_FREE).
-	if has_relic(&"lucky_tin") and (bench[b] == null or Cfg.SHOEBOX_BACK_FREE):
+	if _shoebox_free() and (bench[b] == null or Cfg.SHOEBOX_BACK_FREE):
+		shoebox_used = true
 		relic_fired.emit(&"lucky_tin", "bench:%d" % b, "Free")
 	elif not _pay_strike("bench:%d" % b):
 		return false
@@ -1110,7 +1113,8 @@ func bench_to_anvil(b: int, pos: int) -> bool:
 		return false
 	# Moving a part from the bench onto the totem is a strike. Shoebox: free when it is a
 	# swap (a totem part goes to the bench), with Cfg.SHOEBOX_BACK_FREE.
-	if has_relic(&"lucky_tin") and Cfg.SHOEBOX_BACK_FREE and anvil[pos] != null:
+	if _shoebox_free() and Cfg.SHOEBOX_BACK_FREE and anvil[pos] != null:
+		shoebox_used = true
 		relic_fired.emit(&"lucky_tin", "bench:%d" % b, "Free")
 	elif not _pay_strike("bench:%d" % b):
 		return false
@@ -1396,3 +1400,9 @@ func load_runs() -> Array:
 		return []
 	var data = JSON.parse_string(FileAccess.get_file_as_string(RECORDS_PATH))
 	return data if data is Array else []
+
+
+## Shoebox: the first bench move of each totem is free (user, 2026-12-15: it was every
+## move, so parts could be shuffled through the bench forever).
+func _shoebox_free() -> bool:
+	return has_relic(&"lucky_tin") and not shoebox_used
