@@ -113,13 +113,7 @@ static func heading(text: String, sub: String = "") -> Control:
 	c.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var t := Main.label(text.to_upper(), 22, Cfg.GOLD)
 	t.add_theme_constant_override("outline_size", 0)
-	c.add_child(t)
-	var line := ColorRect.new()
-	line.color = Color(Cfg.GOLD, 0.7)
-	line.position = Vector2(0, 34)
-	line.size = Vector2(36, 2)
-	line.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	c.add_child(line)
+	c.add_child(t)   # (user, 2026-12-15: no underline)
 	if sub != "":
 		var s := Main.label(sub, 15, Cfg.MUTED)
 		s.position = Vector2(0, 42)

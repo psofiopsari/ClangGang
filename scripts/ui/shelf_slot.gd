@@ -191,8 +191,8 @@ func _draw_pay(well: Rect2, done: bool) -> void:
 	else:
 		c.x += 0
 	var font := get_theme_default_font()
-	draw_string_outline(font, c + Vector2(11, 6), str(pay), HORIZONTAL_ALIGNMENT_LEFT, -1, Ui.fs(17), 4, Color(0, 0, 0, 0.8 * a))
-	draw_string(font, c + Vector2(11, 6), str(pay), HORIZONTAL_ALIGNMENT_LEFT, -1, Ui.fs(17), Color(Cfg.GOLD, a))
+	draw_string_outline(font, c + Vector2(11, 9), str(pay), HORIZONTAL_ALIGNMENT_LEFT, -1, Ui.fs(17), 4, Color(0, 0, 0, 0.8 * a))
+	draw_string(font, c + Vector2(11, 9), str(pay), HORIZONTAL_ALIGNMENT_LEFT, -1, Ui.fs(17), Color(Cfg.GOLD, a))
 
 
 func _draw() -> void:
@@ -273,7 +273,7 @@ func _draw() -> void:
 	# Small on purpose (Monogram 32 and 16, crisp): the slot text above gets the room.
 	if art:
 		# The art's bottom band (art rows 83-92) holds one line; "1 in N" is in the tooltip.
-		Ui.text_px(self, size.x * 0.5, 274, big, 32, Color(dc, 0.5) if done else dc)
+		Ui.text_px(self, size.x * 0.5, 272, big, 32, Color(dc, 0.5) if done else dc)
 		return
 	Ui.text_px(self, size.x * 0.5, WELL_Y + WELL_H + 26, big, 32, Color(dc, 0.5) if done else dc)
 	var sub := Game.odds_text(s.odds).replace("about ", "").replace(" per forge", "")

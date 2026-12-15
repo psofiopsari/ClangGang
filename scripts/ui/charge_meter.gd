@@ -3,6 +3,8 @@ extends Control
 ## Free strikes left on this totem: one pip per free strike it started with (Handoff 2: no
 ## refill timer; a new forge gives fresh ones). Then the price of the next paid strike.
 
+const ICON_X := 96.0   # the first strike icon, just after "Strikes"
+
 
 func _init() -> void:
 	custom_minimum_size = Vector2(340, 44)
@@ -22,7 +24,7 @@ func _get_tooltip(_at: Vector2) -> String:
 func _draw() -> void:
 	var font := get_theme_default_font()
 	draw_string(font, Vector2(0, 22), "Strikes", HORIZONTAL_ALIGNMENT_LEFT, -1, Ui.fs(20), Cfg.MUTED)
-	var x := 110.0
+	var x := ICON_X
 	var icon := Ui.art("strike_icon_16") != null
 	var pips := maxi(Game.strikes_given, Game.charges)
 	for i in pips:
@@ -35,10 +37,10 @@ func _draw() -> void:
 		draw_circle(c, 10, Color("2a2a34"))
 		if i < Game.charges:
 			draw_circle(c, 8, Cfg.GOOD)
-	# Under the pips: what the next strike costs once the free ones are gone.
+	# After the pips, on the same line: what the next strike costs once the free ones are gone.
 	if Game.has_totem() and Game.charges <= 0:
 		var c := Cfg.TEXT if Game.gold >= Game.gold_strike_cost() else Cfg.BAD
-		draw_string(font, Vector2(110, 40), "Next strike: %d gold" % Game.gold_strike_cost(), HORIZONTAL_ALIGNMENT_LEFT, -1, Ui.fs(14), c)
+		draw_string(font, Vector2(x + pips * (24 if icon else 30) + 12, 22), "Next: %d gold" % Game.gold_strike_cost(), HORIZONTAL_ALIGNMENT_LEFT, -1, Ui.fs(14), c)
 
 
 func _make_custom_tooltip(_for_text: String) -> Object:

@@ -298,7 +298,7 @@ func _build_centre() -> void:
 	_anvil_panel = _panel(Rect2(CENTRE.position.x, top, CENTRE.size.x, 432), "anvil_panel_160x144")
 	var h := Ui.heading("Anvil")
 	_place(h, Vector2(CENTRE.position.x + 22, top + 16))
-	_pristine_tag = _place(label("", 15, Ui.PRISTINE), Vector2(CENTRE.position.x + 200, top + 22)) as Label
+	_pristine_tag = _place(label("", 15, Ui.PRISTINE), Vector2(CENTRE.position.x + 200, top + 20)) as Label   # caps centred on the icon
 	_pristine_tag.size = Vector2(CENTRE.size.x - 222, 24)
 	_pristine_tag.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	# The user's Pristine icon at 1x (true size), just left of the word.
@@ -307,7 +307,7 @@ func _build_centre() -> void:
 	_pristine_icon.size = Vector2(16, 16)
 	_pristine_icon.stretch_mode = TextureRect.STRETCH_SCALE
 	_pristine_icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_pristine_icon.position = Vector2(CENTRE.end.x - 22 - 96 - 24, top + 26)
+	_pristine_icon.position = Vector2(CENTRE.end.x - 22 - 96 - 22, top + 26)
 	_pristine_icon.visible = false
 	add_child(_pristine_icon)
 	var tile := 96
@@ -323,12 +323,13 @@ func _build_centre() -> void:
 	_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	var meter := ChargeMeter.new()
 	_meter = meter
-	meter.position = Vector2(cx - 170, top + 536)
 	add_child(meter)
 	_forge_btn = ForgeButton.new()
 	add_child(_forge_btn)
 	_forge_btn.size = _forge_btn.custom_minimum_size
 	_forge_btn.set_base(Vector2(roundf(cx - _forge_btn.size.x * 0.5), top + 584))
+	# "Strikes" lines up with the Forge button's left edge, just above it.
+	meter.position = Vector2(roundf(cx - _forge_btn.size.x * 0.5) + 3, top + 546)   # +3: the art's outline starts 3 px in
 	# The hammer beside it, swinging onto it when it is pressed.
 	var hammer := ForgeHammer.new(_forge_btn)
 	hammer.z_index = 5   # the 45 degree wind-up reaches over the right panel: stay in front
