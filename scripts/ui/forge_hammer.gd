@@ -50,8 +50,8 @@ const SHAKE_STEP := 0.035
 const DONE := 0.45
 const SPARKS := 9
 # The pivot relative to the button's top-left, in art pixels (hammer on the right).
-const PIVOT_FROM_BUTTON := Vector2(135, -12)
-const CONTACT_FROM_PIVOT := Vector2(-33, 12)   # where the head meets the plate
+const PIVOT_FROM_BUTTON := Vector2(135, -8)   # impact frames reach 9 art px below the pivot: the head lands on the pressed plate (y 1)
+const CONTACT_FROM_PIVOT := Vector2(-47, 9)    # where the head meets the plate (the head's bottom middle in frame 07)
 
 var button: ForgeButton
 var left_side := false
