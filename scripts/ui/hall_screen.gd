@@ -1,7 +1,7 @@
 class_name HallScreen
 extends Control
 ## The Hall of Fame (button or H): left, your saved flukes, rarest first; right, the album:
-## found entries show their weapon, unfound ones a silhouette (the shapes, not the colours
+## found entries show their totem, unfound ones a silhouette (the shapes, not the colours
 ## or rarity), then the cosmetic unlocks. Esc or Close shuts it.
 
 var _flukes: VBoxContainer
@@ -54,7 +54,7 @@ func _init() -> void:
 	_count = Main.label("", 18, Cfg.MUTED)
 	_count.position = Vector2(780, 108)
 	card.add_child(_count)
-	var rsub := Main.label("Named weapons. Only a straight forge fills one. Silhouettes show the shapes, not the recipe.", 16, Cfg.MUTED)
+	var rsub := Main.label("Named totems. Only a straight forge fills one. Silhouettes show the shapes, not the recipe.", 16, Cfg.MUTED)
 	rsub.position = Vector2(660, 138)
 	card.add_child(rsub)
 	_album = GridContainer.new()
@@ -107,7 +107,7 @@ func _unhandled_key_input(e: InputEvent) -> void:
 		visible = false
 
 
-## One album entry: its name and weapon when found, a silhouette (shapes in grey, "?" for
+## One album entry: its name and totem when found, a silhouette (shapes in grey, "?" for
 ## any shape) and "???" when not.
 class AlbumCard extends Control:
 	var combo: Dictionary

@@ -1,14 +1,14 @@
 class_name OddsLine
 extends Label
-## Small, faint text under the forge button: how rare the weapon on the anvil is
-## ("one in 4,000"). It appears with each new weapon or strike and fades after
-## Cfg.ODDS_LINE_HOLD s, unless the weapon is special (rarer than Cfg.ODDS_LINE_SPECIAL):
+## Small, faint text under the forge button: how rare the totem on the anvil is
+## ("one in 4,000"). It appears with each new totem or strike and fades after
+## Cfg.ODDS_LINE_HOLD s, unless the totem is special (rarer than Cfg.ODDS_LINE_SPECIAL):
 ## then it stays, in gold. A free, permanent feature (not a relic).
 
 const FAINT := 0.5
 
 var _key := ""
-var _shown := 0.0     # seconds since the weapon last changed
+var _shown := 0.0     # seconds since the totem last changed
 
 
 func _init() -> void:
@@ -19,16 +19,16 @@ func _init() -> void:
 
 
 func _process(delta: float) -> void:
-	var key := _weapon_key()
+	var key := _totem_key()
 	if key != _key:
 		_key = key
 		_shown = 0.0
 		_refresh()
 	_shown += delta
-	if not Game.has_weapon():
+	if not Game.has_totem():
 		modulate.a = 0.0
 		return
-	var special := Game.weapon_odds() < Cfg.ODDS_LINE_SPECIAL
+	var special := Game.totem_odds() < Cfg.ODDS_LINE_SPECIAL
 	var a := FAINT
 	if not special and _shown > Cfg.ODDS_LINE_HOLD:
 		a = FAINT * clampf(1.0 - (_shown - Cfg.ODDS_LINE_HOLD) / Cfg.ODDS_LINE_FADE, 0.0, 1.0)
@@ -36,16 +36,16 @@ func _process(delta: float) -> void:
 
 
 func _refresh() -> void:
-	if not Game.has_weapon():
+	if not Game.has_totem():
 		text = ""
 		return
-	var p := Game.weapon_odds()
-	text = "One in %s" % Game.one_in(p) if 1.0 / p >= 1.5 else "An everyday weapon"
+	var p := Game.totem_odds()
+	text = "One in %s" % Game.one_in(p) if 1.0 / p >= 1.5 else "An everyday totem"
 	var special := p < Cfg.ODDS_LINE_SPECIAL
 	add_theme_color_override("font_color", Cfg.GOLD if special else Cfg.MUTED)
 
 
-func _weapon_key() -> String:
+func _totem_key() -> String:
 	var bits: Array[String] = []
 	for p: Part in Game.anvil:
 		bits.append("-" if p == null else "%d%d%d%d%d" % [p.shape, p.color, p.rarity, p.shape2, p.color2])

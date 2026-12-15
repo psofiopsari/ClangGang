@@ -1,6 +1,6 @@
 class_name Part
 extends RefCounted
-## One part of a weapon: a shape with a colour and a rarity, optionally a second shape (a double).
+## One part of a totem: a shape with a colour and a rarity, optionally a second shape (a double).
 
 var shape: int = Cfg.Shape.CIRCLE
 var color: int = Cfg.Col.RED

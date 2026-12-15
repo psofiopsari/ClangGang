@@ -1,8 +1,8 @@
 class_name PartTile
 extends Control
 ## One part on screen. Roles:
-##   "anvil"   a part of the weapon on the anvil: click strikes, drag to the bench, drop a bench part to swap
-##   "bench"   a bench slot: drag onto a weapon part to swap, drop an anvil part to save it
+##   "anvil"   a part of the totem on the anvil: click strikes, drag to the bench, drop a bench part to swap
+##   "bench"   a bench slot: drag onto a totem part to swap, drop an anvil part to save it
 ##   "shop"    a part for sale (fixed_part)
 ##   "preview" a picture only (drag previews, debug rolls)
 
@@ -67,7 +67,7 @@ func _pop_scale() -> float:
 func part() -> Part:
 	match role:
 		"anvil":
-			return Game.anvil[index] if Game.has_weapon() else null
+			return Game.anvil[index] if Game.has_totem() else null
 		"bench":
 			if index < Game.bench.size() and Game.bench[index] is Part:
 				return Game.bench[index]
@@ -116,7 +116,7 @@ func _draw() -> void:
 		off.x += px * steps[mini(int(_hover_t / 0.05), steps.size() - 1)]
 	var r := Rect2(off, size)
 	var p := part()
-	if role == "anvil" and not Game.has_weapon():
+	if role == "anvil" and not Game.has_totem():
 		draw_rect(r, Color("15151b"))
 		PartDraw._frame(self, r, Color("26262f"), 2)
 		return
@@ -135,7 +135,7 @@ func _draw() -> void:
 		draw_rect(r, Color(1, 1, 1, 0.45 * (1.0 - _pop_t / POP_FLASH)))
 	if p != null and role == "anvil" and size.x >= CHANCE_MIN_SIZE and ps > 0.0:
 		_draw_chance(r, Odds.notable_chance(p, Game.mods_at(index)))
-	# A potion held over the weapon: every part it can be used on glows.
+	# A potion held over the totem: every part it can be used on glows.
 	if _potion_target_glow():
 		var pulse := 0.6 + 0.4 * sin(PartDraw.time() * 8.0)
 		PartDraw._frame(self, r.grow(4), Color(Cfg.GOOD, pulse), 3)
@@ -203,8 +203,8 @@ func _make_custom_tooltip(_for_text: String) -> Object:
 			if p == null:
 				return TooltipCard.build({"title": "Empty bench slot", "color": Cfg.MUTED,
 					"sections": [[{"text": "Keep one part here for later."}]],
-					"controls": [["Drag", "Drop a weapon part here to save it"]]})
-			return TooltipCard.build(TooltipCard.part_spec(p, [["Drag", "Onto the weapon - %s" % strike.get_slice("- ", 1)], ["Drag", "Into the bin - sell for %d" % p.value()]]))
+					"controls": [["Drag", "Drop a totem part here to save it"]]})
+			return TooltipCard.build(TooltipCard.part_spec(p, [["Drag", "Onto the totem - %s" % strike.get_slice("- ", 1)], ["Drag", "Into the bin - sell for %d" % p.value()]]))
 		"shop":
 			if p != null:
 				return TooltipCard.build(TooltipCard.part_spec(p))
@@ -215,7 +215,7 @@ func _tooltip_body() -> String:
 	var p := part()
 	match role:
 		"anvil":
-			if not Game.has_weapon():
+			if not Game.has_totem():
 				return ""
 			if p == null:
 				return "Empty spot\nClick to forge a part here (%s)" % Game.strike_text().to_lower()
@@ -224,8 +224,8 @@ func _tooltip_body() -> String:
 			if potion() != null:
 				return "%s\n%s" % [potion().title(), Cfg.potion_text(potion().id)]
 			if p == null:
-				return "Bench slot: empty\nDrag a part of the weapon here to save it."
-			return "%s\nDrag onto a part of the weapon to swap them." % p.describe()
+				return "Bench slot: empty\nDrag a part of the totem here to save it."
+			return "%s\nDrag onto a part of the totem to swap them." % p.describe()
 		"shop":
 			return p.describe() if p != null else ""
 	return ""
@@ -239,7 +239,7 @@ func _gui_input(e: InputEvent) -> void:
 			_pressed = true
 		elif _pressed:
 			_pressed = false
-			if Game.has_weapon() and Rect2(Vector2.ZERO, size).has_point(e.position):
+			if Game.has_totem() and Rect2(Vector2.ZERO, size).has_point(e.position):
 				if Game.wild_card_armed:
 					Game.use_wild_card(index)
 				else:
@@ -271,12 +271,12 @@ func _can_drop_data(_at: Vector2, data: Variant) -> bool:
 		return false
 	match role:
 		"bench":
-			# A weapon part can't go into a slot holding a potion.
+			# A totem part can't go into a slot holding a potion.
 			return (data.src == "anvil" and potion() == null) or (data.src == "bench" and data.i != index)
 		"anvil":
 			if data.get("potion", false):
 				return Game.potion_can_target(int(data.i), index)
-			return Game.has_weapon() and not Game.shop_is_open and (data.src == "bench" or (data.src == "anvil" and data.i != index))
+			return Game.has_totem() and not Game.shop_is_open and (data.src == "bench" or (data.src == "anvil" and data.i != index))
 	return false
 
 

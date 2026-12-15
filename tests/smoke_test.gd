@@ -67,13 +67,13 @@ func _run() -> void:
 	# Step 2: forge, cooldown, auto-sell
 	_check("start gold", G.gold == Cfg.START_GOLD)
 	_check("forging is free", Cfg.FORGE_COST == 0 and G.forge() and G.anvil.size() == 3 and G.forges == 1 and G.gold == Cfg.START_GOLD)
-	_check("a new weapon has %d free strikes" % Cfg.FREE_CHARGES, G.charges == Cfg.FREE_CHARGES and G.strikes_given == Cfg.FREE_CHARGES)
+	_check("a new totem has %d free strikes" % Cfg.FREE_CHARGES, G.charges == Cfg.FREE_CHARGES and G.strikes_given == Cfg.FREE_CHARGES)
 	_check("cooldown blocks forging", not G.forge())
-	var price: int = G.weapon_price()
+	var price: int = G.totem_price()
 	_check("forging again sells and pays", _forge() and G.gold == Cfg.START_GOLD - 2 * Cfg.FORGE_COST + price)
 	_check("timer started", G.timing)
 	G.gold = 0
-	var p2: int = G.weapon_price()
+	var p2: int = G.totem_price()
 	_forge()
 	_check("at $0 the forge still works (%d)" % G.gold, G.gold == p2)
 	# Chances
@@ -86,10 +86,10 @@ func _run() -> void:
 	print("    ", Odds.chance_text(Part.make(0, 0, 0), G.mods()))
 	_chance_rules()
 	# Step 3: strikes
-	_check("a fresh weapon is a straight forge", G.is_straight())
+	_check("a fresh totem is a straight forge", G.is_straight())
 	G.gold = 10
 	_check("free strike 1", G.strike(0) and G.charges == 1 and G.gold == 10)
-	_check("a struck weapon is not a straight forge, but still pristine", not G.is_straight() and ShelfData.pristine(G.anvil))
+	_check("a struck totem is not a straight forge, but still pristine", not G.is_straight() and ShelfData.pristine(G.anvil))
 	_check("free strike 2", G.strike(1) and G.charges == 0)
 	_check("gold strike", G.strike(2) and G.gold == 10 - Cfg.strike_price(0))
 	G.gold = 1
@@ -99,7 +99,7 @@ func _run() -> void:
 	G.gold = 100
 	var sw0: Part = G.anvil[0]
 	var sw2: Part = G.anvil[2]
-	_check("swap two parts of the weapon for 1 strike", G.anvil_swap(0, 2) and G.anvil[0] == sw2 and G.anvil[2] == sw0 and G.gold == 100 - Cfg.strike_price(1))
+	_check("swap two parts of the totem for 1 strike", G.anvil_swap(0, 2) and G.anvil[0] == sw2 and G.anvil[2] == sw0 and G.gold == 100 - Cfg.strike_price(1))
 	G.gold = 1
 	_forge()
 	_check("a new forge gives fresh free strikes and resets the price", G.charges == Cfg.FREE_CHARGES and G.paid_strikes == 0)
@@ -110,13 +110,13 @@ func _run() -> void:
 	_forge([Part.make(S.CIRCLE, C.RED, 0), Part.make(S.SQUARE, C.RED, 0), Part.make(S.SQUARE, C.BLUE, 0)])
 	_check("circle-on-top slot fits", G.slot_fits(7) and G.fitting.has(7) and G.fitting.has(5))
 	_check("non-matching slot doesn't", not G.slot_fits(0))
-	_check("place", G.place(7) and G.shelf[7].weapon != null and not G.has_weapon())
+	_check("place", G.place(7) and G.shelf[7].totem != null and not G.has_totem())
 	var g0: int = G.gold
 	_check("forge after placing is free like any forge", G.forge_cost() == 0 and _forge() and G.gold == g0)
 	# Step 5: bench
 	_forge([Part.make(S.STAR, C.RAINBOW, 4), Part.make(S.SQUARE, C.RED, 0), Part.make(S.SQUARE, C.BLUE, 0)])
 	_check("save to bench", G.anvil_to_bench(0, 0) and G.bench[0] != null and G.anvil[0] == null)
-	_check("a weapon with an empty spot fits no slot", G.fitting.is_empty() and not G.slot_fits(7))
+	_check("a totem with an empty spot fits no slot", G.fitting.is_empty() and not G.slot_fits(7))
 	_check("swap from bench", G.bench_to_anvil(0, 2) and (G.anvil[2] as Part).shape == S.STAR and (G.bench[0] as Part).color == C.BLUE)
 	# Step 6: shop every 10 forges
 	while not G.shop_is_open:
@@ -136,8 +136,8 @@ func _run() -> void:
 	_safety()
 	# Win
 	for i in G.shelf.size() - 1:
-		G.shelf[i].weapon = [Part.make(0, 0, 0), Part.make(0, 0, 0), Part.make(0, 0, 0)]
-	G.shelf[G.shelf.size() - 1].weapon = null
+		G.shelf[i].totem = [Part.make(0, 0, 0), Part.make(0, 0, 0), Part.make(0, 0, 0)]
+	G.shelf[G.shelf.size() - 1].totem = null
 	_forge([Part.make(S.CIRCLE, C.RED, 0), Part.make(S.SQUARE, C.RED, 0), Part.make(S.SQUARE, C.BLUE, 0)])
 	G.stage = Stages.COUNT
 	_check("win when the last slot of the last stage fills", G.place(G.shelf.size() - 1) and G.is_won)
@@ -156,8 +156,8 @@ func _stage_screenshot(path: String) -> void:
 		G.next_stage()
 	for i in 4:
 		_forge()
-	G.shelf[5].weapon = [Part.make(S.CIRCLE, C.BLUE, 1), Part.make(S.TRIANGLE, C.GREEN, 0), Part.make(S.SQUARE, C.RED, 2)]
-	G.shelf[3].weapon = [Part.make(S.SQUARE, C.RED, 0), Part.make(S.CIRCLE, C.RED, 3), Part.make(S.TRIANGLE, C.YELLOW, 0)]
+	G.shelf[5].totem = [Part.make(S.CIRCLE, C.BLUE, 1), Part.make(S.TRIANGLE, C.GREEN, 0), Part.make(S.SQUARE, C.RED, 2)]
+	G.shelf[3].totem = [Part.make(S.SQUARE, C.RED, 0), Part.make(S.CIRCLE, C.RED, 3), Part.make(S.TRIANGLE, C.YELLOW, 0)]
 	for id: StringName in [&"deep_bench", &"rainbow_dust", &"rainbow_dust", &"lucky_anvil", &"lucky_anvil", &"lucky_anvil", &"star_seeker", &"growing_anvil", &"batteries", &"triangle_truth"]:
 		G.gain_relic(id)
 	G.bench[0] = Part.make(S.STAR, C.YELLOW, 3)
@@ -325,7 +325,20 @@ func _relics() -> void:
 		if Cfg.relic_text(r.id) == "":
 			_check("%s has a text" % r.name, false)
 	print("  relics: %d in the shop, %d disabled" % [Cfg.RELICS.size(), Cfg.RELICS_DISABLED.size()])
-	_check("30 relics", Cfg.RELICS.size() == 30)
+	_check("33 relics", Cfg.RELICS.size() == 33)
+	_check("renamed: Nyx, Cash Register", Cfg.relic(&"lucky_anvil").name == "Nyx" and Cfg.relic(&"coin_magnet").name == "Cash Register")
+	_check("apple text: 'Circle +3%%.' (%s)" % Cfg.relic_text(&"apple"), Cfg.relic_text(&"apple") == "Circle +3%.")
+	var b0: Dictionary = Roller.default_mods()
+	G.gain_relic(&"pizza_slice")
+	var mp: Dictionary = G.mods()
+	_check("pizza slice: triangle +3%, the others shrink in proportion", is_equal_approx(mp.shape[Cfg.Shape.TRIANGLE], b0.shape[Cfg.Shape.TRIANGLE] + 0.03) and is_equal_approx(mp.shape[Cfg.Shape.CIRCLE] / mp.shape[Cfg.Shape.SQUARE], b0.shape[Cfg.Shape.CIRCLE] / b0.shape[Cfg.Shape.SQUARE]))
+	G.new_run(30)
+	G.open_shop()
+	var price_ok := true
+	for o in G.shop_relics:
+		price_ok = price_ok and o.price == roundi(Cfg.relic_price(Cfg.relic(o.id)) * 1.5)
+	G.close_shop()
+	_check("shop relic prices x1.5", price_ok and Cfg.boosted(Cfg.RELIC_TIER_PRICES[0]) == 45)
 	_check("no legendary relics yet", Cfg.RELICS.all(func(r: Dictionary) -> bool: return r.tier != Cfg.Tier.LEGENDARY))
 	_check("trigger texts: 'On sell: +1 gold...', passive ones plain", Cfg.relic_text(&"growing_anvil").begins_with("On sell: +1 gold") and Cfg.relic_text(&"lucky_anvil") == "Rare chance +3%." and Cfg.relic_text(&"hot_hand").begins_with("On fill:"))
 	_check("the tag says Stacks (max 2) for Traffic Cone", Cfg.relic_tag(&"deep_bench") == "Rare  -  Stacks (max 2)")
@@ -335,10 +348,10 @@ func _relics() -> void:
 	G.gain_relic(&"perfect_pitch")
 	G.gain_relic(&"perfect_pitch")
 	_check("stackable relics stack, unique ones don't", G.relic_count(&"lucky_anvil") == 2 and G.relic_count(&"perfect_pitch") == 1)
-	# Sparky: rare +3% per copy, common and uncommon pay in proportion, higher tiers untouched.
+	# Nyx: rare +3% per copy, common and uncommon pay in proportion, higher tiers untouched.
 	var b := Roller.default_mods()
 	var m: Dictionary = G.mods()
-	_check("sparky x2: rare +6%% (%s)" % Odds.pct(m.rarity[2]), is_equal_approx(m.rarity[2], b.rarity[2] + 2 * Cfg.LUCKY_ANVIL_POINTS))
+	_check("nyx x2: rare +6%% (%s)" % Odds.pct(m.rarity[2]), is_equal_approx(m.rarity[2], b.rarity[2] + 2 * Cfg.LUCKY_ANVIL_POINTS))
 	_check("common and uncommon shrink in proportion", is_equal_approx(m.rarity[0] / m.rarity[1], b.rarity[0] / b.rarity[1]) and is_equal_approx(m.rarity[3], b.rarity[3]))
 	var tot := 0.0
 	for x in m.rarity:
@@ -352,9 +365,9 @@ func _relics() -> void:
 	_check("rubber duck: uncommon +2%, from common", is_equal_approx(G.mods().rarity[1], b.rarity[1] + Cfg.FINE_METAL_POINTS) and is_equal_approx(G.mods().rarity[0], b.rarity[0] - Cfg.FINE_METAL_POINTS))
 	G.gain_relic(&"quick_strike")
 	G.gain_relic(&"quick_strike")
-	_check("instant coffee x2: +2 free strikes per weapon", G.max_charges() == Cfg.FREE_CHARGES + 2 * Cfg.INSTANT_COFFEE_STRIKES)
+	_check("instant coffee x2: +2 free strikes per totem", G.max_charges() == Cfg.FREE_CHARGES + 2 * Cfg.INSTANT_COFFEE_STRIKES)
 	_forge()
-	_check("the new weapon gets them", G.charges == Cfg.FREE_CHARGES + 2 * Cfg.INSTANT_COFFEE_STRIKES)
+	_check("the new totem gets them", G.charges == Cfg.FREE_CHARGES + 2 * Cfg.INSTANT_COFFEE_STRIKES)
 	# Colour relics: crayons +5%, paintbrush +1% rainbow; the others shrink.
 	G.gain_relic(&"red_crayon")
 	G.gain_relic(&"rainbow_dust")
@@ -407,8 +420,8 @@ func _relics() -> void:
 	G.gold = 50
 	_check("shoebox: to the bench costs nothing", G.anvil_to_bench(0, 0) and G.gold == 50 and G.charges == 0)
 	_check("shoebox: a swap with the full bench slot is free", G.anvil_to_bench(1, 0) and G.gold == 50)
-	_check("shoebox: dragging the bench part onto the weapon is free too", G.bench_to_anvil(0, 2) and G.gold == 50)
-	# Sales: Tip Jar, Toolbox, Basil.
+	_check("shoebox: dragging the bench part onto the totem is free too", G.bench_to_anvil(0, 2) and G.gold == 50)
+	# Sales: Cash Register, Toolbox, Basil.
 	G.new_run(32)
 	G.gain_relic(&"coin_magnet")
 	G.gain_relic(&"coin_magnet")
@@ -429,21 +442,21 @@ func _relics() -> void:
 	_forge([Part.make(S.CIRCLE, C.RED, 0), Part.make(S.SQUARE, C.RED, 0), Part.make(S.SQUARE, C.BLUE, 0)])
 	G.place(0)
 	_check("basil +1 per filled slot", G.growing_bonus == Cfg.GROWING_ANVIL_START + 1)
-	# Chili Pepper: on fill, the next weapon has 2 extra free strikes (once, never chains).
+	# Chili Pepper: on fill, the next totem has 2 extra free strikes (once, never chains).
 	G.gain_relic(&"hot_hand")
 	G.set_shelf([{"conds": [{"t": "shape_at", "pos": 0, "shape": S.CIRCLE}]}, {"conds": [{"t": "shape_at", "pos": 0, "shape": S.STAR}]}])
 	_forge([Part.make(S.CIRCLE, C.RED, 0), Part.make(S.SQUARE, C.RED, 0), Part.make(S.SQUARE, C.BLUE, 0)])
 	G.place(0)
 	_check("chili pepper: armed after a fill", G.chili_ready)
 	_forge()
-	_check("chili pepper: the next weapon has +%d free strikes" % Cfg.CHILI_STRIKES, G.charges == Cfg.FREE_CHARGES + Cfg.CHILI_STRIKES and not G.chili_ready)
+	_check("chili pepper: the next totem has +%d free strikes" % Cfg.CHILI_STRIKES, G.charges == Cfg.FREE_CHARGES + Cfg.CHILI_STRIKES and not G.chili_ready)
 	_forge()
 	_check("then back to normal", G.charges == Cfg.FREE_CHARGES)
 	# Gold Tooth: copies add.
 	G.gain_relic(&"pocket_furnace")
 	G.gain_relic(&"pocket_furnace")
 	_check("gold tooth x2: %s" % Odds.pct(G.furnace_chance()), is_equal_approx(G.furnace_chance(), 0.2))
-	# Oven Mitt: a sold weapon drops a part onto the bench.
+	# Oven Mitt: a sold totem drops a part onto the bench.
 	G.gain_relic(&"spare_parts")
 	_forge([Part.make(S.STAR, C.RAINBOW, 3), Part.make(S.STAR, C.RAINBOW, 3), Part.make(S.STAR, C.RAINBOW, 3)])
 	G.bench[0] = null
@@ -487,7 +500,7 @@ func _relics() -> void:
 	var mid_ok := true
 	var copies := 0
 	for k in 3000:
-		var w := Roller.roll_weapon(rng, m, k + 1)
+		var w := Roller.roll_totem(rng, m, k + 1)
 		mid_ok = mid_ok and (w[1] as Part).rarity >= Cfg.Rarity.RARE
 		if (w[2] as Part).mirrored:
 			copies += 1
@@ -523,10 +536,10 @@ func _relics() -> void:
 	G.set_shelf([{"conds": [{"t": "shape_at", "pos": 0, "shape": S.CIRCLE}]}, {"conds": [{"t": "color_at", "pos": 0, "color": C.RED}]}, {"conds": [{"t": "shape_at", "pos": 0, "shape": S.STAR}]}])
 	_forge([Part.make(S.CIRCLE, C.RED, 0), Part.make(S.SQUARE, C.BLUE, 0), Part.make(S.SQUARE, C.GREEN, 0)])
 	G.place(0)
-	_check("tuning fork: the weapon waits for a second slot", G.pitch_pending and G.has_weapon() and G.slot_fits(1))
+	_check("tuning fork: the totem waits for a second slot", G.pitch_pending and G.has_totem() and G.slot_fits(1))
 	_check("no strikes meanwhile", not G.strike(1))
 	G.place(1)
-	_check("both slots filled", G.shelf[0].weapon != null and G.shelf[1].weapon != null and not G.has_weapon() and not G.pitch_pending)
+	_check("both slots filled", G.shelf[0].totem != null and G.shelf[1].totem != null and not G.has_totem() and not G.pitch_pending)
 	# Potions: Wild Card on the bench, dragged onto a part.
 	G.new_run(39)
 	G.set_shelf([{"conds": [{"t": "shape_at", "pos": 0, "shape": S.STAR}]}])
@@ -545,7 +558,7 @@ func _relics() -> void:
 	G.new_run(35)
 	_check("a new run drops the relics", G.relics.is_empty() and not Part.red_triangle_wild)
 
-## The safety net: a weapon that fits a slot isn't thrown away by a stray press.
+## The safety net: a totem that fits a slot isn't thrown away by a stray press.
 func _safety() -> void:
 	var S := Cfg.Shape
 	var C := Cfg.Col
@@ -566,7 +579,7 @@ func _safety() -> void:
 	_forge([Part.make(S.CIRCLE, C.RED, 0), Part.make(S.SQUARE, C.RED, 0), Part.make(S.SQUARE, C.BLUE, 0)])
 	G._fit_pause_until = 0
 	G.charges = 2
-	_check("a strike on a fitting weapon warns first", not G.try_strike(0) and (G.anvil[0] as Part).shape == S.CIRCLE)
+	_check("a strike on a fitting totem warns first", not G.try_strike(0) and (G.anvil[0] as Part).shape == S.CIRCLE)
 	_check("then strikes", G.try_strike(0))
 	_forge([Part.make(S.SQUARE, C.RED, 0), Part.make(S.SQUARE, C.RED, 0), Part.make(S.SQUARE, C.BLUE, 0)])
 	G.cooldown_left = 0.0
@@ -575,7 +588,7 @@ func _safety() -> void:
 		G.close_shop()
 
 
-## Handoff 2 step 2: the chance rules, the wild shape and the weapon odds line.
+## Handoff 2 step 2: the chance rules, the wild shape and the totem odds line.
 func _chance_rules() -> void:
 	var b := Chances.base()
 	for g in ["rarity", "shape", "color"]:
@@ -673,9 +686,9 @@ func _forge_limit() -> void:
 	rng.seed = 3
 	var total := 0
 	for i in 20000:
-		for p: Part in Roller.roll_weapon(rng, Roller.default_mods(), i + 1):
+		for p: Part in Roller.roll_totem(rng, Roller.default_mods(), i + 1):
 			total += p.value()
-	print("  the average weapon sells for %.2f (forging is free)" % (total / 20000.0))
+	print("  the average totem sells for %.2f (forging is free)" % (total / 20000.0))
 	_limit_on = true
 	G.set_shelf([{"conds": [{"t": "shape_at", "pos": 0, "shape": S.STAR}]}, {"conds": [{"t": "shape_at", "pos": 0, "shape": S.CIRCLE}]}])
 	G.gold = 10000
@@ -685,7 +698,7 @@ func _forge_limit() -> void:
 	_check("out of forges: forging is refused", G.forges_left() == 0 and G.out_of_forges() and not _forge())
 	_check("but strikes still work", G.strike(2))
 	G.place(1)
-	_check("placing the last weapon with slots unfilled ends the run", G.lost and not G.is_won)
+	_check("placing the last totem with slots unfilled ends the run", G.lost and not G.is_won)
 	_check("a lost run is not recorded", G.last_record.get("forges", -1) != G.forges or G.last_record.is_empty())
 	_limit_on = false
 	G.new_run(5)
@@ -741,7 +754,7 @@ func _halls() -> void:
 	G.strike(0)
 	G.strike(0)
 	var n := flukes.size()
-	_check("a struck weapon is never a fluke", not G.is_straight() and n == 1)
+	_check("a struck totem is never a fluke", not G.is_straight() and n == 1)
 	_forge([Part.make(S.CIRCLE, C.RED, 0), Part.make(S.SQUARE, C.RED, 0), Part.make(S.SQUARE, C.BLUE, 0)])
 	_check("an ordinary forge is no fluke", flukes.size() == 1)
 	Hall.reset()

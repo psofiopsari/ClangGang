@@ -26,7 +26,7 @@ func _go() -> void:
 		var d: Dictionary = [{"conds": [{"pos": 1, "min": 1, "t": "rarity_at"}, {"color": 2, "pos": 2, "t": "color_at"}], "pristine": true}, {"conds": [{"pos": 0, "shape": 3, "t": "shape_at"}, {"min": 4, "pos": 1, "t": "rarity_at"}]}][k]
 		G.shelf[k].def = d
 		G.shelf[k].text = ShelfData.text_of(d)
-	G.shelf[2].weapon = [Part.make(S.CIRCLE, C.BLUE, 1), Part.make(S.TRIANGLE, C.GREEN, 0), Part.make(S.SQUARE, C.RED, 2)]
+	G.shelf[2].totem = [Part.make(S.CIRCLE, C.BLUE, 1), Part.make(S.TRIANGLE, C.GREEN, 0), Part.make(S.SQUARE, C.RED, 2)]
 	G.bench = [Part.make(S.STAR, C.YELLOW, 3), Part.make(S.CIRCLE, C.RED, 5), Part.make(S.SQUARE, C.BLUE, 1)]
 	G.bench_changed.emit()
 	G.anvil = [null, null, null]

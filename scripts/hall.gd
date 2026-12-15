@@ -2,7 +2,7 @@ class_name Hall
 extends RefCounted
 ## The two halls (trophies only: no gold, no power). Saved between sessions.
 ## FLUKES: straight forges rarer than Cfg.HALL_ODDS, saved when the player chooses.
-## ALBUM: fixed named weapons from data/album.json, filled by a straight forge that
+## ALBUM: fixed named totems from data/album.json, filled by a straight forge that
 ## matches one exactly. Unlocks are cosmetic.
 
 const FLUKES_PATH := "user://forge_hall.json"
@@ -99,7 +99,7 @@ static func combo_fits(w: Array, combo: Dictionary) -> bool:
 	return true
 
 
-## The album entries this weapon fills now (not found before). Saves them.
+## The album entries this totem fills now (not found before). Saves them.
 static func fill(w: Array) -> Array:
 	_load()
 	var out: Array = []
@@ -140,7 +140,7 @@ static func part_from_dict(d: Dictionary) -> Part:
 	return Part.make(int(d.shape), int(d.color), int(d.rarity), int(d.shape2), int(d.color2))
 
 
-## Save a fluke: the weapon, its odds and the date. Rarest first.
+## Save a fluke: the totem, its odds and the date. Rarest first.
 static func save_fluke(w: Array, odds: float, run_seed: int) -> void:
 	_load()
 	_flukes.append({"parts": w.map(func(p: Part) -> Dictionary: return part_to_dict(p)),

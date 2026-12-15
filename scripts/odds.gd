@@ -192,7 +192,7 @@ static func sample(shelf_conds: Array, m: Dictionary, n: int) -> Array[float]:
 	hits.resize(shelf_conds.size())
 	hits.fill(0.0)
 	for k in n:
-		var w := Roller.roll_weapon(rng, m, k + 1)
+		var w := Roller.roll_totem(rng, m, k + 1)
 		for i in shelf_conds.size():
 			if ShelfData.matches(w, shelf_conds[i]):
 				hits[i] += 1.0

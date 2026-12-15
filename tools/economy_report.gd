@@ -1,5 +1,5 @@
 extends SceneTree
-## Prints the numbers Handoff 2 asks about: average weapon sale vs forge cost,
+## Prints the numbers Handoff 2 asks about: average totem sale vs forge cost,
 ## and the odds of each stage's top slot for a few seeds.
 ## Run: --headless --path . -s res://tools/economy_report.gd
 
@@ -12,7 +12,7 @@ func _init() -> void:
 	var total := 0
 	for i in n:
 		var v := 0
-		for p: Part in Roller.roll_weapon(rng, m, i + 1):
+		for p: Part in Roller.roll_totem(rng, m, i + 1):
 			v += p.value()
 		vals.append(v)
 		total += v
@@ -21,7 +21,7 @@ func _init() -> void:
 	for v in vals:
 		if v < Cfg.FORGE_COST:
 			below += 1
-	print("weapon sale: mean %.2f  median %d  p90 %d  p99 %d   forge cost %d   sells for less than the cost: %.1f%%" % [
+	print("totem sale: mean %.2f  median %d  p90 %d  p99 %d   forge cost %d   sells for less than the cost: %.1f%%" % [
 		float(total) / n, vals[n / 2], vals[n * 9 / 10], vals[n * 99 / 100], Cfg.FORGE_COST, 100.0 * below / n])
 	print("net gold per forge (sale - cost): %+.2f on average" % (float(total) / n - Cfg.FORGE_COST))
 	var outcomes := Odds.part_outcomes(m)
@@ -44,7 +44,7 @@ func _init() -> void:
 ## and gold made from sales in that many forges minus their cost.
 func _per_stage(m: Dictionary, outcomes: Array, mean_sale: float) -> void:
 	var seeds := 8
-	print("\nper stage over %d seeds (no relics; a weapon sells for %.2f on average, forging costs %d):" % [seeds, mean_sale, Cfg.FORGE_COST])
+	print("\nper stage over %d seeds (no relics; a totem sells for %.2f on average, forging costs %d):" % [seeds, mean_sale, Cfg.FORGE_COST])
 	print("stage | median slot | top slot (median) | shelf gold | forges needed | limit | sales - cost over those forges")
 	var per: Array = []
 	for s in Stages.COUNT:

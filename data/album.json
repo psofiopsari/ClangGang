@@ -1,5 +1,5 @@
 {
-	"_about": "The album: fixed, named weapons. Only a straight forge fills one. parts = top, middle, bottom. Each part: shape (circle/square/triangle/star/wild or any), color (red/blue/green/yellow/rainbow or any), min (lowest rarity: common..mythic), and single parts only unless double is true. unlocks: cosmetic rewards by entries found.",
+	"_about": "The album: fixed, named totems. Only a straight forge fills one. parts = top, middle, bottom. Each part: shape (circle/square/triangle/star/wild or any), color (red/blue/green/yellow/rainbow or any), min (lowest rarity: common..mythic), and single parts only unless double is true. unlocks: cosmetic rewards by entries found.",
 	"combos": [
 		{"id": "rainbow_trinity", "name": "Rainbow Trinity", "parts": [
 			{"shape": "star", "color": "rainbow"}, {"shape": "star", "color": "rainbow"}, {"shape": "star", "color": "rainbow"}]},

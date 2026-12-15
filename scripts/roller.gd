@@ -1,6 +1,6 @@
 class_name Roller
 extends RefCounted
-## Rolls parts and weapons. Gilded Edge and Mirror Anvil work on forges only: strikes roll
+## Rolls parts and totems. Gilded Edge and Mirror Anvil work on forges only: strikes roll
 ## with them switched off (Game.strike). Every roll is independent. `mods` holds every chance the roll
 ## uses (see Chances): rarity, shape, colour, double, lucky.
 
@@ -27,8 +27,8 @@ static func roll_part(rng: RandomNumberGenerator, mods: Dictionary) -> Part:
 	return p
 
 
-## A whole weapon. `forge_number` is the forge's count (1 = first), for Lucky Anvil (old).
-static func roll_weapon(rng: RandomNumberGenerator, mods: Dictionary, forge_number: int) -> Array:
+## A whole totem. `forge_number` is the forge's count (1 = first), for Lucky Anvil (old).
+static func roll_totem(rng: RandomNumberGenerator, mods: Dictionary, forge_number: int) -> Array:
 	var w: Array = []
 	for i in 3:
 		if i == 1 and int(mods.get("mid_floor", -1)) > 0:

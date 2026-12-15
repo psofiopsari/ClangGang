@@ -112,6 +112,7 @@ func _ready() -> void:
 	Game.relic_fired.connect(_on_relic_fired)
 	Game.potion_used.connect(_on_potion_used)
 	Game.forged.connect(func(_w: Array) -> void: _truth_check())
+	Game.forged.connect(func(_w: Array) -> void: _totem_tip())
 	Game.struck.connect(func(_p: int) -> void: _truth_check())
 	_rebuild_relics()
 	_on_changed()
@@ -430,10 +431,10 @@ func _on_changed() -> void:
 	_filled.text = "%d / %d filled" % [Game.filled_count(), Game.shelf.size()]
 	_pristine_tag.text = ""
 	_pristine_icon.visible = false
-	if Game.has_weapon() and not ShelfData.complete(Game.anvil):
+	if Game.has_totem() and not ShelfData.complete(Game.anvil):
 		_pristine_tag.text = "Missing a part"
 		_pristine_tag.add_theme_color_override("font_color", Cfg.BAD)
-	elif Game.has_weapon():
+	elif Game.has_totem():
 		if ShelfData.pristine(Game.anvil):
 			_pristine_icon.visible = _pristine_icon.texture != null
 			_pristine_tag.text = "PRISTINE" if _pristine_icon.visible else "◆ PRISTINE"
@@ -442,7 +443,7 @@ func _on_changed() -> void:
 		_hint.text = "Wild Card: click a part on the anvil to make it the wild shape."
 	elif Game.pitch_pending:
 		_hint.text = "Perfect Pitch: click a second glowing slot, or forge to skip."
-	elif Game.has_weapon() and not ShelfData.complete(Game.anvil):
+	elif Game.has_totem() and not ShelfData.complete(Game.anvil):
 		_hint.text = "A spot is empty: drag a bench part in, or click it to forge a part there."
 	else:
 		# The everyday hints are gone (user): the glow, the forge button and its price say it.
@@ -588,14 +589,14 @@ func _on_paid(amount: int) -> void:
 ## An epic or legendary part on the anvil gets its moment (when its pop lands): sparks,
 ## a ring, a title; a legendary also flashes the screen orange and shakes it.
 func _celebrate(pos: int, delay: float) -> void:
-	if not Game.has_weapon() or Game.anvil[pos] == null:
+	if not Game.has_totem() or Game.anvil[pos] == null:
 		return
 	var p: Part = Game.anvil[pos]
 	if p.rarity < Cfg.Rarity.EPIC:
 		return
 	if delay > 0.0:
 		await get_tree().create_timer(delay + PartTile.POP_GROW).timeout
-		if not Game.has_weapon() or Game.anvil[pos] != p:
+		if not Game.has_totem() or Game.anvil[pos] != p:
 			return
 	var tile := _anvil_tiles[pos]
 	var c := tile.position + tile.size * 0.5
@@ -656,6 +657,18 @@ func _next_background() -> void:
 	_toast_t = 1.6
 	if _bg_btn != null:
 		_bg_btn.text = "BG: %s  (B)" % BG_NAMES[m]
+
+
+## Once ever: the first forge explains what a totem is (remembered in settings).
+func _totem_tip() -> void:
+	var cf := ConfigFile.new()
+	cf.load(SETTINGS)
+	if bool(cf.get_value("help", "totem_tip", false)):
+		return
+	cf.set_value("help", "totem_tip", true)
+	cf.save(SETTINGS)
+	_toast.text = Cfg.TOTEM_TIP
+	_toast_t = Cfg.TOTEM_TIP_TIME
 
 
 func _bg_mode() -> int:

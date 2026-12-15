@@ -2,7 +2,7 @@ class_name ForgeButton
 extends Button
 ## The big Forge button: the user's 128x32 stone plate (art/ui/forge_button.png) at 3x,
 ## written on in Monogram (one font pixel = one art pixel). It says what happens when
-## pressed: the weapon on the anvil is sold (+N) and the forge costs gold, or it's free.
+## pressed: the totem on the anvil is sold (+N) and the forge costs gold, or it's free.
 ## Pressing swings the hammer beside it (ForgeHammer); the forge happens when it lands.
 ## A dark cover sinks over it while the forge cools down.
 
@@ -119,9 +119,9 @@ func _draw() -> void:
 		ink2 = Color("eaffe9")
 	else:
 		var parts: Array[String] = []
-		var cost := mini(Game.forge_cost(), Game.gold + (Game.weapon_price() if Game.has_weapon() else 0))
-		if Game.has_weapon():
-			parts.append("Sell +%d" % Game.weapon_price())
+		var cost := mini(Game.forge_cost(), Game.gold + (Game.totem_price() if Game.has_totem() else 0))
+		if Game.has_totem():
+			parts.append("Sell +%d" % Game.totem_price())
 		if cost > 0:
 			parts.append("Pay %d" % cost)
 		elif parts.is_empty():

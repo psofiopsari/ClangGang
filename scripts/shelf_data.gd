@@ -137,11 +137,11 @@ static func cond_text(c: Dictionary) -> String:
 
 # --- Matching -----------------------------------------------------------
 
-static func matches(weapon: Array, conds: Array) -> bool:
-	if not complete(weapon):
+static func matches(totem: Array, conds: Array) -> bool:
+	if not complete(totem):
 		return false
 	for c: Dictionary in conds:
-		if not cond_ok(weapon, c):
+		if not cond_ok(totem, c):
 			return false
 	return true
 
@@ -225,7 +225,7 @@ static func pristine(w: Array) -> bool:
 	return true
 
 
-## A weapon is only real with all three parts: no empty spot.
+## A totem is only real with all three parts: no empty spot.
 static func complete(w: Array) -> bool:
 	if w.size() < 3:
 		return false

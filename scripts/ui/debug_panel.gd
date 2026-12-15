@@ -1,6 +1,6 @@
 class_name DebugPanel
 extends PanelContainer
-## F1. Forge a chosen weapon, add gold, give relics, open the shop, start a run by number,
+## F1. Forge a chosen totem, add gold, give relics, open the shop, start a run by number,
 ## see every slot's chance and look at random parts.
 
 var _pick: Array = []        # per position: [shape, colour, rarity, shape2, colour2] OptionButtons
@@ -54,7 +54,7 @@ func _init() -> void:
 			Game.gain_relic(r.id)))
 	v.add_child(relrow)
 
-	v.add_child(Main.label("Forge a chosen weapon (top, middle, bottom)", 18, Cfg.TEXT))
+	v.add_child(Main.label("Forge a chosen totem (top, middle, bottom)", 18, Cfg.TEXT))
 	for i in 3:
 		var h := HBoxContainer.new()
 		h.add_child(Main.label(Cfg.POS_NAMES[i], 16, Cfg.MUTED))
@@ -145,7 +145,7 @@ func _refresh_odds() -> void:
 	_odds.text = "\n".join(lines)
 
 
-## Cross-check: forge 60,000 weapons and count (takes a few seconds), next to the worked-out chance.
+## Cross-check: forge 60,000 totems and count (takes a few seconds), next to the worked-out chance.
 func _sample_check() -> void:
 	var conds: Array = []
 	for s in Game.shelf:

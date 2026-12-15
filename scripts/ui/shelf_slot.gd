@@ -1,13 +1,13 @@
 class_name ShelfSlot
 extends Control
-## One shelf slot as a card: the requirement on top, a dark well holding the weapon,
+## One shelf slot as a card: the requirement on top, a dark well holding the totem,
 ## the chance per forge as a big number coloured by difficulty. A Pristine slot shows
-## an icy badge. Glows green while the weapon on the anvil fits; click to place.
+## an icy badge. Glows green while the totem on the anvil fits; click to place.
 
 var index := 0
 var _text: RichTextLabel
 var _hover := false
-var _placed_t := 10.0     # seconds since a weapon was placed here (a little stamp)
+var _placed_t := 10.0     # seconds since a totem was placed here (a little stamp)
 var _base := Vector2.INF  # where main put it; the lift moves it from here
 var _was_fitting := false
 var _fit_t := 10.0         # seconds since it started fitting (the pop)
@@ -106,7 +106,7 @@ func _process(delta: float) -> void:
 	_text.text = t
 	_text.queue_redraw()
 	_text.add_theme_color_override("default_color", Cfg.TEXT)
-	_text.modulate.a = 0.55 if s.weapon != null else 1.0
+	_text.modulate.a = 0.55 if s.totem != null else 1.0
 	_placed_t += delta
 	_animate_fit(delta)
 	queue_redraw()
@@ -120,17 +120,17 @@ func _make_custom_tooltip(_for_text: String) -> Object:
 	var s: Dictionary = Game.shelf[index]
 	var status: Dictionary
 	var controls: Array = []
-	if s.weapon != null:
+	if s.totem != null:
 		status = {"text": "Filled.", "color": Cfg.MUTED}
 	elif Game.slot_fits(index):
-		status = {"text": "Your weapon fits this slot.", "color": Cfg.GOOD}
-		controls.append(["Click", "Place the weapon here"])
+		status = {"text": "Your totem fits this slot.", "color": Cfg.GOOD}
+		controls.append(["Click", "Place the totem here"])
 	elif Game.slot_needs_pristine(index):
 		status = {"text": "It matches, but it isn't Pristine: it has a bench or shop part.", "color": Ui.PRISTINE}
-	elif Game.has_weapon():
-		status = {"text": "Your weapon doesn't fit yet.", "color": Cfg.MUTED}
+	elif Game.has_totem():
+		status = {"text": "Your totem doesn't fit yet.", "color": Cfg.MUTED}
 	else:
-		status = {"text": "Forge a weapon that fits.", "color": Cfg.MUTED}
+		status = {"text": "Forge a totem that fits.", "color": Cfg.MUTED}
 	var odds: Array = [
 		{"row": ["Chance each forge", Odds.pct(s.odds), Ui.difficulty_color(s.odds)]},
 		{"sub": ["Roughly", Game.odds_text(s.odds).replace(" per forge", "").replace("about ", "")]},
@@ -142,7 +142,7 @@ func _make_custom_tooltip(_for_text: String) -> Object:
 	if _pristine():
 		sections.append([
 			{"row": ["Pristine", "required", Ui.PRISTINE]},
-			{"text": "No bench or shop parts in the weapon. Strikes are fine.", "color": TooltipCard.SUB},
+			{"text": "No bench or shop parts in the totem. Strikes are fine.", "color": TooltipCard.SUB},
 			{"text": "A new forge is always Pristine, so its chance is the same %s." % Odds.pct(s.odds), "color": TooltipCard.SUB},
 		])
 	sections.append([status])
@@ -201,19 +201,19 @@ func _draw() -> void:
 	var s: Dictionary = Game.shelf[index]
 	var r := Rect2(Vector2.ZERO, size)
 	var fits := Game.slot_fits(index)
-	var done: bool = s.weapon != null
+	var done: bool = s.totem != null
 	var dc := Ui.difficulty_color(s.odds)
 	var t := Time.get_ticks_msec() / 1000.0
 	var art := Ui.art(BOX_ART) != null
 
-	# Glow while the weapon fits.
+	# Glow while the totem fits.
 	# Raised: a soft shadow left on the shelf below it.
 	if _lift > 0.0 and not art:
 		for i in 6:
 			var sh := r.grow(i - 2)
 			sh.position.y += LIFT_PX * _lift + 2.0
 			draw_style_box(Ui.style(Color(0, 0, 0, 0.07 * _lift), Color(0, 0, 0, 0), Ui.RADIUS + i, 0), sh)
-	# Glow while the weapon fits: wider and brighter than before, flaring on the pop and hop.
+	# Glow while the totem fits: wider and brighter than before, flaring on the pop and hop.
 	if fits and art:
 		# A soft glow hugging the green box, made from the art's own outline (rounded corners too).
 		var pulse := 0.5 + 0.5 * sin(t * 3.0)
@@ -240,7 +240,7 @@ func _draw() -> void:
 		acc.border_width_top = 3
 		draw_style_box(acc, r)
 
-	# The well holding the weapon.
+	# The well holding the totem.
 	var well := WINDOW if art else Rect2(12, WELL_Y, size.x - 24, WELL_H)
 	if not art:
 		draw_style_box(Ui.style(Ui.WELL, Color("24222e"), 8, 1), well)
@@ -252,7 +252,7 @@ func _draw() -> void:
 			var k := _placed_t / 0.25
 			stamp = 1.0 + 0.25 * (1.0 - k) * (1.0 - k)
 		draw_set_transform(col.get_center() * (1.0 - stamp), 0.0, Vector2(stamp, stamp))
-		PartDraw.draw_weapon(self, col, s.weapon)
+		PartDraw.draw_totem(self, col, s.totem)
 		draw_set_transform(Vector2.ZERO)
 	elif not art:
 		var tile := minf(col.size.x, col.size.y / 3.0)

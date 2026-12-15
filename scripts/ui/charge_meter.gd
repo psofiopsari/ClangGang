@@ -1,6 +1,6 @@
 class_name ChargeMeter
 extends Control
-## Free strikes left on this weapon: one pip per free strike it started with (Handoff 2: no
+## Free strikes left on this totem: one pip per free strike it started with (Handoff 2: no
 ## refill timer; a new forge gives fresh ones). Then the price of the next paid strike.
 
 
@@ -15,7 +15,7 @@ func _process(_d: float) -> void:
 
 
 func _get_tooltip(_at: Vector2) -> String:
-	return "Free strikes: %d / %d\nAfter that, a strike costs %d gold, more for each paid strike on this weapon." % [
+	return "Free strikes: %d / %d\nAfter that, a strike costs %d gold, more for each paid strike on this totem." % [
 		Game.charges, Game.strikes_given, Game.gold_strike_cost()]
 
 
@@ -36,7 +36,7 @@ func _draw() -> void:
 		if i < Game.charges:
 			draw_circle(c, 8, Cfg.GOOD)
 	# Under the pips: what the next strike costs once the free ones are gone.
-	if Game.has_weapon() and Game.charges <= 0:
+	if Game.has_totem() and Game.charges <= 0:
 		var c := Cfg.TEXT if Game.gold >= Game.gold_strike_cost() else Cfg.BAD
 		draw_string(font, Vector2(110, 40), "Next strike: %d gold" % Game.gold_strike_cost(), HORIZONTAL_ALIGNMENT_LEFT, -1, Ui.fs(14), c)
 
@@ -45,6 +45,6 @@ func _make_custom_tooltip(_for_text: String) -> Object:
 	return TooltipCard.build({"title": "Free strikes", "color": Cfg.GOOD, "tag": "Strikes",
 		"sections": [[
 			{"row": ["Free strikes", "%d / %d" % [Game.charges, Game.strikes_given], Cfg.GOOD]},
-			{"sub": ["Each new weapon", "%d free" % Game.max_charges()]},
-		], [{"text": "A strike rerolls one part, swaps two parts of the weapon, or moves a part to or from the bench.", "color": TooltipCard.SUB}, {"text": "Free strikes don't refill: a new forge gives fresh ones. After them, a strike costs %d gold; each paid strike on the same weapon costs more (%s ...). A new forge resets it." % [Game.gold_strike_cost(), ", ".join(PackedStringArray(Cfg.strike_prices(5, Game.strike_off()).map(func(n: int) -> String: return str(n))))], "color": TooltipCard.SUB}]],
+			{"sub": ["Each new totem", "%d free" % Game.max_charges()]},
+		], [{"text": "A strike rerolls one part, swaps two parts of the totem, or moves a part to or from the bench.", "color": TooltipCard.SUB}, {"text": "Free strikes don't refill: a new forge gives fresh ones. After them, a strike costs %d gold; each paid strike on the same totem costs more (%s ...). A new forge resets it." % [Game.gold_strike_cost(), ", ".join(PackedStringArray(Cfg.strike_prices(5, Game.strike_off()).map(func(n: int) -> String: return str(n))))], "color": TooltipCard.SUB}]],
 		"controls": [["Click", "A part on the anvil to strike it"], ["Drag", "A part onto another to swap them"]]})

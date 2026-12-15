@@ -27,8 +27,8 @@ Without `--headless` and with `-- --shot=C:/abs/path.png` the smoke test also sa
 - Double: the second shape rolls its own shape and colour, rarity is shared (as proposed).
 
 ## Economy and chances (added after the first build)
-- Forging costs `FORGE_COST` (6) gold; an average weapon sells for about 7. Start gold is 30.
-  The forge right after placing a weapon on the shelf is free. If gold plus the weapon's sale
+- Forging costs `FORGE_COST` (6) gold; an average totem sells for about 7. Start gold is 30.
+  The forge right after placing a totem on the shelf is free. If gold plus the totem's sale
   can't cover a forge, it takes what you have, so you are never stuck.
 - Slot odds show as exact percentages with 2 decimals (tiny ones keep 2 significant digits,
   e.g. 0.0001%); the tooltip adds "about 1 in N".
@@ -62,12 +62,12 @@ Without `--headless` and with `-- --shot=C:/abs/path.png` the smoke test also sa
 - Candidate slots and their exact odds are in `data/slot_pool.json`, built by
   `tools/build_pool.gd` (about 2 minutes; re-run after changing roll chances in cfg.gd).
   A slot never asks about the same thing twice, and a stage never repeats a condition.
-- PRISTINE: no part of the weapon has been on the bench or came from the shop (strikes
+- PRISTINE: no part of the totem has been on the bench or came from the shop (strikes
   are fine).
 - STRAIGHT FORGE: stricter, no strikes either (`Game.is_straight()`, `anvil_struck`). Kept
   for the Hall of Fame, the album and relics (Handoff 2). Top slots are Pristine from stage 3, the
   middle row from 6, one bottom slot from 9; a Pristine slot's band is 0.4 easier. The
-  anvil shows whether the weapon is Pristine; slots show a PRISTINE tab.
+  anvil shows whether the totem is Pristine; slots show a PRISTINE tab.
 - Slot text: same-part conditions merge ("an epic+ blue part on top"); "+" = or better.
 - Look: `scripts/ui/ui.gd` holds the shared styles (panels, cards, pills, chunky buttons,
   difficulty colours). Shapes have no outline (soft shadow and shading instead) and pop
@@ -90,7 +90,7 @@ Without `--headless` and with `-- --shot=C:/abs/path.png` the smoke test also sa
   on RANDOM slots, so an easy bottom slot can be Pristine too.
 
 ## Economy (update)
-- Forge cost 4 (was 6): a typical weapon sells for 5, the average for 8, so forging is a small steady earner.
+- Forge cost 4 (was 6): a typical totem sells for 5, the average for 8, so forging is a small steady earner.
 - (Old: a stage paid 20 + 10 x stage. Replaced by slot gold and the forge target below.)
 
 ## Relics
@@ -100,9 +100,9 @@ handoff (Lucky Anvil, Dye Lock, Echo, Cheap Hands, Quick Hands, Deep Bench, Star
 Prism), plus:
 - **Mould** (45): striking a part keeps its shape.
 - **Whetstone** (75): a strike never lowers rarity.
-- **Second Wind** (45): placing a weapon refills all free strikes.
+- **Second Wind** (45): placing a totem refills all free strikes.
 - **Third Hand** (50): +1 free strike (3 in all).
-- **Showcase** (55): placing a weapon also pays its sell value.
+- **Showcase** (55): placing a totem also pays its sell value.
 - **Haggler** (40): shop prices -25% (offers already on display are re-priced).
 - **Shop Bell** (35): the shop opens every 7 forges instead of 10.
 - **Hot Iron** (30): the forge is ready again in 0.3 s instead of 0.7 s.
@@ -139,10 +139,10 @@ top out at 240 and a shop part never resells for more than it cost.
   (last 100): forges, time, run number, date, each stage {forges, target, bonus} and the
   relics owned (`Game.save_run`, `load_runs`). Tests don't write it (`save_records`).
 
-## Safety net for fitting weapons
+## Safety net for fitting totems
 
 Player presses go through `Game.try_forge` / `try_strike` (`forge()` / `strike()` never ask):
-- For 0.4 s after a weapon starts fitting a slot, Forge and strike presses are ignored
+- For 0.4 s after a totem starts fitting a slot, Forge and strike presses are ignored
   (spam clicks, a held Space). Nothing is shown. (`FIT_PAUSE`)
 - After that, while it fits, the first Forge or strike press only warns: the fitting slots
   hop and flare, and the Forge button's second line reads "Fits a slot · press again".
@@ -161,14 +161,14 @@ Player presses go through `Game.try_forge` / `try_strike` (`forge()` / `strike()
 - CHANCES panel (right, `OddsPanel`): live rarity / shape / colour chances per part, double
   as its own line; raised = green ▲, shrunk = dim ▼, common shows "floor" when maxed.
   Hover a line: chance without relics and at least one in a forge of 3.
-- ODDS LINE under the Forge button (`OddsLine`): how rare the anvil weapon is ("One in
+- ODDS LINE under the Forge button (`OddsLine`): how rare the anvil totem is ("One in
   4,100": its rarities and rare extras with the odds in effect). Fades after 2 s unless
   rarer than 1 in 1,000, then it stays in gold.
 - `data/slot_pool.json` was rebuilt with the wild shape (`tools/build_pool.gd`, about 4.5 min).
 
 ## Strikes, bench, bin and shop peek (Handoff 2, step 3)
 - A STRIKE rerolls one part or MOVES a part to or from the bench (`Game._pay_strike`):
-  a free charge first, then gold. Each paid strike on the same weapon costs more:
+  a free charge first, then gold. Each paid strike on the same totem costs more:
   `STRIKE_PRICES` 5, 7, 10, 14, then x`STRIKE_PRICE_GROWTH` 1.4 (20, 27, ...); a new forge
   resets it (`paid_strikes`). Cheap Hands: each paid strike 3 less (at least 1).
   Rearranging the bench itself is free.
@@ -192,10 +192,10 @@ Player presses go through `Game.try_forge` / `try_strike` (`forge()` / `strike()
 - FORGE LIMIT per stage (`Stages.FORGE_LIMIT` 45..70, placeholders). The stats bar shows
   FORGES LEFT (amber at 5, red at 0). Each unused forge pays `LEFTOVER_BONUS` 3 gold.
   Out of forges: Forge turns into END RUN (press twice); strikes and placing still work,
-  and placing the last weapon with slots unfilled ends the run. A lost run is not saved
+  and placing the last totem with slots unfilled ends the run. A lost run is not saved
   as a record. Flags: `LIMIT_ENDS_RUN` (true), `LIMIT_CARRIES` (false: unused forges
   don't carry over).
-- FORGE COST 10 (was 4): the average weapon sells for about 9, so forging alone loses
+- FORGE COST 10 (was 4): the average totem sells for about 9, so forging alone loses
   gold; slots, the leftover bonus and rare parts pay. `tools/economy_report.gd` prints it.
 
 ## Relics (Handoff 2, step 5)
@@ -229,12 +229,12 @@ Trophies only: no gold, no power, nothing changes in play. Both are saved betwee
 (`user://forge_hall.json`, `user://forge_album.json`; tests never touch them, `Hall.enabled`).
 - FLUKES: a STRAIGHT forge (no strikes, no bench parts) rarer than `Cfg.HALL_ODDS` (1 in
   100,000), with the odds in effect for that roll (relics that helped make it less rare),
-  gets a pop-up: the weapon, "That was a one in 190,000 forge!" and an optional Save to
+  gets a pop-up: the totem, "That was a one in 190,000 forge!" and an optional Save to
   Hall of Fame. The party grows with the odds: a sparkle burst; fireworks below
   `HALL_FIREWORKS` (1 in 10 million); a full-screen flash and banner below `HALL_BANNER`
   (1 in a billion). The fanfare comes with the sounds (step 7). A saved entry keeps the
-  weapon, its odds, the date and the run; the weapon still sells as normal.
-- THE ALBUM: fixed, named weapons in `data/album.json` (10 starters; 40 more proposed in
+  totem, its odds, the date and the run; the totem still sells as normal.
+- THE ALBUM: fixed, named totems in `data/album.json` (10 starters; 40 more proposed in
   `docs/ALBUM_PROPOSALS.md`, not built). Only a straight forge fills one, matching each
   part exactly (shape, colour, lowest rarity; singles only unless the entry says double;
   the wild shape and rainbow only fill entries asking for them). Unfound entries show

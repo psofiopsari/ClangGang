@@ -2,7 +2,7 @@ class_name FlukeOverlay
 extends Control
 ## The halls' pop-ups. A FLUKE (a straight forge rarer than Cfg.HALL_ODDS) gets a party
 ## sized by its odds (a sparkle burst; fireworks below Cfg.HALL_FIREWORKS; a full-screen
-## flash, banner and fanfare below Cfg.HALL_BANNER), then a card with the weapon, "That
+## flash, banner and fanfare below Cfg.HALL_BANNER), then a card with the totem, "That
 ## was a one in 50 million forge!" and an optional Save to Hall of Fame. An ALBUM entry
 ## filled gets its own card. Several queue up. Trophies only.
 
@@ -47,10 +47,10 @@ func _init() -> void:
 	_flash.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_flash)
 	Game.fluke.connect(func(w: Array, odds: float) -> void:
-		_queue.append({"kind": "fluke", "weapon": w, "odds": odds}))
+		_queue.append({"kind": "fluke", "totem": w, "odds": odds}))
 	Game.album_found.connect(func(list: Array) -> void:
 		for c in list:
-			_queue.append({"kind": "album", "combo": c, "weapon": Game.anvil.map(func(p: Part) -> Part: return p.copy())}))
+			_queue.append({"kind": "album", "combo": c, "totem": Game.anvil.map(func(p: Part) -> Part: return p.copy())}))
 
 
 func _process(delta: float) -> void:
@@ -83,7 +83,7 @@ func _show(item: Dictionary) -> void:
 			tier = 3
 		_card.add_theme_stylebox_override("panel", Ui.style(Ui.PANEL_FILL, gold, 16, 3, 30))
 		_add(Main.label("Hall of Fame forge!" if tier < 3 else "A legendary fluke!", 44, gold))
-		_weapon(item.weapon)
+		_totem(item.totem)
 		_add(Main.label("That was a one in %s forge!" % Game.one_in(odds), 30, Cfg.TEXT))
 		_add(Main.label("Straight off the forge, with the odds you had.", 17, Cfg.MUTED))
 		var row := HBoxContainer.new()
@@ -112,7 +112,7 @@ func _show(item: Dictionary) -> void:
 		_card.add_theme_stylebox_override("panel", Ui.style(Ui.PANEL_FILL, Cfg.GOOD, 16, 3, 30))
 		_add(Main.label("New in your album!", 40, Cfg.GOOD))
 		_add(Main.label(combo.name, 34, gold))
-		_weapon(item.weapon)
+		_totem(item.totem)
 		_add(Main.label("%d / %d found" % [Hall.found_count(), Hall.combos().size()], 20, Cfg.TEXT))
 		for u: Dictionary in Hall.unlocks():
 			var at := int(u.at)
@@ -125,7 +125,7 @@ func _show(item: Dictionary) -> void:
 	create_tween().tween_property(_card, "scale", Vector2.ONE, 0.25).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 
 
-func _weapon(w: Array) -> void:
+func _totem(w: Array) -> void:
 	var col := VBoxContainer.new()
 	col.alignment = BoxContainer.ALIGNMENT_CENTER
 	col.add_theme_constant_override("separation", 6)

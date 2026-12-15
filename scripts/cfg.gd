@@ -21,9 +21,9 @@ const DOUBLE_CHANCE := 0.005         # 1 in 200: a second shape on the same part
 # Chance rules: every group of chances adds up to 100%. Raising one option shrinks the
 # others in proportion; rarity relics take from common, never below COMMON_FLOOR.
 const COMMON_FLOOR := 0.10
-# The faint odds line under the forge button: how rare the weapon on the anvil is (its
+# The faint odds line under the forge button: how rare the totem on the anvil is (its
 # rarities and rare extras, with the odds in effect). It fades after ODDS_LINE_HOLD s
-# unless the weapon is rarer than ODDS_LINE_SPECIAL.
+# unless the totem is rarer than ODDS_LINE_SPECIAL.
 const ODDS_LINE_HOLD := 2.0
 const ODDS_LINE_FADE := 0.6
 const ODDS_LINE_SPECIAL := 0.001
@@ -37,11 +37,11 @@ const VALUE_SCALE := 1.0
 
 # --- Forge and strikes ---------------------------------------------------
 const FORGE_COOLDOWN := 0.7
-const FREE_CHARGES := 2              # free strikes on each new weapon (no refill timer, Handoff 2)
+const FREE_CHARGES := 2              # free strikes on each new totem (no refill timer, Handoff 2)
 const CHARGE_REFILL := 10.0          # (unused: the old refill timer)
-# A strike rerolls one part, swaps two parts of the weapon, or moves a part to or from the
+# A strike rerolls one part, swaps two parts of the totem, or moves a part to or from the
 # bench. Free strikes first (they reset with each forge); then
-# gold, and each paid strike on the same weapon costs more than the last: STRIKE_PRICES,
+# gold, and each paid strike on the same totem costs more than the last: STRIKE_PRICES,
 # then x STRIKE_PRICE_GROWTH each (placeholders). The price resets with a new forge.
 const STRIKE_PRICES: Array[int] = [5, 7, 10, 14]
 const STRIKE_PRICE_GROWTH := 1.4
@@ -56,6 +56,9 @@ const SHOP_RELICS := 3
 const SHOP_PARTS := 3
 const SHOP_PRICE_MULT := 4          # a shop part costs 4x what it sells for
 const SHOP_PRICE_MIN := 6
+const TOTEM_TIP := "Your totem: three parts, top, middle, bottom"   # shown once, on the first forge ever
+const TOTEM_TIP_TIME := 4.0
+const SHOP_PRICE_BOOST := 1.5       # (Handoff 2, placeholder) every shop price x1.5: relics, parts, potions
 const SHOP_VALUE_MAX := 60           # a shop part sells for at most 60, so it costs at most 240
 const SHOP_RARITY_WEIGHTS: Array[float] = [30.0, 30.0, 22.0, 11.5, 6.0, 0.5]
 const SHOP_STAR_CHANCE := 0.15
@@ -94,12 +97,13 @@ const TRIGGER_NAMES := {&"forge": "On forge", &"strike": "On strike", &"sell": "
 
 # Relic numbers (placeholders). Names are the handoff's; the ids are the old relics'
 # (renamed in place, so saved runs still read): see RELICS below.
-const LUCKY_ANVIL_POINTS := 0.03            # Sparky: rare +3%, every lower tier pays in proportion
+const LUCKY_ANVIL_POINTS := 0.03            # Nyx: rare +3%, every lower tier pays in proportion
+const SHAPE_RELIC_POINTS := 0.03            # Apple / Sticky Note / Pizza Slice: circle / square / triangle +3%
 const QUICK_STRIKE_MULT := 0.9              # (old Instant Coffee: faster refills; unused)
-const INSTANT_COFFEE_STRIKES := 1           # Instant Coffee: free strikes on each new weapon, per copy
+const INSTANT_COFFEE_STRIKES := 1           # Instant Coffee: free strikes on each new totem, per copy
 const FREE_SAMPLE_CHANCE := 0.20            # Free Sample: per copy (added, at most 100%)
-const CHILI_STRIKES := 2                    # Chili Pepper: extra free strikes on the next weapon
-const COIN_MAGNET_GOLD := 2                 # Tip Jar
+const CHILI_STRIKES := 2                    # Chili Pepper: extra free strikes on the next totem
+const COIN_MAGNET_GOLD := 2                 # Cash Register
 const COUPON_OFF := 2                       # Coupon: a paid strike costs 2 less per copy (at least 1)
 const POCKET_FURNACE_CHANCE := 0.10         # Gold Tooth: +10% per copy (added)
 const TWIN_SEEDS_POINTS := 0.01             # Walkie Talkie: double +1% per copy (was 0.5)
@@ -133,11 +137,14 @@ const WILD_CARD_BREAKS_STRAIGHT := true     # (flag) a Wild Card part is no long
 # "max": a stackable relic leaves the shop pool at that many copies. "tint": the icon's
 # colour instead of the tier's (the four crayons share one icon, recoloured).
 const RELICS: Array[Dictionary] = [
-	{"id": &"lucky_anvil", "name": "Sparky", "tier": Tier.COMMON, "stack": true, "trigger": &"passive", "odds": true},
+	{"id": &"lucky_anvil", "name": "Nyx", "tier": Tier.COMMON, "stack": true, "trigger": &"passive", "odds": true},
 	{"id": &"quick_strike", "name": "Instant Coffee", "tier": Tier.RARE, "stack": true, "trigger": &"passive"},
-	{"id": &"coin_magnet", "name": "Tip Jar", "tier": Tier.COMMON, "stack": true, "trigger": &"passive"},
+	{"id": &"coin_magnet", "name": "Cash Register", "tier": Tier.COMMON, "stack": true, "trigger": &"passive"},
 	{"id": &"spark_plug", "name": "Coupon", "tier": Tier.COMMON, "stack": true, "trigger": &"passive"},
 	{"id": &"lucky_tin", "name": "Shoebox", "tier": Tier.COMMON, "stack": false, "trigger": &"passive"},
+	{"id": &"apple", "name": "Apple", "tier": Tier.COMMON, "stack": true, "trigger": &"passive", "odds": true, "shape_up": Shape.CIRCLE},
+	{"id": &"sticky_note", "name": "Sticky Note", "tier": Tier.COMMON, "stack": true, "trigger": &"passive", "odds": true, "shape_up": Shape.SQUARE},
+	{"id": &"pizza_slice", "name": "Pizza Slice", "tier": Tier.COMMON, "stack": true, "trigger": &"passive", "odds": true, "shape_up": Shape.TRIANGLE},
 	{"id": &"steady_hands", "name": "Free Sample", "tier": Tier.UNCOMMON, "stack": true, "trigger": &"strike"},
 	{"id": &"double_down", "name": "Twin Yolk", "tier": Tier.UNCOMMON, "stack": false, "trigger": &"passive"},
 	{"id": &"pocket_furnace", "name": "Gold Tooth", "tier": Tier.UNCOMMON, "stack": true, "trigger": &"passive"},
@@ -212,6 +219,11 @@ const RELICS_DISABLED: Array[Dictionary] = [
 ]
 
 
+## A shop price with the Handoff 2 boost (relics, parts and potions; strikes untouched).
+static func boosted(base: int) -> int:
+	return roundi(base * SHOP_PRICE_BOOST)
+
+
 static func relic_price(r: Dictionary) -> int:
 	return int(r.price) if r.has("price") else RELIC_TIER_PRICES[int(r.get("tier", 0))]
 
@@ -252,8 +264,10 @@ static func _relic_body(id: StringName) -> String:
 	match id:
 		&"lucky_anvil":
 			return "Rare chance +%s%%." % _pts(LUCKY_ANVIL_POINTS)
+		&"apple", &"sticky_note", &"pizza_slice":
+			return "%s +%s%%." % [SHAPE_NAMES[int(relic(id).shape_up)].capitalize(), _pts(SHAPE_RELIC_POINTS)]
 		&"quick_strike":
-			return "+%d free strike on each new weapon." % INSTANT_COFFEE_STRIKES
+			return "+%d free strike on each new totem." % INSTANT_COFFEE_STRIKES
 		&"coin_magnet":
 			return "+%d gold on every sale." % COIN_MAGNET_GOLD
 		&"spark_plug":
@@ -285,7 +299,7 @@ static func _relic_body(id: StringName) -> String:
 		&"red_crayon", &"blue_crayon", &"green_crayon", &"yellow_crayon":
 			return "%s +%s%%." % [COLOR_NAMES[int(relic(id).crayon)].capitalize(), _pts(CRAYON_POINTS)]
 		&"hot_hand":
-			return "your next weapon has %d extra free strikes." % CHILI_STRIKES
+			return "your next totem has %d extra free strikes." % CHILI_STRIKES
 		&"bullseye":
 			return "middle part is %s or better." % RARITY_NAMES[BULLSEYE_FLOOR].capitalize()
 		&"deep_bench":
@@ -338,11 +352,11 @@ static func _old_relic_text(id: StringName) -> String:
 		&"whetstone":
 			return "A strike never lowers rarity: the part keeps the better of its old and new rarity."
 		&"second_wind":
-			return "Placing a weapon on the shelf refills all your free strikes."
+			return "Placing a totem on the shelf refills all your free strikes."
 		&"third_hand":
 			return "+%d free strike (%d in all)." % [THIRD_HAND_CHARGES, FREE_CHARGES + THIRD_HAND_CHARGES]
 		&"showcase":
-			return "Placing a weapon on the shelf also pays its sell value."
+			return "Placing a totem on the shelf also pays its sell value."
 		&"shop_bell":
 			return "The shop opens every %d forges (was %d)." % [SHOP_BELL_EVERY, SHOP_EVERY]
 		&"hot_iron":
@@ -350,7 +364,7 @@ static func _old_relic_text(id: StringName) -> String:
 	return ""
 
 
-## The first `n` paid-strike prices on one weapon, less `off` (Cheap Hands), at least 1.
+## The first `n` paid-strike prices on one totem, less `off` (Cheap Hands), at least 1.
 static func strike_prices(n: int, off: int = 0) -> Array[int]:
 	var out: Array[int] = []
 	for i in n:
@@ -358,7 +372,7 @@ static func strike_prices(n: int, off: int = 0) -> Array[int]:
 	return out
 
 
-## The price of the paid strike number `i` (0 = first) on one weapon.
+## The price of the paid strike number `i` (0 = first) on one totem.
 static func strike_price(i: int, off: int = 0) -> int:
 	var p: float = STRIKE_PRICES[mini(i, STRIKE_PRICES.size() - 1)]
 	for k in maxi(0, i - STRIKE_PRICES.size() + 1):

@@ -74,7 +74,7 @@ func _on_cleared(stage: int, bonus: int) -> void:
 	var lines: Array[String] = ["Next: stage %d of %d, %d forges. Harder slots; gold, relics and the bench stay." % [nxt, Stages.COUNT, Stages.limit(nxt) + Game.carry]]
 	var pc := Stages.pristine_count(nxt)
 	if nxt == Stages.pristine_first():
-		lines.append("New: a PRISTINE slot. The weapon must have no bench or shop parts. Strikes are fine.")
+		lines.append("New: a PRISTINE slot. The totem must have no bench or shop parts. Strikes are fine.")
 	elif pc > Stages.pristine_count(stage):
 		lines.append("%d slots are Pristine now." % pc)
 	_next.text = "\n".join(lines)

@@ -210,13 +210,13 @@ static func _hue(mid: Vector2, p: Vector2, t: float) -> Color:
 	return Color.from_hsv(fposmod(a + t * 0.35, 1.0), 0.8, 1.0)
 
 
-## A weapon as a small column of three tiles inside `rect` (the shelf shows placed weapons this way).
-static func draw_weapon(ci: CanvasItem, rect: Rect2, weapon: Array) -> void:
+## A totem as a small column of three tiles inside `rect` (the shelf shows placed totems this way).
+static func draw_totem(ci: CanvasItem, rect: Rect2, totem: Array) -> void:
 	var tile := minf(rect.size.x, rect.size.y / 3.0)
 	var x := rect.position.x + (rect.size.x - tile) * 0.5
 	var y := rect.position.y + (rect.size.y - tile * 3.0) * 0.5
 	for i in 3:
-		var p: Part = weapon[i] if i < weapon.size() else null
+		var p: Part = totem[i] if i < totem.size() else null
 		draw_part(ci, Rect2(x, y + i * tile, tile, tile).grow(-2), p)
 
 

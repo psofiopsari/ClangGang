@@ -19,7 +19,7 @@ const BAND_LAST := [Vector2(6.6, 7.2), Vector2(3.6, 4.1), Vector2(2.1, 2.5)]
 const DIFFICULTY_CURVE := 1.4
 const TOP_STEP := 0.25
 
-# PRISTINE: the weapon has no bench parts (strikes are fine; bench and shop
+# PRISTINE: the totem has no bench parts (strikes are fine; bench and shop
 # parts are not). How many of a stage's 6 slots are Pristine; WHICH ones is random per
 # seed, so an easy bottom slot can be Pristine as well as the hardest top one.
 const PRISTINE_COUNT := [0, 0, 1, 1, 2, 2, 2, 3, 3, 3]   # stage 1 .. 10
@@ -30,7 +30,7 @@ const PRISTINE_EASE := 0.4          # a Pristine slot's band is this much easier
 const SLOT_GOLD := [2.0, 5.0]
 # FORGE LIMIT per stage (placeholders, tune by playtest): generous early, tighter late.
 # Each forge you don't use pays LEFTOVER_BONUS gold when the stage is cleared.
-const FORGE_LIMIT := [45, 46, 48, 50, 53, 56, 59, 62, 66, 70]   # stage 1 .. 10
+const FORGE_LIMIT := [35, 36, 38, 40, 43, 46, 49, 52, 56, 60]   # stage 1 .. 10 (Handoff 2: stage 1 about 35; was 45 .. 70)
 const LEFTOVER_BONUS := 3
 const LOW_FORGES := 5          # the forges-left counter turns amber at this many
 # (flag) Out of forges with slots unfilled ends the run. false: the limit is only a target.

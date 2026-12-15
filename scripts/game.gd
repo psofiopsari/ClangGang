@@ -3,7 +3,7 @@ extends Node
 ## and listen to its signals. Never touched by views directly.
 
 signal changed
-signal forged(weapon: Array)
+signal forged(totem: Array)
 signal sold(amount: int)
 signal paid(amount: int)
 signal struck(pos: int)
@@ -19,7 +19,7 @@ signal bench_changed
 signal odds_changed
 signal stage_cleared(stage: int, bonus: int)
 signal slot_paid(slot: int, amount: int)
-signal fit_warned            # a press that would throw away a fitting weapon was held back
+signal fit_warned            # a press that would throw away a fitting totem was held back
 signal stage_started(stage: int)
 signal binned(slot: int, amount: int)
 signal run_lost                 # out of forges with slots unfilled (Stages.LIMIT_ENDS_RUN)
@@ -27,7 +27,7 @@ signal run_lost                 # out of forges with slots unfilled (Stages.LIMI
 ## ("gold", "anvil:i", "slot:i", "bench:i", "charges", "forges", ""); `text` is that number.
 signal relic_fired(id: StringName, where: String, text: String)
 signal colour_lock_wanted       # Colour Lock: a stage started, pick a colour
-signal fluke(weapon: Array, odds: float)      # a straight forge rarer than Cfg.HALL_ODDS
+signal fluke(totem: Array, odds: float)      # a straight forge rarer than Cfg.HALL_ODDS
 signal album_found(combos: Array)               # album entries this forge filled
 signal potion_used(id: StringName, where: String, text: String)   # a potion was spent
 
@@ -42,20 +42,20 @@ var stage_done := false        # all slots filled, waiting for Continue
 var pyramids: Array = []        # all 10 stages' slot lists, dealt at the start of the run
 var lost := false              # the run ended: out of forges with slots unfilled
 var colour_lock := -1           # Colour Lock: the colour picked for this stage (-1 = none yet)
-var steady_ready := false      # Steady Hands: this weapon's first strike is still free
+var steady_ready := false      # Steady Hands: this totem's first strike is still free
 var growing_bonus := 0         # Growing Anvil: its current gold per sale
 var hot_forges := 0            # (old Hot Hand free forges; unused)
-var chili_ready := false       # Chili Pepper: the next weapon gets extra free strikes
-var strikes_given := 0         # free strikes this weapon started with (the meter's pips)
+var chili_ready := false       # Chili Pepper: the next totem gets extra free strikes
+var strikes_given := 0         # free strikes this totem started with (the meter's pips)
 var bonus_forges := 0          # Second Chance: extra forges this stage
 var second_chance_used := false
 var yolk_used := false         # Twin Yolk: this stage's first forge already had its double
 var shop_potions: Array[Dictionary] = []   # {id, price, sold}
 var wild_card_used := false    # Wild Card: used this stage
 var wild_card_armed := false   # Wild Card: clicked, waiting for a part
-var pitch_pending := false     # Perfect Pitch: the weapon filled one slot and can fill another
+var pitch_pending := false     # Perfect Pitch: the totem filled one slot and can fill another
 var head_start: Array = []     # [{slot, cond}] requirements Head Start met this stage
-var last_fluke := {}             # {weapon, odds, saved}: the latest fluke, for its pop-up
+var last_fluke := {}             # {totem, odds, saved}: the latest fluke, for its pop-up
 var carry := 0                 # forges carried into this stage (Stages.LIMIT_CARRIES)
 
 var gold := 0
@@ -69,13 +69,13 @@ var elapsed := 0.0
 var timing := false
 
 var anvil: Array = []            # [] = nothing on the anvil, else 3 entries (Part or null)
-var anvil_struck := false       # a strike or bench move touched this weapon (not a straight forge)
-var paid_strikes := 0           # gold strikes on this weapon (each one costs more); 0 after a forge
+var anvil_struck := false       # a strike or bench move touched this totem (not a straight forge)
+var paid_strikes := 0           # gold strikes on this totem (each one costs more); 0 after a forge
 var cooldown_left := 0.0
 var charges := 0
 var charge_progress := 0.0       # seconds toward the next free charge
 
-var shelf: Array[Dictionary] = []   # {def, text, weapon (Array or null), odds (float)}
+var shelf: Array[Dictionary] = []   # {def, text, totem (Array or null), odds (float)}
 var bench: Array = []               # Part or null per slot
 var relics: Array[StringName] = []
 
@@ -155,7 +155,7 @@ func _process(delta: float) -> void:
 		elapsed += delta
 	if cooldown_left > 0.0:
 		cooldown_left = maxf(0.0, cooldown_left - delta)
-	# Out of forges: the weapon's leftover strikes and gold must do. Stuck with nothing that
+	# Out of forges: the totem's leftover strikes and gold must do. Stuck with nothing that
 	# could still help: the run is lost.
 	if out_of_forges() and stuck():
 		end_run()
@@ -177,7 +177,7 @@ func mods() -> Dictionary:
 	var m := Roller.default_mods()
 	var n := 0
 	# Rarity: a tier rises and every lower tier pays in proportion (common never below
-	# the floor). Rubber Duck (uncommon) first, then Sparky (rare).
+	# the floor). Rubber Duck (uncommon) first, then Nyx (rare).
 	n = relic_count(&"fine_metal")
 	if n > 0:
 		m.rarity = Chances.raise_tier(m.rarity, Cfg.Rarity.UNCOMMON, Cfg.FINE_METAL_POINTS * n)[0]
@@ -185,6 +185,9 @@ func mods() -> Dictionary:
 	if n > 0:
 		m.rarity = Chances.raise_tier(m.rarity, Cfg.Rarity.RARE, Cfg.LUCKY_ANVIL_POINTS * n)[0]
 	# Shapes and colours: one option rises, the others shrink in proportion.
+	for r in Cfg.RELICS:
+		if r.has("shape_up") and relic_count(r.id) > 0:
+			m.shape = Chances.raise(m.shape, int(r.shape_up), Cfg.SHAPE_RELIC_POINTS * relic_count(r.id))
 	n = relic_count(&"star_seeker")
 	if n > 0:
 		m.shape = Chances.raise(m.shape, Cfg.Shape.STAR, Cfg.STAR_SEEKER_STEP * n)
@@ -228,7 +231,7 @@ func mods_at(pos: int) -> Dictionary:
 	return m
 
 
-## The gold price of the next paid strike on this weapon (rises with each one).
+## The gold price of the next paid strike on this totem (rises with each one).
 func gold_strike_cost() -> int:
 	return Cfg.strike_price(paid_strikes, strike_off())
 
@@ -292,8 +295,8 @@ func shop_every() -> int:
 	return Cfg.SHOP_BELL_EVERY if has_relic(&"shop_bell") else Cfg.SHOP_EVERY
 
 
-## Free strikes each new weapon starts with (Instant Coffee adds; Chili Pepper adds on top
-## for one weapon only).
+## Free strikes each new totem starts with (Instant Coffee adds; Chili Pepper adds on top
+## for one totem only).
 func max_charges() -> int:
 	return Cfg.FREE_CHARGES + Cfg.INSTANT_COFFEE_STRIKES * relic_count(&"quick_strike") + (Cfg.THIRD_HAND_CHARGES if has_relic(&"third_hand") else 0)
 
@@ -311,11 +314,11 @@ func shop_cost(base: int) -> int:
 
 # --- The forge -----------------------------------------------------------
 
-func has_weapon() -> bool:
+func has_totem() -> bool:
 	return not anvil.is_empty()
 
 
-func weapon_price() -> int:
+func totem_price() -> int:
 	var v := 0
 	for p: Part in anvil:
 		if p != null:
@@ -323,7 +326,7 @@ func weapon_price() -> int:
 	return v
 
 
-## What the next forge costs: free right after placing a weapon on the shelf.
+## What the next forge costs: free right after placing a totem on the shelf.
 func forge_cost() -> int:
 	return 0 if free_forge or hot_forges > 0 else Cfg.FORGE_COST
 
@@ -341,9 +344,9 @@ func sale_bonus() -> int:
 	return b
 
 
-## What selling the weapon on the anvil pays (before a Pocket Furnace double).
+## What selling the totem on the anvil pays (before a Pocket Furnace double).
 func sale_price() -> int:
-	return weapon_price() + sale_bonus() if has_weapon() else 0
+	return totem_price() + sale_bonus() if has_totem() else 0
 
 
 ## Gold Tooth (Pocket Furnace): the chance a sale pays double (+10% per copy, added).
@@ -365,7 +368,7 @@ func _pay_sale(base: int, where: String) -> int:
 	return price
 
 
-## True when gold plus the sale of the weapon on the anvil can't cover the forge.
+## True when gold plus the sale of the totem on the anvil can't cover the forge.
 func forge_short() -> bool:
 	return gold + sale_price() < forge_cost()
 
@@ -374,7 +377,7 @@ func can_forge() -> bool:
 	return not is_won and not lost and not stage_done and not shop_is_open and cooldown_left <= 0.0
 
 
-## Forge a new weapon. Selling the one on the anvil first, automatically.
+## Forge a new totem. Selling the one on the anvil first, automatically.
 ## `forced` (debug) replaces the roll.
 func forge(forced: Array = []) -> bool:
 	if not can_forge():
@@ -389,10 +392,10 @@ func forge(forced: Array = []) -> bool:
 		bonus_forges += Cfg.SECOND_CHANCE_FORGES
 		relic_fired.emit(&"second_chance", "forges", "+%d forges" % Cfg.SECOND_CHANCE_FORGES)
 	if pitch_pending:
-		# Perfect Pitch skipped: the weapon is already on the shelf, nothing to sell.
+		# Perfect Pitch skipped: the totem is already on the shelf, nothing to sell.
 		pitch_pending = false
 		anvil = []
-	if has_weapon():
+	if has_totem():
 		_sell_anvil()
 	# Pay for the forge. Short on gold, it takes what you have, so you are never stuck.
 	var pay := mini(forge_cost(), gold)
@@ -404,12 +407,12 @@ func forge(forced: Array = []) -> bool:
 	timing = true
 	cooldown_left = forge_cooldown()
 	if forced.is_empty():
-		anvil = Roller.roll_weapon(rng_forge, mods(), forges)
+		anvil = Roller.roll_totem(rng_forge, mods(), forges)
 	else:
 		anvil = forced
 	anvil_struck = false
 	paid_strikes = 0
-	# Fresh free strikes for the new weapon (nothing refills while you wait).
+	# Fresh free strikes for the new totem (nothing refills while you wait).
 	charges = max_charges()
 	if chili_ready:
 		chili_ready = false
@@ -489,10 +492,10 @@ static func same_colour(w: Array) -> bool:
 func _hall_check() -> void:
 	if not is_straight():
 		return
-	var odds := weapon_odds()
+	var odds := totem_odds()
 	if odds < Cfg.HALL_ODDS:
-		last_fluke = {"weapon": anvil.map(func(p: Part) -> Part: return p.copy()), "odds": odds, "saved": false}
-		fluke.emit(last_fluke.weapon, odds)
+		last_fluke = {"totem": anvil.map(func(p: Part) -> Part: return p.copy()), "odds": odds, "saved": false}
+		fluke.emit(last_fluke.totem, odds)
 	var filled := Hall.fill(anvil)
 	if not filled.is_empty():
 		album_found.emit(filled)
@@ -502,18 +505,18 @@ func _hall_check() -> void:
 func save_fluke() -> bool:
 	if last_fluke.is_empty() or last_fluke.saved:
 		return false
-	Hall.save_fluke(last_fluke.weapon, last_fluke.odds, seed_value)
+	Hall.save_fluke(last_fluke.totem, last_fluke.odds, seed_value)
 	last_fluke.saved = true
 	return true
 
 
 func _sell_anvil() -> void:
 	var sold_parts := anvil.duplicate()
-	var price := _pay_sale(weapon_price(), "gold")
+	var price := _pay_sale(totem_price(), "gold")
 	anvil = []
 	Sfx.sell()
 	sold.emit(price)
-	# Spare Parts: one random part of the sold weapon drops onto the bench.
+	# Spare Parts: one random part of the sold totem drops onto the bench.
 	if has_relic(&"spare_parts"):
 		var slot := free_bench_slot()
 		var left := sold_parts.filter(func(p: Variant) -> bool: return p != null)
@@ -532,7 +535,7 @@ func add_gold(n: int) -> void:
 
 
 # --- Safety net -----------------------------------------------------------
-# Player presses go through try_forge / try_strike. While the weapon fits a slot:
+# Player presses go through try_forge / try_strike. While the totem fits a slot:
 # for FIT_PAUSE s after the fit appears presses are ignored (spam, a held key), and
 # after that the first press only warns (fit_warned); a second press within
 # FIT_CONFIRM s goes ahead. forge() and strike() themselves never ask.
@@ -578,7 +581,7 @@ func _guard_ok() -> bool:
 
 ## Strike only the part at `pos` (shape, colour, rarity and double all re-roll).
 func strike(pos: int) -> bool:
-	if not has_weapon() or is_won or lost or stage_done or shop_is_open:
+	if not has_totem() or is_won or lost or stage_done or shop_is_open:
 		return false
 	if not _pay_strike("anvil:%d" % pos):
 		return false
@@ -631,22 +634,22 @@ func strike(pos: int) -> bool:
 # --- The shelf -----------------------------------------------------------
 
 func slot_fits(i: int) -> bool:
-	if shelf[i].weapon != null or not has_weapon():
+	if shelf[i].totem != null or not has_totem():
 		return false
 	if shelf[i].def.get("pristine", false) and not ShelfData.pristine(anvil):
 		return false
 	return ShelfData.matches(anvil, shelf[i].def.conds)
 
 
-## STRAIGHT FORGE: the weapon came right off the forge: no strikes, no bench or shop parts.
+## STRAIGHT FORGE: the totem came right off the forge: no strikes, no bench or shop parts.
 ## (Pristine allows strikes; this does not.) For the Hall of Fame, the album and relics later.
 func is_straight() -> bool:
-	return has_weapon() and not anvil_struck and ShelfData.pristine(anvil)
+	return has_totem() and not anvil_struck and ShelfData.pristine(anvil)
 
 
-## The weapon matches the slot except that it isn't Pristine (for a hint).
+## The totem matches the slot except that it isn't Pristine (for a hint).
 func slot_needs_pristine(i: int) -> bool:
-	return shelf[i].weapon == null and has_weapon() and shelf[i].def.get("pristine", false) \
+	return shelf[i].totem == null and has_totem() and shelf[i].def.get("pristine", false) \
 		and not ShelfData.pristine(anvil) and ShelfData.matches(anvil, shelf[i].def.conds)
 
 
@@ -654,13 +657,13 @@ func place(i: int) -> bool:
 	if not slot_fits(i) or shop_is_open or is_won or lost or stage_done:
 		return false
 	if has_relic(&"showcase"):
-		var price := weapon_price()
+		var price := totem_price()
 		gold += price
 		sold.emit(price)
 	# Perfect Pitch: a straight forge that fits another slot too may fill a second one.
 	var second := pitch_pending
 	var can_pitch := not second and has_relic(&"perfect_pitch") and is_straight()
-	shelf[i].weapon = anvil.duplicate()
+	shelf[i].totem = anvil.duplicate()
 	free_forge = Cfg.FREE_FORGE_AFTER_FILL
 	var pay: int = shelf[i].gold
 	if pay > 0:
@@ -671,7 +674,7 @@ func place(i: int) -> bool:
 		relic_fired.emit(&"growing_anvil", "", "+%d" % growing_bonus)
 	if has_relic(&"hot_hand"):
 		chili_ready = true   # never stacks with itself
-		relic_fired.emit(&"hot_hand", "charges", "Next weapon +%d strikes" % Cfg.CHILI_STRIKES)
+		relic_fired.emit(&"hot_hand", "charges", "Next totem +%d strikes" % Cfg.CHILI_STRIKES)
 	if can_pitch:
 		var others := false
 		for j in shelf.size():
@@ -724,12 +727,12 @@ func out_of_forges() -> bool:
 	return Stages.LIMIT_ENDS_RUN and forges_left() <= 0 and not _second_chance_ready()
 
 
-## Out of forges with nothing left that could make the weapon fit: no free strike, not
+## Out of forges with nothing left that could make the totem fit: no free strike, not
 ## enough gold for a paid one, no potion on the bench and no free Shoebox swap.
 func stuck() -> bool:
 	if not out_of_forges() or lost or is_won or stage_done or shop_is_open or pitch_pending:
 		return false
-	if not has_weapon():
+	if not has_totem():
 		return true
 	if not fitting.is_empty() or charges > 0:
 		return false
@@ -741,7 +744,7 @@ func stuck() -> bool:
 	return true
 
 
-## Out of forges: the weapon on the anvil (if any) can still be struck and placed; with
+## Out of forges: the totem on the anvil (if any) can still be struck and placed; with
 ## nothing placeable left the player ends the run (or it ends itself with an empty anvil).
 func end_run() -> void:
 	if lost or is_won or stage_done:
@@ -756,7 +759,7 @@ func end_run() -> void:
 func filled_count() -> int:
 	var n := 0
 	for s in shelf:
-		if s.weapon != null:
+		if s.totem != null:
 			n += 1
 	return n
 
@@ -852,7 +855,7 @@ func pick_colour_lock(c: int) -> void:
 
 ## Wild Card (active): arm it, then click a part on the anvil.
 func arm_wild_card() -> void:
-	if not has_relic(&"wild_card") or wild_card_used or not has_weapon() or pitch_pending:
+	if not has_relic(&"wild_card") or wild_card_used or not has_totem() or pitch_pending:
 		Sfx.denied()
 		return
 	wild_card_armed = not wild_card_armed
@@ -860,7 +863,7 @@ func arm_wild_card() -> void:
 
 
 func use_wild_card(pos: int) -> bool:
-	if not wild_card_armed or not has_weapon() or anvil[pos] == null:
+	if not wild_card_armed or not has_totem() or anvil[pos] == null:
 		return false
 	var p: Part = anvil[pos]
 	# On a double only the first shape turns wild.
@@ -880,7 +883,7 @@ func use_wild_card(pos: int) -> bool:
 func set_shelf(defs: Array, background := false) -> void:
 	shelf = []
 	for d: Dictionary in defs:
-		shelf.append({"def": d, "text": ShelfData.text_of(d), "weapon": null, "odds": 0.0, "gold": 0})
+		shelf.append({"def": d, "text": ShelfData.text_of(d), "totem": null, "odds": 0.0, "gold": 0})
 	fitting = []
 	if background:
 		refresh_odds()
@@ -895,8 +898,8 @@ func set_shelf(defs: Array, background := false) -> void:
 ## Debug: fill the shelf and clear the stage.
 func debug_clear_stage() -> void:
 	for s in shelf:
-		if s.weapon == null:
-			s.weapon = [Part.make(0, 0, 0), Part.make(0, 0, 0), Part.make(0, 0, 0)]
+		if s.totem == null:
+			s.totem = [Part.make(0, 0, 0), Part.make(0, 0, 0), Part.make(0, 0, 0)]
 	_check_win()
 
 
@@ -1029,9 +1032,9 @@ static func one_in(p: float) -> String:
 	return _grouped(int(r))
 
 
-## How rare the weapon on the anvil is: each part's rarity and rare extras (star, wild,
-## rainbow, double) with the odds in effect now. 1.0 with no weapon.
-func weapon_odds() -> float:
+## How rare the totem on the anvil is: each part's rarity and rare extras (star, wild,
+## rainbow, double) with the odds in effect now. 1.0 with no totem.
+func totem_odds() -> float:
 	var x := 1.0
 	for i in anvil.size():
 		var p: Part = anvil[i]
@@ -1053,7 +1056,7 @@ static func _grouped(n: int) -> String:
 
 ## Drag a part from the anvil onto a bench slot: save it there (swap if the slot holds one).
 func anvil_to_bench(pos: int, b: int) -> bool:
-	if not has_weapon() or b >= bench.size() or anvil[pos] == null or shop_is_open:
+	if not has_totem() or b >= bench.size() or anvil[pos] == null or shop_is_open:
 		return false
 	var p: Part = anvil[pos]
 	if Cfg.BENCH_SHOP_PARTS_ONLY and not p.from_shop:
@@ -1065,7 +1068,7 @@ func anvil_to_bench(pos: int, b: int) -> bool:
 		denied.emit("A potion is in that slot", "bench:%d" % b)
 		return false
 	# Moving a part to the bench is a strike. Shoebox: free when nothing comes back
-	# (a swap brings a bench part onto the weapon, which stays paid; Cfg.SHOEBOX_BACK_FREE).
+	# (a swap brings a bench part onto the totem, which stays paid; Cfg.SHOEBOX_BACK_FREE).
 	if has_relic(&"lucky_tin") and (bench[b] == null or Cfg.SHOEBOX_BACK_FREE):
 		relic_fired.emit(&"lucky_tin", "bench:%d" % b, "Free")
 	elif not _pay_strike("bench:%d" % b):
@@ -1084,9 +1087,9 @@ func anvil_to_bench(pos: int, b: int) -> bool:
 	return true
 
 
-## Drag one part of the weapon onto another: swap them, for 1 strike.
+## Drag one part of the totem onto another: swap them, for 1 strike.
 func anvil_swap(a: int, b: int) -> bool:
-	if not has_weapon() or a == b or shop_is_open or is_won or lost or stage_done:
+	if not has_totem() or a == b or shop_is_open or is_won or lost or stage_done:
 		return false
 	if anvil[a] == null and anvil[b] == null:
 		return false
@@ -1101,12 +1104,12 @@ func anvil_swap(a: int, b: int) -> bool:
 	return true
 
 
-## Drag a bench part onto a part of the weapon: swap them.
+## Drag a bench part onto a part of the totem: swap them.
 func bench_to_anvil(b: int, pos: int) -> bool:
-	if not has_weapon() or not (bench[b] is Part) or shop_is_open:
+	if not has_totem() or not (bench[b] is Part) or shop_is_open:
 		return false
-	# Moving a part from the bench onto the weapon is a strike. Shoebox: free when it is a
-	# swap (a weapon part goes to the bench), with Cfg.SHOEBOX_BACK_FREE.
+	# Moving a part from the bench onto the totem is a strike. Shoebox: free when it is a
+	# swap (a totem part goes to the bench), with Cfg.SHOEBOX_BACK_FREE.
 	if has_relic(&"lucky_tin") and Cfg.SHOEBOX_BACK_FREE and anvil[pos] != null:
 		relic_fired.emit(&"lucky_tin", "bench:%d" % b, "Free")
 	elif not _pay_strike("bench:%d" % b):
@@ -1171,7 +1174,7 @@ func potion_can_target(b: int, pos: int) -> bool:
 	var d: Dictionary = (bench[b] as Potion).data()
 	match d.get("target", &""):
 		&"anvil_part":
-			return has_weapon() and pos >= 0 and pos < anvil.size() and anvil[pos] != null
+			return has_totem() and pos >= 0 and pos < anvil.size() and anvil[pos] != null
 	return false
 
 
@@ -1218,7 +1221,7 @@ func buy_potion(i: int) -> bool:
 	return true
 
 
-## Rearrange the bench (free: nothing leaves or joins the weapon).
+## Rearrange the bench (free: nothing leaves or joins the totem).
 func bench_move(a: int, b: int) -> void:
 	if a == b:
 		return
@@ -1264,17 +1267,17 @@ func open_shop() -> void:
 		var of_tier := pool.filter(func(r: Dictionary) -> bool: return r.tier == tier)
 		var r: Dictionary = of_tier[rng_shop.randi_range(0, of_tier.size() - 1)]
 		pool.erase(r)
-		shop_relics.append({"id": r.id, "price": shop_cost(Cfg.relic_price(r)), "sold": false})
+		shop_relics.append({"id": r.id, "price": shop_cost(Cfg.boosted(Cfg.relic_price(r))), "sold": false})
 	shop_parts = []
 	for i in Cfg.SHOP_PARTS:
 		var p := Roller.roll_shop_part(rng_shop)
-		shop_parts.append({"part": p, "price": shop_cost(Roller.shop_price(p)), "sold": false})
+		shop_parts.append({"part": p, "price": shop_cost(Cfg.boosted(Roller.shop_price(p))), "sold": false})
 	shop_potions = []
 	for i in Cfg.SHOP_POTIONS:
 		if Cfg.POTIONS.is_empty():
 			break
 		var po: Dictionary = Cfg.POTIONS[rng_shop.randi_range(0, Cfg.POTIONS.size() - 1)]
-		shop_potions.append({"id": po.id, "price": shop_cost(int(po.price)), "sold": false})
+		shop_potions.append({"id": po.id, "price": shop_cost(Cfg.boosted(int(po.price))), "sold": false})
 	Sfx.shop_open()
 	shop_opened.emit()
 	changed.emit()
