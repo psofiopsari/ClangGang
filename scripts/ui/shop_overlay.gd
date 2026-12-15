@@ -265,7 +265,10 @@ func _refresh() -> void:
 	_bench.text = "Bench: %d of %d slots free%s" % [free, Game.bench.size(), "" if free > 0 else " (bench full: free a slot to buy parts)"]
 	for key: String in _cards:
 		var i := int(key.get_slice(":", 1))
-		var o: Dictionary = Game.shop_relics[i] if key.begins_with("relic") else (Game.shop_potions[i] if key.begins_with("potion") else Game.shop_parts[i])
+		var list: Array = Game.shop_relics if key.begins_with("relic") else (Game.shop_potions if key.begins_with("potion") else Game.shop_parts)
+		if i >= list.size():
+			continue   # the shop was emptied under the overlay (a new run)
+		var o: Dictionary = list[i]
 		var b: Button = _cards[key].find_child("Buy", true, false)
 		if o.sold:
 			b.text = "Bought"

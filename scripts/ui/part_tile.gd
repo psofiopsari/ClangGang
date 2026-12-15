@@ -276,7 +276,7 @@ func _can_drop_data(_at: Vector2, data: Variant) -> bool:
 		"anvil":
 			if data.get("potion", false):
 				return Game.potion_can_target(int(data.i), index)
-			return Game.has_weapon() and data.src == "bench" and not Game.shop_is_open
+			return Game.has_weapon() and not Game.shop_is_open and (data.src == "bench" or (data.src == "anvil" and data.i != index))
 	return false
 
 
@@ -290,5 +290,7 @@ func _drop_data(_at: Vector2, data: Variant) -> void:
 		"anvil":
 			if data.get("potion", false):
 				Game.use_potion(int(data.i), index)
+			elif data.src == "anvil":
+				Game.anvil_swap(data.i, index)
 			else:
 				Game.bench_to_anvil(data.i, index)

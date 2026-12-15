@@ -44,7 +44,9 @@ var lost := false              # the run ended: out of forges with slots unfille
 var colour_lock := -1           # Colour Lock: the colour picked for this stage (-1 = none yet)
 var steady_ready := false      # Steady Hands: this weapon's first strike is still free
 var growing_bonus := 0         # Growing Anvil: its current gold per sale
-var hot_forges := 0            # Hot Hand: forges left that cost no gold
+var hot_forges := 0            # (old Hot Hand free forges; unused)
+var chili_ready := false       # Chili Pepper: the next weapon gets extra free strikes
+var strikes_given := 0         # free strikes this weapon started with (the meter's pips)
 var bonus_forges := 0          # Second Chance: extra forges this stage
 var second_chance_used := false
 var yolk_used := false         # Twin Yolk: this stage's first forge already had its double
@@ -113,6 +115,8 @@ func new_run(with_seed: int = -1) -> void:
 	steady_ready = false
 	growing_bonus = Cfg.GROWING_ANVIL_START
 	hot_forges = 0
+	chili_ready = false
+	strikes_given = 0
 	pitch_pending = false
 	wild_card_armed = false
 	Part.red_triangle_wild = false
@@ -129,7 +133,7 @@ func new_run(with_seed: int = -1) -> void:
 	paid_strikes = 0
 	cooldown_left = 0.0
 	relics = []
-	charges = max_charges()
+	charges = 0
 	charge_progress = 0.0
 	bench = []
 	bench.resize(Cfg.BENCH_START)
@@ -151,23 +155,10 @@ func _process(delta: float) -> void:
 		elapsed += delta
 	if cooldown_left > 0.0:
 		cooldown_left = maxf(0.0, cooldown_left - delta)
-	# Out of forges: strikes stop refilling (else you could strike forever); what is left
-	# and gold must do. Stuck with nothing that could still help: the run is lost.
-	if out_of_forges():
-		if stuck():
-			end_run()
-		return
-	if charges < max_charges():
-		charge_progress += delta
-		var need := refill_time()
-		if charge_progress >= need:
-			charge_progress -= need
-			charges += 1
-			if charges >= max_charges():
-				charge_progress = 0.0
-			Sfx.charge_ready()
-			charge_ready.emit()
-			changed.emit()
+	# Out of forges: the weapon's leftover strikes and gold must do. Stuck with nothing that
+	# could still help: the run is lost.
+	if out_of_forges() and stuck():
+		end_run()
 
 
 # --- Relic-driven numbers --------------------------------------------------
@@ -237,11 +228,6 @@ func mods_at(pos: int) -> Dictionary:
 	return m
 
 
-func refill_time() -> float:
-	var t := Cfg.QUICK_HANDS_REFILL if has_relic(&"quick_hands") else Cfg.CHARGE_REFILL
-	return t * pow(Cfg.QUICK_STRIKE_MULT, relic_count(&"quick_strike"))
-
-
 ## The gold price of the next paid strike on this weapon (rises with each one).
 func gold_strike_cost() -> int:
 	return Cfg.strike_price(paid_strikes, strike_off())
@@ -259,17 +245,17 @@ func _pay_strike(where: String) -> bool:
 		Sfx.denied()
 		denied.emit("Pick a second slot, or forge to skip", where)
 		return false
-	if steady_ready:
-		steady_ready = false
-		relic_fired.emit(&"steady_hands", where, "Free")
-		return true
 	if charges > 0:
-		if charges >= max_charges():
-			charge_progress = 0.0
 		charges -= 1
+		if _free_sample():
+			charges += 1   # refund: the free strike is not used up
+			relic_fired.emit(&"steady_hands", where, "Free")
 		return true
 	var cost := gold_strike_cost()
 	if gold >= cost:
+		if _free_sample():
+			relic_fired.emit(&"steady_hands", where, "Free")
+			return true   # refund: no gold taken, the price doesn't rise
 		gold -= cost
 		paid_strikes += 1
 		if relic_count(&"spark_plug") > 0:
@@ -281,8 +267,17 @@ func _pay_strike(where: String) -> bool:
 	return false
 
 
+## Free Sample: the chance a strike costs nothing (+20% per copy, added, at most 100%).
+func free_sample_chance() -> float:
+	return minf(1.0, Cfg.FREE_SAMPLE_CHANCE * relic_count(&"steady_hands"))
+
+
+func _free_sample() -> bool:
+	return has_relic(&"steady_hands") and rng_relic.randf() < free_sample_chance()
+
+
 func strike_text() -> String:
-	return "Strike: free" if charges > 0 or steady_ready else "Strike: %d gold" % gold_strike_cost()
+	return "Strike: free" if charges > 0 else "Strike: %d gold" % gold_strike_cost()
 
 
 func bench_capacity() -> int:
@@ -297,8 +292,10 @@ func shop_every() -> int:
 	return Cfg.SHOP_BELL_EVERY if has_relic(&"shop_bell") else Cfg.SHOP_EVERY
 
 
+## Free strikes each new weapon starts with (Instant Coffee adds; Chili Pepper adds on top
+## for one weapon only).
 func max_charges() -> int:
-	return Cfg.FREE_CHARGES + (Cfg.THIRD_HAND_CHARGES if has_relic(&"third_hand") else 0)
+	return Cfg.FREE_CHARGES + Cfg.INSTANT_COFFEE_STRIKES * relic_count(&"quick_strike") + (Cfg.THIRD_HAND_CHARGES if has_relic(&"third_hand") else 0)
 
 
 func forge_cooldown() -> float:
@@ -399,11 +396,6 @@ func forge(forced: Array = []) -> bool:
 		_sell_anvil()
 	# Pay for the forge. Short on gold, it takes what you have, so you are never stuck.
 	var pay := mini(forge_cost(), gold)
-	if hot_forges > 0 and not free_forge:   # the forge after a fill is free anyway
-		hot_forges -= 1
-		if not Cfg.HOT_HAND_COUNTS:
-			bonus_forges += 1
-		relic_fired.emit(&"hot_hand", "gold", "Free")
 	free_forge = false
 	if pay > 0:
 		gold -= pay
@@ -417,7 +409,14 @@ func forge(forced: Array = []) -> bool:
 		anvil = forced
 	anvil_struck = false
 	paid_strikes = 0
-	steady_ready = has_relic(&"steady_hands")
+	# Fresh free strikes for the new weapon (nothing refills while you wait).
+	charges = max_charges()
+	if chili_ready:
+		chili_ready = false
+		charges += Cfg.CHILI_STRIKES
+		relic_fired.emit(&"hot_hand", "charges", "+%d" % Cfg.CHILI_STRIKES)
+	strikes_given = charges
+	charge_ready.emit()
 	# Twin Yolk: the first forge of each stage gets a double on one random part.
 	if has_relic(&"double_down") and not yolk_used and forced.is_empty():
 		yolk_used = true
@@ -670,14 +669,9 @@ func place(i: int) -> bool:
 	if has_relic(&"growing_anvil"):
 		growing_bonus += 1
 		relic_fired.emit(&"growing_anvil", "", "+%d" % growing_bonus)
-	var n := relic_count(&"spark_plug")
-	if n > 0 and charges < max_charges():
-		charges = mini(charges + Cfg.SPARK_PLUG_CHARGES * n, max_charges())
-		charge_ready.emit()
-		relic_fired.emit(&"spark_plug", "charges", "+%d" % (Cfg.SPARK_PLUG_CHARGES * n))
 	if has_relic(&"hot_hand"):
-		hot_forges = Cfg.HOT_HAND_FORGES
-		relic_fired.emit(&"hot_hand", "gold", "Next forge free" if Cfg.HOT_HAND_FORGES == 1 else "%d free forges" % Cfg.HOT_HAND_FORGES)
+		chili_ready = true   # never stacks with itself
+		relic_fired.emit(&"hot_hand", "charges", "Next weapon +%d strikes" % Cfg.CHILI_STRIKES)
 	if can_pitch:
 		var others := false
 		for j in shelf.size():
@@ -737,7 +731,7 @@ func stuck() -> bool:
 		return false
 	if not has_weapon():
 		return true
-	if not fitting.is_empty() or steady_ready or charges > 0:
+	if not fitting.is_empty() or charges > 0:
 		return false
 	if gold >= gold_strike_cost():
 		return false
@@ -1090,6 +1084,23 @@ func anvil_to_bench(pos: int, b: int) -> bool:
 	return true
 
 
+## Drag one part of the weapon onto another: swap them, for 1 strike.
+func anvil_swap(a: int, b: int) -> bool:
+	if not has_weapon() or a == b or shop_is_open or is_won or lost or stage_done:
+		return false
+	if anvil[a] == null and anvil[b] == null:
+		return false
+	if not _pay_strike("anvil:%d" % b):
+		return false
+	var p = anvil[a]
+	anvil[a] = anvil[b]
+	anvil[b] = p
+	anvil_struck = true
+	Sfx.bench_move()
+	_anvil_changed()
+	return true
+
+
 ## Drag a bench part onto a part of the weapon: swap them.
 func bench_to_anvil(b: int, pos: int) -> bool:
 	if not has_weapon() or not (bench[b] is Part) or shop_is_open:
@@ -1300,8 +1311,6 @@ func gain_relic(id: StringName) -> void:
 		return
 	relics.append(id)
 	Part.red_triangle_wild = has_relic(&"triangle_truth")
-	if id == &"steady_hands" and has_weapon() and not anvil_struck:
-		steady_ready = true
 	if id == &"colour_lock":
 		colour_lock_wanted.emit()
 	Sfx.relic_gain()

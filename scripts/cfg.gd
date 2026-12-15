@@ -31,16 +31,16 @@ const ODDS_LINE_SPECIAL := 0.001
 # --- Gold ----------------------------------------------------------------
 const START_GOLD := 30
 const FREE_FORGE_AFTER_FILL := false   # (user, 2026-12-14: removed) the forge after filling a slot was free
-const FORGE_COST := 10              # above the average sale (about 8): forging alone loses gold; slots, the
-                                    # leftover bonus and rare parts pay. (Handoff 2: forge must cost more.)
+const FORGE_COST := 0               # (Handoff 2, user 2026-12-15) forging is free; the stage forge limit is the brake
 # A part sells for VALUE_SCALE / sqrt(how rare it is): rarer parts pay much more.
 const VALUE_SCALE := 1.0
 
 # --- Forge and strikes ---------------------------------------------------
 const FORGE_COOLDOWN := 0.7
-const FREE_CHARGES := 2
-const CHARGE_REFILL := 10.0          # seconds per free charge
-# A strike rerolls one part or moves a part to or from the bench. Free charges first; then
+const FREE_CHARGES := 2              # free strikes on each new weapon (no refill timer, Handoff 2)
+const CHARGE_REFILL := 10.0          # (unused: the old refill timer)
+# A strike rerolls one part, swaps two parts of the weapon, or moves a part to or from the
+# bench. Free strikes first (they reset with each forge); then
 # gold, and each paid strike on the same weapon costs more than the last: STRIKE_PRICES,
 # then x STRIKE_PRICE_GROWTH each (placeholders). The price resets with a new forge.
 const STRIKE_PRICES: Array[int] = [5, 7, 10, 14]
@@ -95,7 +95,10 @@ const TRIGGER_NAMES := {&"forge": "On forge", &"strike": "On strike", &"sell": "
 # Relic numbers (placeholders). Names are the handoff's; the ids are the old relics'
 # (renamed in place, so saved runs still read): see RELICS below.
 const LUCKY_ANVIL_POINTS := 0.03            # Sparky: rare +3%, every lower tier pays in proportion
-const QUICK_STRIKE_MULT := 0.9              # Instant Coffee: 10% faster per copy (multiplied)
+const QUICK_STRIKE_MULT := 0.9              # (old Instant Coffee: faster refills; unused)
+const INSTANT_COFFEE_STRIKES := 1           # Instant Coffee: free strikes on each new weapon, per copy
+const FREE_SAMPLE_CHANCE := 0.20            # Free Sample: per copy (added, at most 100%)
+const CHILI_STRIKES := 2                    # Chili Pepper: extra free strikes on the next weapon
 const COIN_MAGNET_GOLD := 2                 # Tip Jar
 const COUPON_OFF := 2                       # Coupon: a paid strike costs 2 less per copy (at least 1)
 const POCKET_FURNACE_CHANCE := 0.10         # Gold Tooth: +10% per copy (added)
@@ -131,11 +134,11 @@ const WILD_CARD_BREAKS_STRAIGHT := true     # (flag) a Wild Card part is no long
 # colour instead of the tier's (the four crayons share one icon, recoloured).
 const RELICS: Array[Dictionary] = [
 	{"id": &"lucky_anvil", "name": "Sparky", "tier": Tier.COMMON, "stack": true, "trigger": &"passive", "odds": true},
-	{"id": &"quick_strike", "name": "Instant Coffee", "tier": Tier.COMMON, "stack": true, "trigger": &"passive"},
+	{"id": &"quick_strike", "name": "Instant Coffee", "tier": Tier.RARE, "stack": true, "trigger": &"passive"},
 	{"id": &"coin_magnet", "name": "Tip Jar", "tier": Tier.COMMON, "stack": true, "trigger": &"passive"},
 	{"id": &"spark_plug", "name": "Coupon", "tier": Tier.COMMON, "stack": true, "trigger": &"passive"},
 	{"id": &"lucky_tin", "name": "Shoebox", "tier": Tier.COMMON, "stack": false, "trigger": &"passive"},
-	{"id": &"steady_hands", "name": "Free Sample", "tier": Tier.UNCOMMON, "stack": false, "trigger": &"passive"},
+	{"id": &"steady_hands", "name": "Free Sample", "tier": Tier.UNCOMMON, "stack": true, "trigger": &"strike"},
 	{"id": &"double_down", "name": "Twin Yolk", "tier": Tier.UNCOMMON, "stack": false, "trigger": &"passive"},
 	{"id": &"pocket_furnace", "name": "Gold Tooth", "tier": Tier.UNCOMMON, "stack": true, "trigger": &"passive"},
 	{"id": &"twin_seeds", "name": "Walkie Talkie", "tier": Tier.UNCOMMON, "stack": true, "trigger": &"passive", "odds": true},
@@ -250,7 +253,7 @@ static func _relic_body(id: StringName) -> String:
 		&"lucky_anvil":
 			return "Rare chance +%s%%." % _pts(LUCKY_ANVIL_POINTS)
 		&"quick_strike":
-			return "Strikes recharge %d%% faster." % roundi((1.0 - QUICK_STRIKE_MULT) * 100)
+			return "+%d free strike on each new weapon." % INSTANT_COFFEE_STRIKES
 		&"coin_magnet":
 			return "+%d gold on every sale." % COIN_MAGNET_GOLD
 		&"spark_plug":
@@ -258,7 +261,7 @@ static func _relic_body(id: StringName) -> String:
 		&"lucky_tin":
 			return "Moving a part to the bench is free."
 		&"steady_hands":
-			return "First strike on each new weapon is free."
+			return "%d%% chance it costs nothing." % roundi(FREE_SAMPLE_CHANCE * 100)
 		&"double_down":
 			return "Your first forge each stage has a double."
 		&"pocket_furnace":
@@ -282,7 +285,7 @@ static func _relic_body(id: StringName) -> String:
 		&"red_crayon", &"blue_crayon", &"green_crayon", &"yellow_crayon":
 			return "%s +%s%%." % [COLOR_NAMES[int(relic(id).crayon)].capitalize(), _pts(CRAYON_POINTS)]
 		&"hot_hand":
-			return "your next forge is free." if HOT_HAND_FORGES == 1 else "your next %d forges are free." % HOT_HAND_FORGES
+			return "your next weapon has %d extra free strikes." % CHILI_STRIKES
 		&"bullseye":
 			return "middle part is %s or better." % RARITY_NAMES[BULLSEYE_FLOOR].capitalize()
 		&"deep_bench":

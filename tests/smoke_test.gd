@@ -66,7 +66,8 @@ func _run() -> void:
 		print("    ", s.text, ": ", G.odds_text(s.odds))
 	# Step 2: forge, cooldown, auto-sell
 	_check("start gold", G.gold == Cfg.START_GOLD)
-	_check("first forge costs", G.forge() and G.anvil.size() == 3 and G.forges == 1 and G.gold == Cfg.START_GOLD - Cfg.FORGE_COST)
+	_check("forging is free", Cfg.FORGE_COST == 0 and G.forge() and G.anvil.size() == 3 and G.forges == 1 and G.gold == Cfg.START_GOLD)
+	_check("a new weapon has %d free strikes" % Cfg.FREE_CHARGES, G.charges == Cfg.FREE_CHARGES and G.strikes_given == Cfg.FREE_CHARGES)
 	_check("cooldown blocks forging", not G.forge())
 	var price: int = G.weapon_price()
 	_check("forging again sells and pays", _forge() and G.gold == Cfg.START_GOLD - 2 * Cfg.FORGE_COST + price)
@@ -74,7 +75,7 @@ func _run() -> void:
 	G.gold = 0
 	var p2: int = G.weapon_price()
 	_forge()
-	_check("short: the forge takes what you have (%d)" % G.gold, G.gold == maxi(0, p2 - Cfg.FORGE_COST))
+	_check("at $0 the forge still works (%d)" % G.gold, G.gold == p2)
 	# Chances
 	_check("pct 2 decimals", Odds.pct(0.123456) == "12.35%")
 	_check("pct tiny keeps digits: %s" % Odds.pct(0.000001), Odds.pct(0.000001) == "0.0001%")
@@ -94,7 +95,14 @@ func _run() -> void:
 	G.gold = 1
 	_check("denied without gold", not G.strike(0) and G.gold == 1)
 	G._process(Cfg.CHARGE_REFILL + 0.01)
-	_check("charge refills", G.charges == 1)
+	_check("no refill timer: waiting gives nothing", G.charges == 0)
+	G.gold = 100
+	var sw0: Part = G.anvil[0]
+	var sw2: Part = G.anvil[2]
+	_check("swap two parts of the weapon for 1 strike", G.anvil_swap(0, 2) and G.anvil[0] == sw2 and G.anvil[2] == sw0 and G.gold == 100 - Cfg.strike_price(1))
+	G.gold = 1
+	_forge()
+	_check("a new forge gives fresh free strikes and resets the price", G.charges == Cfg.FREE_CHARGES and G.paid_strikes == 0)
 	_strikes_and_bin()
 	# Step 4: shelf
 	var S := Cfg.Shape
@@ -104,7 +112,7 @@ func _run() -> void:
 	_check("non-matching slot doesn't", not G.slot_fits(0))
 	_check("place", G.place(7) and G.shelf[7].weapon != null and not G.has_weapon())
 	var g0: int = G.gold
-	_check("forge after placing costs gold", G.forge_cost() == Cfg.FORGE_COST and _forge() and G.gold == g0 - Cfg.FORGE_COST)
+	_check("forge after placing is free like any forge", G.forge_cost() == 0 and _forge() and G.gold == g0)
 	# Step 5: bench
 	_forge([Part.make(S.STAR, C.RAINBOW, 4), Part.make(S.SQUARE, C.RED, 0), Part.make(S.SQUARE, C.BLUE, 0)])
 	_check("save to bench", G.anvil_to_bench(0, 0) and G.bench[0] != null and G.anvil[0] == null)
@@ -324,9 +332,9 @@ func _relics() -> void:
 	# Stacking and uniques.
 	G.gain_relic(&"lucky_anvil")
 	G.gain_relic(&"lucky_anvil")
-	G.gain_relic(&"steady_hands")
-	G.gain_relic(&"steady_hands")
-	_check("stackable relics stack, unique ones don't", G.relic_count(&"lucky_anvil") == 2 and G.relic_count(&"steady_hands") == 1)
+	G.gain_relic(&"perfect_pitch")
+	G.gain_relic(&"perfect_pitch")
+	_check("stackable relics stack, unique ones don't", G.relic_count(&"lucky_anvil") == 2 and G.relic_count(&"perfect_pitch") == 1)
 	# Sparky: rare +3% per copy, common and uncommon pay in proportion, higher tiers untouched.
 	var b := Roller.default_mods()
 	var m: Dictionary = G.mods()
@@ -342,9 +350,11 @@ func _relics() -> void:
 	G.new_run(31)
 	G.gain_relic(&"fine_metal")
 	_check("rubber duck: uncommon +2%, from common", is_equal_approx(G.mods().rarity[1], b.rarity[1] + Cfg.FINE_METAL_POINTS) and is_equal_approx(G.mods().rarity[0], b.rarity[0] - Cfg.FINE_METAL_POINTS))
-	for k in 30:
-		G.gain_relic(&"quick_strike")
-	_check("instant coffee multiplies, never zero (%.2f s)" % G.refill_time(), G.refill_time() > 0.0 and is_equal_approx(G.refill_time(), Cfg.CHARGE_REFILL * pow(0.9, 30)))
+	G.gain_relic(&"quick_strike")
+	G.gain_relic(&"quick_strike")
+	_check("instant coffee x2: +2 free strikes per weapon", G.max_charges() == Cfg.FREE_CHARGES + 2 * Cfg.INSTANT_COFFEE_STRIKES)
+	_forge()
+	_check("the new weapon gets them", G.charges == Cfg.FREE_CHARGES + 2 * Cfg.INSTANT_COFFEE_STRIKES)
 	# Colour relics: crayons +5%, paintbrush +1% rainbow; the others shrink.
 	G.gain_relic(&"red_crayon")
 	G.gain_relic(&"rainbow_dust")
@@ -356,25 +366,31 @@ func _relics() -> void:
 	for k in 4:
 		G.gain_relic(&"deep_bench")
 	_check("traffic cone stops at 2 (bench %d)" % G.bench.size(), G.relic_count(&"deep_bench") == 2 and G.bench.size() == 3)
-	G.gain_relic(&"steady_hands")
+	G.gain_relic(&"bullseye")
 	# The shop never offers an owned unique relic, nor a relic at its max.
 	var pool_ok := true
 	for k in 30:
 		G.open_shop()
 		for o in G.shop_relics:
-			pool_ok = pool_ok and o.id != &"steady_hands" and o.id != &"deep_bench"
+			pool_ok = pool_ok and o.id != &"bullseye" and o.id != &"deep_bench"
 		G.close_shop()
 	_check("owned uniques and maxed relics leave the shop", pool_ok)
-	# Free Sample: first strike of each weapon is free.
+	# Free Sample: on strike, 20% per copy (added, at most 100%) that it costs nothing.
+	G.new_run(35)
+	G.gain_relic(&"steady_hands")
+	G.gain_relic(&"steady_hands")
+	_check("free sample stacks: 40%", G.relic_count(&"steady_hands") == 2 and is_equal_approx(G.free_sample_chance(), 0.4))
+	for k in 5:
+		G.gain_relic(&"steady_hands")
+	_check("free sample caps at 100%", is_equal_approx(G.free_sample_chance(), 1.0))
 	G.set_shelf([{"conds": [{"t": "shape_at", "pos": 0, "shape": S.STAR}]}])
-	G.gold = 100
 	_forge([Part.make(S.CIRCLE, C.RED, 0), Part.make(S.SQUARE, C.RED, 0), Part.make(S.SQUARE, C.BLUE, 0)])
 	G.gold = 100
+	G.strike(1)
+	_check("at 100%: a free strike is not used up", G.charges == Cfg.FREE_CHARGES)
 	G.charges = 0
 	G.strike(1)
-	_check("free sample: first strike free", G.gold == 100 and G.paid_strikes == 0)
-	G.strike(1)
-	_check("then the second is paid", G.gold == 100 - Cfg.strike_price(0))
+	_check("at 100%: a paid strike costs nothing", G.gold == 100 and G.paid_strikes == 0)
 	# Coupon: paid strikes cost 2 less per copy, never below 1.
 	G.new_run(36)
 	G.gain_relic(&"spark_plug")
@@ -413,15 +429,16 @@ func _relics() -> void:
 	_forge([Part.make(S.CIRCLE, C.RED, 0), Part.make(S.SQUARE, C.RED, 0), Part.make(S.SQUARE, C.BLUE, 0)])
 	G.place(0)
 	_check("basil +1 per filled slot", G.growing_bonus == Cfg.GROWING_ANVIL_START + 1)
-	_check("the forge after a fill costs gold", G.forge_cost() == Cfg.FORGE_COST)
-	# Chili Pepper: on fill, the next forge is free.
+	# Chili Pepper: on fill, the next weapon has 2 extra free strikes (once, never chains).
 	G.gain_relic(&"hot_hand")
 	G.set_shelf([{"conds": [{"t": "shape_at", "pos": 0, "shape": S.CIRCLE}]}, {"conds": [{"t": "shape_at", "pos": 0, "shape": S.STAR}]}])
 	_forge([Part.make(S.CIRCLE, C.RED, 0), Part.make(S.SQUARE, C.RED, 0), Part.make(S.SQUARE, C.BLUE, 0)])
 	G.place(0)
-	_check("chili pepper: the next forge is free", G.hot_forges == 1 and G.forge_cost() == 0)
+	_check("chili pepper: armed after a fill", G.chili_ready)
 	_forge()
-	_check("then forges cost gold again", G.hot_forges == 0 and G.forge_cost() == Cfg.FORGE_COST)
+	_check("chili pepper: the next weapon has +%d free strikes" % Cfg.CHILI_STRIKES, G.charges == Cfg.FREE_CHARGES + Cfg.CHILI_STRIKES and not G.chili_ready)
+	_forge()
+	_check("then back to normal", G.charges == Cfg.FREE_CHARGES)
 	# Gold Tooth: copies add.
 	G.gain_relic(&"pocket_furnace")
 	G.gain_relic(&"pocket_furnace")
@@ -658,7 +675,7 @@ func _forge_limit() -> void:
 	for i in 20000:
 		for p: Part in Roller.roll_weapon(rng, Roller.default_mods(), i + 1):
 			total += p.value()
-	_check("the average weapon sells for less than a forge costs (%.2f < %d)" % [total / 20000.0, Cfg.FORGE_COST], total / 20000.0 < Cfg.FORGE_COST)
+	print("  the average weapon sells for %.2f (forging is free)" % (total / 20000.0))
 	_limit_on = true
 	G.set_shelf([{"conds": [{"t": "shape_at", "pos": 0, "shape": S.STAR}]}, {"conds": [{"t": "shape_at", "pos": 0, "shape": S.CIRCLE}]}])
 	G.gold = 10000

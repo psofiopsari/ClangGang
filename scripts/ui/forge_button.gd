@@ -122,7 +122,10 @@ func _draw() -> void:
 		var cost := mini(Game.forge_cost(), Game.gold + (Game.weapon_price() if Game.has_weapon() else 0))
 		if Game.has_weapon():
 			parts.append("Sell +%d" % Game.weapon_price())
-		parts.append("Free" if cost == 0 else "Pay %d" % cost)
+		if cost > 0:
+			parts.append("Pay %d" % cost)
+		elif parts.is_empty():
+			parts.append("Free")
 		line2 = "  ".join(parts)
 	_text(line1, LINE1_BASE, y0, ink)
 	_text(line2, LINE2_BASE, y0, ink2)
