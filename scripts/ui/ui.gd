@@ -271,7 +271,7 @@ static func frame_style(margin := 18, name := "side_panel_224x352") -> StyleBox:
 		return panel_style()
 	var s := StyleBoxTexture.new()
 	s.texture = tex
-	s.set_texture_margin_all(4 * ART_SCALE)     # the 1 px corner plus the 2 px edge band
+	s.set_texture_margin_all(6 * ART_SCALE)     # the whole rounded corner (6 art px), so no curve pixel is stretched
 	s.set_content_margin_all(margin)
 	s.axis_stretch_horizontal = StyleBoxTexture.AXIS_STRETCH_MODE_STRETCH
 	s.axis_stretch_vertical = StyleBoxTexture.AXIS_STRETCH_MODE_STRETCH
