@@ -136,21 +136,21 @@ static func cond_text(c: Dictionary) -> String:
 				"color": return _count_word(c.n, Cfg.COLOR_NAMES[c.value])
 				"rarity": return _count_word(c.n, rarity_word(c.value))
 		"same_color":
-			return "all parts one colour"
+			return "all parts same colour"
 		"different_shapes":
 			return "3 different shapes"
 		"double":
 			return "a double %s" % where(c.pos) if c.pos >= 0 else "a double"
 		"mirror":
-			return "top and bottom the same shape and colour"
+			return "top and bottom same shape and colour"
 		"sandwich":
-			return "top and bottom one shape, the middle another"
+			return "top and bottom same shape, middle different"
 		"rising":
 			return "each part rarer than the one above"
 		"same_shape":
-			return "all parts one shape"
+			return "all parts same shape"
 		"same_rarity":
-			return "all parts one rarity"
+			return "all parts same rarity"
 		"different_colors":
 			return "3 different colours"
 		"exact":

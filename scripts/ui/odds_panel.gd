@@ -9,10 +9,10 @@ extends Control
 
 const COL_W := 205.0                       # average, for the panel size
 const TABLE_W := 601.0   # from the first column's left to the last number's right edge (COL_X[2] + COL_WIDTH[2] - 14)
-const COL_X: Array[float] = [0.0, 204.0, 436.0]   # where each column starts
-const COL_WIDTH: Array[float] = [204.0, 232.0, 179.0]  # rarity, shape (has icons), colour
+const COL_X: Array[float] = [0.0, 219.0, 425.0]   # where each column starts (even gaps, no icons)
+const COL_WIDTH: Array[float] = [216.0, 203.0, 190.0]  # rarity, shape, colour
 const ROW := 36.0
-const TOP := 34.0
+const TOP := 0.0   # (user, 2026-12-16) no column titles: minimal, more air
 const FS := 16
 const NEUTRAL := Color("b9b6c4")
 
@@ -51,18 +51,12 @@ func _lines() -> Array:
 
 func _draw() -> void:
 	var font := get_theme_default_font()
-	var heads := ["Rarity", "Shape", "Colour"]
-	for i in 3:
-		draw_string(font, Vector2(COL_X[i], 20), heads[i], HORIZONTAL_ALIGNMENT_LEFT, -1, Ui.fs(16), Cfg.MUTED)
 	var floor_hit := Chances.common_maxed(Game.mods())
 	for l: Array in _lines():
 		var x: float = COL_X[l[0]]
 		var y: float = TOP + l[1] * ROW
-		# Only shapes get an icon; rarity and colour lines are just their name in its colour.
+		# No icons (user, 2026-12-16): every line is just its name, in its colour.
 		var name_x := x
-		if l[2] in ["shape", "double"]:
-			_icon(l[2], l[3], Rect2(x, y + 4, 26, 26))
-			name_x = x + 32
 		var name_col := NEUTRAL
 		if l[2] == "rarity":
 			name_col = Cfg.RARITY_COLORS[l[3]] if l[3] > 0 else NEUTRAL
