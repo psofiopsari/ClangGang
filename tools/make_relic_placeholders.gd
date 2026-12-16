@@ -1,0 +1,205 @@
+extends SceneTree
+## PLACEHOLDER RELIC ICONS (user, 2026-12-16: "super simple shapes of what it is"):
+## 32x32 art/relics/<name>.png for relics without art, a few flat shapes and a dark
+## 1 px outline. Never overwrites a file, so the user's art always wins: delete a
+## placeholder and drop the real art in its place.
+## Run: --headless --path . -s res://tools/make_relic_placeholders.gd
+
+const OUT := Color("1a1020")
+var img: Image
+
+
+func _init() -> void:
+	var made := []
+	for name in DRAW.keys():
+		var path := "res://art/relics/%s.png" % name
+		if FileAccess.file_exists(path):
+			continue
+		img = Image.create(32, 32, false, Image.FORMAT_RGBA8)
+		call(DRAW[name])
+		_outline()
+		img.save_png(ProjectSettings.globalize_path(path))
+		made.append(name)
+	print("made: ", made)
+	quit()
+
+
+const DRAW := {
+	"apple": "apple", "sticky_note": "sticky", "pizza_slice": "pizza", "free_sample": "sample",
+	"gold_tooth": "tooth", "walkie_talkie": "walkie", "sheriff": "sheriff", "clay": "clay",
+	"rubber_duck": "duck", "toolbox": "toolbox", "receipt": "receipt", "chili_pepper": "chili",
+	"bullseye": "bullseye", "traffic_cone": "cone", "pineapple": "pineapple", "oven_mitt": "mitt",
+	"tuning_fork": "fork", "batteries": "battery",
+}
+
+
+# --- shapes ---------------------------------------------------------------------
+
+func _px(x: int, y: int, c: Color) -> void:
+	if x >= 0 and y >= 0 and x < 32 and y < 32:
+		img.set_pixel(x, y, c)
+
+func rect(x: int, y: int, w: int, h: int, c: Color) -> void:
+	for j in h:
+		for i in w:
+			_px(x + i, y + j, c)
+
+func ellipse(cx: float, cy: float, rx: float, ry: float, c: Color) -> void:
+	for y in 32:
+		for x in 32:
+			var dx := (x + 0.5 - cx) / rx
+			var dy := (y + 0.5 - cy) / ry
+			if dx * dx + dy * dy <= 1.0:
+				_px(x, y, c)
+
+func circle(cx: float, cy: float, r: float, c: Color) -> void:
+	ellipse(cx, cy, r, r, c)
+
+func poly(pts: PackedVector2Array, c: Color) -> void:
+	for y in 32:
+		for x in 32:
+			if Geometry2D.is_point_in_polygon(Vector2(x + 0.5, y + 0.5), pts):
+				_px(x, y, c)
+
+func line(a: Vector2, b: Vector2, w: float, c: Color) -> void:
+	for y in 32:
+		for x in 32:
+			var p := Vector2(x + 0.5, y + 0.5)
+			if Geometry2D.get_closest_point_to_segment(p, a, b).distance_to(p) <= w * 0.5:
+				_px(x, y, c)
+
+func _outline() -> void:
+	var src := img.duplicate()
+	for y in 32:
+		for x in 32:
+			if src.get_pixel(x, y).a > 0.0:
+				continue
+			for d in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+				var q: Vector2i = Vector2i(x, y) + d
+				if q.x >= 0 and q.y >= 0 and q.x < 32 and q.y < 32 and src.get_pixelv(q).a > 0.0:
+					img.set_pixel(x, y, OUT)
+					break
+
+
+# --- the relics -----------------------------------------------------------------
+
+func apple() -> void:
+	circle(16, 18, 11, Color("d8333a"))
+	circle(12, 14, 3, Color("f07070"))
+	rect(15, 4, 2, 5, Color("6b4226"))
+	ellipse(21, 6, 4, 2, Color("4caf50"))
+
+func sticky() -> void:
+	poly(PackedVector2Array([Vector2(5, 5), Vector2(27, 5), Vector2(27, 20), Vector2(20, 27), Vector2(5, 27)]), Color("f5d94a"))
+	poly(PackedVector2Array([Vector2(27, 20), Vector2(20, 20), Vector2(20, 27)]), Color("c9a92c"))
+	for y in [11, 15, 19]:
+		rect(9, y, 12 if y < 19 else 8, 1, Color("b39328"))
+
+func pizza() -> void:
+	poly(PackedVector2Array([Vector2(4, 6), Vector2(28, 6), Vector2(16, 29)]), Color("f2c75c"))
+	rect(4, 4, 24, 4, Color("c4823a"))
+	for p in [Vector2(12, 12), Vector2(20, 12), Vector2(16, 19)]:
+		circle(p.x, p.y, 2.5, Color("c8323a"))
+
+func sample() -> void:
+	poly(PackedVector2Array([Vector2(8, 10), Vector2(24, 10), Vector2(21, 28), Vector2(11, 28)]), Color("eeeeee"))
+	rect(7, 8, 18, 3, Color("cccccc"))
+	rect(9, 13, 14, 3, Color("7cc6f0"))
+	line(Vector2(20, 9), Vector2(24, 3), 1.5, Color("e04848"))
+
+func tooth() -> void:
+	ellipse(16, 13, 10, 8, Color("f0c040"))
+	poly(PackedVector2Array([Vector2(7, 14), Vector2(15, 14), Vector2(12, 28), Vector2(9, 28)]), Color("f0c040"))
+	poly(PackedVector2Array([Vector2(17, 14), Vector2(25, 14), Vector2(23, 28), Vector2(20, 28)]), Color("f0c040"))
+	circle(12, 10, 2, Color("fff0a8"))
+
+func walkie() -> void:
+	rect(19, 2, 3, 9, Color("333333"))
+	rect(9, 9, 14, 20, Color("3a3a44"))
+	rect(11, 11, 10, 6, Color("8fd18f"))
+	for y in [20, 23, 26]:
+		rect(12, y, 8, 1, Color("1c1c22"))
+
+func sheriff() -> void:
+	var pts := PackedVector2Array()
+	for k in 10:
+		var r := 13.0 if k % 2 == 0 else 6.0
+		var a := -PI / 2 + k * PI / 5
+		pts.append(Vector2(16, 17) + Vector2(cos(a), sin(a)) * r)
+	poly(pts, Color("e8b830"))
+	circle(16, 17, 4, Color("fff0a8"))
+
+func clay() -> void:
+	ellipse(16, 19, 12, 9, Color("c07850"))
+	ellipse(13, 12, 7, 6, Color("c07850"))
+	circle(11, 11, 2, Color("e0a080"))
+
+func duck() -> void:
+	ellipse(15, 21, 11, 7, Color("f5d02a"))
+	circle(20, 11, 6, Color("f5d02a"))
+	poly(PackedVector2Array([Vector2(25, 10), Vector2(30, 12), Vector2(25, 14)]), Color("f08c20"))
+	rect(21, 9, 2, 2, Color("1a1020"))
+
+func toolbox() -> void:
+	rect(4, 12, 24, 15, Color("c83a3a"))
+	rect(4, 16, 24, 2, Color("8e2424"))
+	rect(11, 6, 10, 2, Color("555555"))
+	rect(11, 6, 2, 7, Color("555555"))
+	rect(19, 6, 2, 7, Color("555555"))
+	rect(14, 15, 4, 4, Color("cccccc"))
+
+func receipt() -> void:
+	var pts := PackedVector2Array([Vector2(8, 3), Vector2(24, 3), Vector2(24, 26)])
+	for k in 5:
+		pts.append(Vector2(24 - k * 4 - 2, 29))
+		pts.append(Vector2(24 - k * 4 - 4, 26))
+	pts.append(Vector2(8, 26))
+	poly(pts, Color("f2f2ea"))
+	for y in [7, 11, 15, 19]:
+		rect(11, y, 10 if y != 19 else 6, 1, Color("9a9a90"))
+
+func chili() -> void:
+	for k in 12:
+		var t := k / 11.0
+		circle(8 + t * 15, 10 + t * 4 + sin(t * PI) * 10, 5.0 - t * 3.2, Color("d6282a"))
+	rect(5, 6, 6, 3, Color("4caf50"))
+	rect(7, 3, 2, 4, Color("4caf50"))
+
+func bullseye() -> void:
+	circle(16, 16, 13, Color("d6282a"))
+	circle(16, 16, 9.5, Color("f2f2ea"))
+	circle(16, 16, 6, Color("d6282a"))
+	circle(16, 16, 2.5, Color("f2f2ea"))
+
+func cone() -> void:
+	poly(PackedVector2Array([Vector2(16, 3), Vector2(25, 26), Vector2(7, 26)]), Color("f07820"))
+	poly(PackedVector2Array([Vector2(12, 13), Vector2(20, 13), Vector2(22, 18), Vector2(10, 18)]), Color("f2f2ea"))
+	rect(4, 26, 24, 3, Color("c85a10"))
+
+func pineapple() -> void:
+	ellipse(16, 21, 8, 9, Color("e8b830"))
+	for p in [Vector2(13, 17), Vector2(19, 17), Vector2(16, 21), Vector2(13, 25), Vector2(19, 25)]:
+		rect(int(p.x), int(p.y), 1, 1, Color("a07818"))
+	poly(PackedVector2Array([Vector2(16, 2), Vector2(19, 12), Vector2(13, 12)]), Color("4caf50"))
+	poly(PackedVector2Array([Vector2(9, 5), Vector2(16, 12), Vector2(12, 12)]), Color("3e8e40"))
+	poly(PackedVector2Array([Vector2(23, 5), Vector2(20, 12), Vector2(16, 12)]), Color("3e8e40"))
+
+func mitt() -> void:
+	ellipse(17, 14, 9, 11, Color("6a8fd8"))
+	ellipse(7, 15, 4, 6, Color("6a8fd8"))
+	rect(9, 22, 16, 8, Color("6a8fd8"))
+	rect(9, 25, 16, 3, Color("f2f2ea"))
+
+func fork() -> void:
+	rect(9, 3, 3, 15, Color("b8bcc4"))
+	rect(20, 3, 3, 15, Color("b8bcc4"))
+	ellipse(16, 18, 7, 4, Color("b8bcc4"))
+	ellipse(16, 17, 4, 2, Color(0, 0, 0, 0))
+	rect(15, 20, 3, 10, Color("8a8e96"))
+
+func battery() -> void:
+	rect(8, 7, 16, 22, Color("3a3a44"))
+	rect(13, 4, 6, 3, Color("b8bcc4"))
+	rect(8, 7, 16, 9, Color("e8b830"))
+	rect(15, 20, 2, 6, Color("f2f2ea"))
+	rect(13, 22, 6, 2, Color("f2f2ea"))
