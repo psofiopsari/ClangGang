@@ -388,22 +388,11 @@ func _relics() -> void:
 			pool_ok = pool_ok and o.id != &"bullseye" and o.id != &"deep_bench"
 		G.close_shop()
 	_check("owned uniques and maxed relics leave the shop", pool_ok)
-	# Free Sample: on strike, 20% per copy (added, at most 100%) that it costs nothing.
+	# Free Sample: 20% that a strike costs nothing; one copy only (it doesn't stack).
 	G.new_run(35)
 	G.gain_relic(&"steady_hands")
 	G.gain_relic(&"steady_hands")
-	_check("free sample stacks: 40%", G.relic_count(&"steady_hands") == 2 and is_equal_approx(G.free_sample_chance(), 0.4))
-	for k in 5:
-		G.gain_relic(&"steady_hands")
-	_check("free sample caps at 100%", is_equal_approx(G.free_sample_chance(), 1.0))
-	G.set_shelf([{"conds": [{"t": "shape_at", "pos": 0, "shape": S.STAR}]}])
-	_forge([Part.make(S.CIRCLE, C.RED, 0), Part.make(S.SQUARE, C.RED, 0), Part.make(S.SQUARE, C.BLUE, 0)])
-	G.gold = 100
-	G.strike(1)
-	_check("at 100%: a free strike is not used up", G.charges == Cfg.FREE_CHARGES)
-	G.charges = 0
-	G.strike(1)
-	_check("at 100%: a paid strike costs nothing", G.gold == 100 and G.paid_strikes == 0)
+	_check("free sample doesn't stack: one copy, 20%", G.relic_count(&"steady_hands") == 1 and is_equal_approx(G.free_sample_chance(), Cfg.FREE_SAMPLE_CHANCE))
 	# Coupon: paid strikes cost 2 less per copy, never below 1.
 	G.new_run(36)
 	G.gain_relic(&"spark_plug")

@@ -101,7 +101,7 @@ const LUCKY_ANVIL_POINTS := 0.03            # Nyx: rare +3%, every lower tier pa
 const SHAPE_RELIC_POINTS := 0.03            # Apple / Sticky Note / Pizza Slice: circle / square / triangle +3%
 const QUICK_STRIKE_MULT := 0.9              # (old Instant Coffee: faster refills; unused)
 const INSTANT_COFFEE_STRIKES := 1           # Instant Coffee: free strikes on each new totem, per copy
-const FREE_SAMPLE_CHANCE := 0.20            # Free Sample: per copy (added, at most 100%)
+const FREE_SAMPLE_CHANCE := 0.20            # Free Sample (one copy only, user 2026-12-16)
 const CHILI_STRIKES := 2                    # Chili Pepper: extra free strikes on the next totem
 const COIN_MAGNET_GOLD := 2                 # Piggy Bank
 const COUPON_OFF := 2                       # Coupon: a paid strike costs 2 less per copy (at least 1)
@@ -145,7 +145,7 @@ const RELICS: Array[Dictionary] = [
 	{"id": &"apple", "name": "Apple", "tier": Tier.COMMON, "stack": true, "trigger": &"passive", "odds": true, "shape_up": Shape.CIRCLE},
 	{"id": &"sticky_note", "name": "Sticky Note", "tier": Tier.COMMON, "stack": true, "trigger": &"passive", "odds": true, "shape_up": Shape.SQUARE},
 	{"id": &"pizza_slice", "name": "Pizza Slice", "tier": Tier.COMMON, "stack": true, "trigger": &"passive", "odds": true, "shape_up": Shape.TRIANGLE},
-	{"id": &"steady_hands", "name": "Free Sample", "tier": Tier.UNCOMMON, "stack": true, "trigger": &"strike"},
+	{"id": &"steady_hands", "name": "Free Sample", "tier": Tier.UNCOMMON, "stack": false, "trigger": &"strike"},
 	{"id": &"double_down", "name": "Twin Yolk", "tier": Tier.UNCOMMON, "stack": false, "trigger": &"passive"},
 	{"id": &"pocket_furnace", "name": "Gold Tooth", "tier": Tier.UNCOMMON, "stack": true, "trigger": &"passive"},
 	{"id": &"twin_seeds", "name": "Walkie Talkie", "tier": Tier.UNCOMMON, "stack": true, "trigger": &"passive", "odds": true},

@@ -271,9 +271,9 @@ func _pay_strike(where: String) -> bool:
 	return false
 
 
-## Free Sample: the chance a strike costs nothing (+20% per copy, added, at most 100%).
+## Free Sample: the chance a strike costs nothing (it doesn't stack, user 2026-12-16).
 func free_sample_chance() -> float:
-	return minf(1.0, Cfg.FREE_SAMPLE_CHANCE * relic_count(&"steady_hands"))
+	return Cfg.FREE_SAMPLE_CHANCE if has_relic(&"steady_hands") else 0.0
 
 
 func _free_sample() -> bool:
