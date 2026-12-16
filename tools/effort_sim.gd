@@ -38,11 +38,15 @@ func _init() -> void:
 			seed_v = int(a.substr(7))
 		if a.begins_with("--budget="):
 			budget = int(a.substr(9))
+	var m := Roller.default_mods()
+	var outcomes := Odds.part_outcomes(m)
+	if "--pool" in OS.get_cmdline_user_args():
+		_rate_pool(outcomes, 1000 if budget == BUDGET else budget)
+		quit()
+		return
 	var r := RandomNumberGenerator.new()
 	r.seed = seed_v
 	var run := Stages.generate_run(r)
-	var m := Roller.default_mods()
-	var outcomes := Odds.part_outcomes(m)
 	var lines: Array[String] = []
 	lines.append("# Robot player: real effort per slot (seed %d, no relics)" % seed_v)
 	lines.append("")
@@ -347,3 +351,34 @@ func _random_keep() -> float:
 		for e in _outer:
 			_rk += float(e[1]) * keep_value(e[0])
 	return _rk
+
+
+## WHOLE-LIST MODE (--pool): rates every slot in data/slot_pool.json, one JSON line per slot
+## in docs/effort_pool.jsonl: {"i", "d" (per-forge difficulty), "free", "bench", "bench_gold",
+## "paid", "paid_gold"} (forges and gold per fill; -1 = never filled within the budget).
+## Saved line by line: stop any time, run again and it carries on (--fresh starts over).
+func _rate_pool(outcomes: Array, budget: int) -> void:
+	var pool := Stages.pool()
+	var path := "res://docs/effort_pool.jsonl"
+	var done := 0
+	if "--fresh" not in OS.get_cmdline_user_args() and FileAccess.file_exists(path):
+		done = FileAccess.get_file_as_string(path).split("\n", false).size()
+	var f := FileAccess.open(path, FileAccess.READ_WRITE if done > 0 else FileAccess.WRITE)
+	f.seek_end()
+	print("Robot player, whole list: %d of %d slots already done, carrying on." % [done, pool.size()])
+	var t0 := Time.get_ticks_msec()
+	for i in range(done, pool.size()):
+		var e: Dictionary = pool[i]
+		_setup(e.conds, outcomes)
+		var b := budget if g.size() <= SAMPLE_OVER else maxi(300, budget / 3)
+		var free := _play(b, false, false)
+		var bench := _play(b, true, false)
+		var paid := _play(b, true, true)
+		f.store_line(JSON.stringify({"i": i, "d": snappedf(float(e.d), 0.001), "free": snappedf(free.x, 0.01),
+			"bench": snappedf(bench.x, 0.01), "bench_gold": snappedf(bench.y, 0.1),
+			"paid": snappedf(paid.x, 0.01), "paid_gold": snappedf(paid.y, 0.1)}))
+		f.flush()
+		var s := (Time.get_ticks_msec() - t0) / 1000
+		print("slot %d of %d done - %d s" % [i + 1, pool.size(), s])
+	f.close()
+	print("Whole list done.")

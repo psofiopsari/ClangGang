@@ -1,3 +1,5 @@
 .godot/
 *.import
 .sfx_preview/
+
+tools/robot_pool.log
