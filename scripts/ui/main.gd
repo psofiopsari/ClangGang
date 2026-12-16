@@ -33,6 +33,7 @@ var _fluke: FlukeOverlay
 var _hall: HallScreen
 var _bg: TextureRect
 var _anvil_panel: Panel
+var _anvil_pristine: Control   # (user, 2026-12-16) the anvil border in the Pristine colour with a soft glow, shown while the totem is Pristine
 var _sparks: CPUParticles2D
 var _gold_frame: Control
 var _relic_row: HFlowContainer
@@ -296,6 +297,7 @@ func _build_centre() -> void:
 	# The anvil.
 	var top := CENTRE.position.y + 112
 	_anvil_panel = _panel(Rect2(CENTRE.position.x, top, CENTRE.size.x, 432), "anvil_panel_160x144")
+	_anvil_pristine = _pristine_border(_anvil_panel, "anvil_panel_160x144")
 	var h := Ui.heading("Anvil")
 	_place(h, Vector2(CENTRE.position.x + 22, top + 16))
 	_pristine_tag = _place(label("", 15, Ui.PRISTINE), Vector2(CENTRE.position.x + 200, top + 20)) as Label   # caps centred on the icon
@@ -443,6 +445,8 @@ func _on_changed() -> void:
 	_filled.text = "%d / %d filled" % [Game.filled_count(), Game.shelf.size()]
 	_pristine_tag.text = ""
 	_pristine_icon.visible = false
+	if _anvil_pristine != null:
+		_anvil_pristine.visible = Game.has_totem() and ShelfData.complete(Game.anvil) and ShelfData.pristine(Game.anvil)
 	if Game.has_totem() and not ShelfData.complete(Game.anvil):
 		_pristine_tag.text = "Missing a part"
 		_pristine_tag.add_theme_color_override("font_color", Cfg.BAD)
@@ -794,3 +798,58 @@ class StageTrack extends Control:
 				draw_polyline(pts, Cfg.GOLD, 2.0, true)
 			else:
 				draw_colored_polygon(pts, Color("2e2c3a"))
+
+
+## (user, 2026-12-16) A visual Pristine indicator: the border art's pink line repainted in the
+## Pristine colour, plus a soft glow around it (computed at art resolution, so it stays on the
+## 3x pixel grid). Returns a hidden overlay on the panel, or null without the art.
+const BORDER_PINK := Color("c28bb2")
+const GLOW_REACH := 4        # art px
+const GLOW_ALPHA := 0.32
+
+func _pristine_border(panel: Panel, art: String) -> Control:
+	var tex := Ui.art(art)
+	if tex == null:
+		return null
+	var src := tex.get_image()
+	if src.is_compressed():
+		src.decompress()
+	var w := src.get_width()
+	var h := src.get_height()
+	var pad := GLOW_REACH
+	var line := Image.create(w + pad * 2, h + pad * 2, false, Image.FORMAT_RGBA8)
+	var glow := Image.create(w + pad * 2, h + pad * 2, false, Image.FORMAT_RGBA8)
+	var on := []
+	for y in h:
+		for x in w:
+			if src.get_pixel(x, y).is_equal_approx(BORDER_PINK):
+				on.append(Vector2i(x, y))
+				line.set_pixel(x + pad, y + pad, Ui.PRISTINE)
+	var best := {}
+	for p: Vector2i in on:
+		for dy in range(-pad, pad + 1):
+			for dx in range(-pad, pad + 1):
+				var d := sqrt(dx * dx + dy * dy)
+				if d < 0.5 or d > pad + 0.5:
+					continue
+				var k := Vector2i(p.x + dx + pad, p.y + dy + pad)
+				var a := GLOW_ALPHA * pow(1.0 - d / (pad + 1.0), 2.0)
+				if a > best.get(k, 0.0):
+					best[k] = a
+	for k: Vector2i in best:
+		if line.get_pixelv(k).a == 0.0:
+			glow.set_pixelv(k, Color(Ui.PRISTINE, best[k]))
+	var holder := Control.new()
+	holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	holder.visible = false
+	panel.add_child(holder)
+	for img: Image in [glow, line]:
+		var tr := TextureRect.new()
+		tr.texture = ImageTexture.create_from_image(img)
+		tr.stretch_mode = TextureRect.STRETCH_SCALE
+		tr.size = Vector2(img.get_size()) * Ui.ART_SCALE
+		tr.position = -Vector2(pad, pad) * Ui.ART_SCALE
+		tr.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		tr.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		holder.add_child(tr)
+	return holder
