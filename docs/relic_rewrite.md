@@ -19,7 +19,7 @@ it changes ("+1% Uncommon"). No explaining where the chance comes from.
 | 7 | Double Down | Twin Yolk | Uncommon | Unique | Your first forge each stage has a double. | As the handoff. | Built |
 | 8 | Pocket Furnace | Gold Tooth | Uncommon | Stacks | 10% chance a sale pays double. | As the handoff. | Built |
 | 9 | Twin Seeds | Walkie Talkie | Uncommon | Stacks | Double shapes +1%. | As the handoff. | Built |
-| 10 | Rainbow Dust | Paintbrush | Uncommon | Stacks | Rainbow +1%. | As the handoff. | Built |
+| 10 | Rainbow Dust | Chameleon | Uncommon | Stacks | Rainbow +1%. | As the handoff. | Built |
 | 11 | Star Seeker | Sheriff | Uncommon | Stacks | Star +1%. | As the handoff. | Built |
 | 12 | Wild Seeds | Clay | Uncommon | Stacks | Wild shape +1%. | As the handoff. | Built |
 | 13 | Fine Metal | Rubber Duck | Uncommon | Stacks | Uncommon +2%. | As the handoff. | Built |

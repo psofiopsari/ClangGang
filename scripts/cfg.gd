@@ -107,7 +107,7 @@ const COIN_MAGNET_GOLD := 2                 # Cash Register
 const COUPON_OFF := 2                       # Coupon: a paid strike costs 2 less per copy (at least 1)
 const POCKET_FURNACE_CHANCE := 0.10         # Gold Tooth: +10% per copy (added)
 const TWIN_SEEDS_POINTS := 0.01             # Walkie Talkie: double +1% per copy (was 0.5)
-const RAINBOW_DUST_POINTS := 0.01           # Paintbrush
+const RAINBOW_DUST_POINTS := 0.01           # Chameleon (was Paintbrush)
 const STAR_SEEKER_STEP := 0.01              # Sheriff
 const WILD_SEEDS_POINTS := 0.01             # Clay
 const FINE_METAL_POINTS := 0.02             # Rubber Duck: uncommon +2%
@@ -149,7 +149,7 @@ const RELICS: Array[Dictionary] = [
 	{"id": &"double_down", "name": "Twin Yolk", "tier": Tier.UNCOMMON, "stack": false, "trigger": &"passive"},
 	{"id": &"pocket_furnace", "name": "Gold Tooth", "tier": Tier.UNCOMMON, "stack": true, "trigger": &"passive"},
 	{"id": &"twin_seeds", "name": "Walkie Talkie", "tier": Tier.UNCOMMON, "stack": true, "trigger": &"passive", "odds": true},
-	{"id": &"rainbow_dust", "name": "Paintbrush", "tier": Tier.UNCOMMON, "stack": true, "trigger": &"passive", "odds": true},
+	{"id": &"rainbow_dust", "name": "Chameleon", "tier": Tier.UNCOMMON, "stack": true, "trigger": &"passive", "odds": true},
 	{"id": &"star_seeker", "name": "Sheriff", "tier": Tier.UNCOMMON, "stack": true, "trigger": &"passive", "odds": true},
 	{"id": &"wild_seeds", "name": "Clay", "tier": Tier.UNCOMMON, "stack": true, "trigger": &"passive", "odds": true},
 	{"id": &"fine_metal", "name": "Rubber Duck", "tier": Tier.UNCOMMON, "stack": true, "trigger": &"passive", "odds": true},
