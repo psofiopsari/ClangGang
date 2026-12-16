@@ -270,10 +270,13 @@ func coupon() -> void:
 	line(Vector2(15, 12), Vector2(11, 21), 1.0, Color("1f4a28"))
 
 func heel() -> void:
+	# A pump, toe to the right, stiletto at the back, red sole.
 	var purple := Color("7a3cc8")
-	poly(PackedVector2Array([Vector2(4, 10), Vector2(10, 10), Vector2(16, 18), Vector2(26, 20), Vector2(30, 24), Vector2(23, 25), Vector2(13, 22), Vector2(8, 17), Vector2(4, 17)]), purple)
-	rect(4, 17, 3, 12, Color("4a2080"))
-	rect(9, 13, 2, 3, Color("b080f0"))
+	poly(PackedVector2Array([Vector2(4, 8), Vector2(8, 8), Vector2(13, 14), Vector2(19, 18), Vector2(25, 19), Vector2(29, 22), Vector2(30, 25), Vector2(17, 25), Vector2(11, 20), Vector2(7, 18), Vector2(4, 16)]), purple)
+	poly(PackedVector2Array([Vector2(8, 9), Vector2(13, 14), Vector2(19, 18), Vector2(14, 18), Vector2(9, 13)]), Color("3a1a6a"))
+	line(Vector2(5.5, 16), Vector2(6.5, 29), 2.5, purple)
+	rect(17, 25, 13, 2, Color("d6282a"))
+	rect(25, 20, 2, 1, Color("b080f0"))
 
 func yolk() -> void:
 	ellipse(16, 16, 13, 10, Color("f6f2e6"))
@@ -284,15 +287,22 @@ func yolk() -> void:
 	rect(20, 16, 1, 1, Color("fff0a8"))
 
 func chameleon() -> void:
-	var bands := [Color("e04848"), Color("f0c040"), Color("4caf50"), Color("4a7ae0")]
-	ellipse(15, 17, 11, 7, bands[2])
-	for k in 4:
-		rect(6 + k * 5, 11, 3, 13, bands[k])
-	circle(26, 15, 5, bands[2])
-	circle(27, 14, 2.5, Color("f6f2e6"))
-	rect(27, 14, 1, 1, Color("1a1020"))
-	circle(6, 25, 4, bands[3])
-	circle(6, 25, 2, Color(0, 0, 0, 0))
+	# Side view: curled tail, big eye, rainbow spots on a green body.
+	var green := Color("4caf50")
+	circle(7, 21, 4.5, green)
+	circle(7, 21, 2, Color(0, 0, 0, 0))
+	line(Vector2(9, 18), Vector2(13, 17), 3.0, green)
+	ellipse(16, 16, 8, 5.5, green)
+	poly(PackedVector2Array([Vector2(21, 11), Vector2(30, 16), Vector2(22, 21)]), green)
+	for x in [12, 16, 20]:
+		poly(PackedVector2Array([Vector2(x - 2, 11), Vector2(x, 8), Vector2(x + 2, 11)]), Color("2e8a36"))
+	rect(12, 20, 2, 6, Color("2e8a36"))
+	rect(19, 20, 2, 6, Color("2e8a36"))
+	circle(24, 15, 3, Color("f6f2e6"))
+	rect(24, 15, 2, 2, Color("1a1020"))
+	rect(13, 14, 2, 2, Color("e04848"))
+	rect(17, 17, 2, 2, Color("f0c040"))
+	rect(18, 13, 2, 2, Color("4a7ae0"))
 
 func ink() -> void:
 	rect(12, 3, 8, 5, Color("4a5a9a"))
