@@ -192,8 +192,8 @@ func _draw_pay(well: Rect2, done: bool) -> void:
 	else:
 		c.x += 0
 	var font := get_theme_default_font()
-	draw_string_outline(font, c + Vector2(11, 9), str(pay), HORIZONTAL_ALIGNMENT_LEFT, -1, Ui.fs(17), 4, Color(0, 0, 0, 0.8 * a))
-	draw_string(font, c + Vector2(11, 9), str(pay), HORIZONTAL_ALIGNMENT_LEFT, -1, Ui.fs(17), Color(Cfg.GOLD, a))
+	draw_string_outline(font, c + Vector2(13, 9), str(pay), HORIZONTAL_ALIGNMENT_LEFT, -1, Ui.fs(17), 4, Color(0, 0, 0, 0.8 * a))
+	draw_string(font, c + Vector2(13, 9), str(pay), HORIZONTAL_ALIGNMENT_LEFT, -1, Ui.fs(17), Color(Cfg.GOLD, a))
 
 
 func _draw() -> void:
