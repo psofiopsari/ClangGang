@@ -63,7 +63,7 @@ static func pool() -> Array:
 			var conds: Array = []
 			for c: Dictionary in e.conds:
 				conds.append(_ints(c))
-			if conds.size() == 2 and _kind(conds[0]) == _kind(conds[1]):
+			if conds.size() == 2 and _kind(conds[0]) == _kind(conds[1]) or not fits(ShelfData.text_of({"conds": conds})):
 				continue
 			_pool.append({"conds": conds, "odds": float(e.odds), "d": -log(float(e.odds)) / log(10.0),
 				"key": JSON.stringify(conds)})
@@ -176,3 +176,28 @@ static func _kind(c: Dictionary) -> String:
 		"doubles": return "double"
 		"count": return c.kind
 	return c.t
+
+
+## SLOT TEXT MUST FIT (user, 2026-12-16: long new requirements shrank to unreadable text):
+## a slot is only dealt when its wording wraps to at most TEXT_LINES lines in the slot's
+## normal text size, so the small fallback font never shows.
+const TEXT_FONT := "res://fonts/monogram/monogram-extended.ttf"
+const TEXT_W := 168.0       # ShelfSlot: 192 wide minus 12 px each side
+const TEXT_FS := 32         # Ui.fs(18)
+const TEXT_LINES := 4
+static var _font: Font
+
+
+static func fits(text: String) -> bool:
+	if _font == null:
+		_font = load(TEXT_FONT) as Font
+	var lines := 1
+	var line := ""
+	for word in text.split(" ", false):
+		var tryit := word if line == "" else line + " " + word
+		if line != "" and _font.get_string_size(tryit, HORIZONTAL_ALIGNMENT_LEFT, -1, TEXT_FS).x > TEXT_W:
+			lines += 1
+			line = word
+		else:
+			line = tryit
+	return lines <= TEXT_LINES

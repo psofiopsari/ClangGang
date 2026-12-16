@@ -4,6 +4,7 @@ extends Control
 ## name, tier, stack, trigger and rule. It flashes when the relic does something
 ## (Game.relic_fired), shows its count when stacked, a number where it keeps one (Growing
 ## Anvil), and an active relic (Wild Card) is a button with a once-per-stage cover.
+const BADGE_RING := Color("100b16")   # the anvil panel's background colour (count badge outline)
 
 var id: StringName
 var _flash := 0.0
@@ -94,11 +95,15 @@ func _draw() -> void:
 		elif id == &"growing_anvil":
 			badge = "+%d" % Game.growing_bonus
 		if badge != "":
-			var bs := maxi(12, int(size.y * 0.26))
-			var bw := font.get_string_size(badge, HORIZONTAL_ALIGNMENT_LEFT, -1, Ui.fs(bs)).x + 6
-			var br := Rect2(size.x - bw - 1, size.y - bs - 3, bw, bs + 2)
-			draw_rect(br, Color(0, 0, 0, 0.8))
-			draw_string(font, Vector2(br.position.x + 3, br.end.y - 3), badge, HORIZONTAL_ALIGNMENT_LEFT, -1, Ui.fs(bs), Cfg.GOLD)
+			# (user, 2026-12-16) smaller, no box: Monogram at 2x (32 px, the nearest crisp size to
+			# half), with a 1 art-px outline (2 screen px, 8 directions) in the anvil's background
+			# colour, all on whole pixels.
+			var bfs := 32
+			var bw := font.get_string_size(badge, HORIZONTAL_ALIGNMENT_LEFT, -1, bfs).x
+			var at := Vector2(roundf(size.x - bw - 2), roundf(size.y - 2))
+			for d in [Vector2(-2, -2), Vector2(0, -2), Vector2(2, -2), Vector2(-2, 0), Vector2(2, 0), Vector2(-2, 2), Vector2(0, 2), Vector2(2, 2)]:
+				draw_string(font, at + d, badge, HORIZONTAL_ALIGNMENT_LEFT, -1, bfs, BADGE_RING)
+			draw_string(font, at, badge, HORIZONTAL_ALIGNMENT_LEFT, -1, bfs, Cfg.GOLD)
 		if _is_active():
 			if Game.wild_card_used:
 				# Used this stage: a dark cover until the next stage.

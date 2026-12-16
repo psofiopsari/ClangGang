@@ -179,23 +179,6 @@ func _gui_input(e: InputEvent) -> void:
 		Game.place(index)
 
 
-func _draw_pay(well: Rect2, done: bool) -> void:
-	var pay: int = Game.shelf[index].get("gold", 0)
-	if pay <= 0:
-		return
-	var a := 0.4 if done else 1.0
-	var c := Vector2(well.position.x + 16, well.position.y + 16)
-	# The user's 16 px coin at 1x (true size); else a drawn one.
-	if not Ui.draw_art(self, "coin_icon_16", c - Vector2(6, 6), 1, Color(1, 1, 1, a)):
-		draw_circle(c, 7, Color(Cfg.GOLD, a))
-		draw_circle(c, 4, Color(Cfg.GOLD.darkened(0.35), a))
-	else:
-		c.x += 0
-	var font := get_theme_default_font()
-	draw_string_outline(font, c + Vector2(13, 9), str(pay), HORIZONTAL_ALIGNMENT_LEFT, -1, Ui.fs(17), 4, Color(0, 0, 0, 0.8 * a))
-	draw_string(font, c + Vector2(13, 9), str(pay), HORIZONTAL_ALIGNMENT_LEFT, -1, Ui.fs(17), Color(Cfg.GOLD, a))
-
-
 func _draw() -> void:
 	if index >= Game.shelf.size():
 		return
@@ -261,8 +244,7 @@ func _draw() -> void:
 		for i in 3:
 			var tr := Rect2(col.position.x, y + i * tile, tile, tile).grow(-3)
 			draw_style_box(Ui.style(Color("15141b"), Color("23212c"), 4, 1), tr)
-	# What it pays when filled: a coin and the amount, top left of the well.
-	_draw_pay(well, done)
+	# (user, 2026-12-16) no coin or gold number in the slot: the tooltip shows the pay.
 	if _pristine():
 		var pc := Ui.PRISTINE if not done else Color(Ui.PRISTINE, 0.45)
 		# The user's Pristine icon at 1x (true size), sitting on the top edge; else the old pill.
