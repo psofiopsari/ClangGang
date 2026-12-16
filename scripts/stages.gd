@@ -170,6 +170,9 @@ static func _kind(c: Dictionary) -> String:
 	match c.t:
 		"shape_at", "different_shapes": return "shape"
 		"color_at", "same_color": return "color"
-		"rarity_at": return "rarity"
+		"rarity_at", "rising", "same_rarity": return "rarity"
+		"same_shape", "sandwich": return "shape"
+		"different_colors": return "color"
+		"doubles": return "double"
 		"count": return c.kind
 	return c.t

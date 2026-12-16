@@ -6,7 +6,7 @@ func _init() -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 7
 	var m := Roller.default_mods()
-	var shapes := [0, 0, 0, 0]
+	var shapes := [0, 0, 0, 0, 0, 0]
 	var colors := [0, 0, 0, 0, 0]
 	var rar := [0, 0, 0, 0, 0, 0]
 	var doubles := 0
@@ -38,6 +38,20 @@ func _init() -> void:
 	ok = ok and _check("double on top", ShelfData.matches(w, [{"t": "double", "pos": 0}]))
 	ok = ok and _check("not one colour", not ShelfData.matches(w, [{"t": "same_color"}]))
 	ok = ok and _check("rare in the middle", ShelfData.matches(w, [{"t": "rarity_at", "pos": 1, "min": 2}]))
+	# New kinds (2026-12-16)
+	ok = ok and _check("sandwich", ShelfData.matches(w, [{"t": "sandwich"}]))
+	ok = ok and _check("not mirror (colours differ)", not ShelfData.matches(w, [{"t": "mirror"}]))
+	ok = ok and _check("not rising", not ShelfData.matches(w, [{"t": "rising"}]))
+	ok = ok and _check("3 different colours via rainbow", ShelfData.matches(w, [{"t": "different_colors"}]))
+	ok = ok and _check("exact blue triangle in a double", ShelfData.matches(w, [{"t": "exact", "shape": S.TRIANGLE, "color": C.BLUE}]))
+	ok = ok and _check("no red triangle", not ShelfData.matches(w, [{"t": "exact", "shape": S.TRIANGLE, "color": C.RED}]))
+	ok = ok and _check("rainbow square counts as red square", ShelfData.matches(w, [{"t": "exact", "shape": S.SQUARE, "color": C.RED}]))
+	ok = ok and _check("not 2 doubles", not ShelfData.matches(w, [{"t": "doubles", "n": 2}]))
+	var w2 := [Part.make(S.CIRCLE, C.RED, 0), Part.make(S.CIRCLE, C.BLUE, 1), Part.make(S.CIRCLE, C.RED, 3)]
+	ok = ok and _check("mirror", ShelfData.matches(w2, [{"t": "mirror"}]))
+	ok = ok and _check("rising", ShelfData.matches(w2, [{"t": "rising"}]))
+	ok = ok and _check("one shape", ShelfData.matches(w2, [{"t": "same_shape"}]))
+	ok = ok and _check("not one rarity", not ShelfData.matches(w2, [{"t": "same_rarity"}]))
 	ok = ok and _check("value = 1/sqrt(how rare): %d %d %d" % [dbl.value(), w[1].value(), w[2].value()], dbl.value() == 18 and w[1].value() == 18 and w[2].value() == 1)
 	for d in ShelfData.default_shelf():
 		print("  slot: ", ShelfData.text_of(d))

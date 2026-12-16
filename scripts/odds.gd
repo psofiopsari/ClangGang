@@ -56,7 +56,21 @@ static func signature(p: Part, conds: Array, lucky: bool) -> String:
 					s.append(-1 if p.counts_as_every_shape(j) else p.shapes()[j])
 				s.sort()
 				k.append(s)
-			"double": k.append(p.is_double())
+			"double", "doubles": k.append(p.is_double())
+			"mirror", "sandwich", "same_shape":
+				for s in 4:
+					k.append(p.shape_count(s) > 0)
+				if c.t == "mirror":
+					for col in 4:
+						k.append(p.color_count(col) > 0)
+			"rising", "same_rarity": k.append(p.rarity)
+			"different_colors":
+				var cs: Array = []
+				for x in p.colors():
+					cs.append(x)
+				cs.sort()
+				k.append(cs)
+			"exact": k.append(ShelfData.has_exact(p, c.shape, c.color))
 	if lucky:
 		k.append(p.rarity >= Cfg.Rarity.RARE)
 	return str(k)
@@ -69,13 +83,16 @@ static func slot_odds(conds: Array, m: Dictionary, outcomes: Array = [], stop :=
 		outcomes = part_outcomes(m)
 	var lucky: bool = m.lucky
 	var g := _groups(outcomes, conds, lucky)
-	# Bullseye: the middle part rolls from its own (floored) chances.
-	var gm := g
+	# The middle part is grouped only by what looks at it: "mirror" never does (fewer groups,
+	# so a mirror slot takes well under a second). Bullseye: the middle part rolls from its
+	# own (floored) chances.
+	var mid_conds := conds.filter(func(c: Dictionary) -> bool: return c.t != "mirror")
+	var gm := g if mid_conds.size() == conds.size() else _groups(outcomes, mid_conds, lucky)
 	var mid_floor := int(m.get("mid_floor", -1))
 	if mid_floor > 0:
 		var mm: Dictionary = m.duplicate()
 		mm.rarity = Chances.floored(m.rarity, mid_floor)
-		gm = _groups(part_outcomes(mm), conds, lucky)
+		gm = _groups(part_outcomes(mm), mid_conds, lucky)
 	var plain := 0.0
 	var boosted := 0.0
 	var rw: Array = m.rarity
@@ -85,11 +102,17 @@ static func slot_odds(conds: Array, m: Dictionary, outcomes: Array = [], stop :=
 		plain = _order_free_odds(g, conds, stop)
 		if plain < 0.0:
 			return -1.0
+	# Top/bottom kinds (mirror, sandwich): skip top/bottom pairs that can never fit, before the
+	# middle loop (a mirror slot went from 84 s to a few seconds). Not with the Lucky Anvil,
+	# which can change a part's rarity only.
+	var pair_check := not lucky and conds.any(func(c: Dictionary) -> bool: return c.t in ["mirror", "sandwich"])
 	for a in ([] if fast else g):
 		if stop.is_valid() and stop.call():
 			return -1.0
-		for b in gm:
-			for c in g:
+		for c in g:
+			if pair_check and not _pair_ok(a[0], c[0], conds):
+				continue
+			for b in gm:
 				var q: float = a[1] * b[1] * c[1]
 				var w := [a[0], b[0], c[0]]
 				var hit := ShelfData.matches(w, conds)
@@ -125,11 +148,21 @@ static func slot_odds(conds: Array, m: Dictionary, outcomes: Array = [], stop :=
 	return plain * (every - 1.0) / every + boosted / every
 
 
+## The top/bottom part of the mirror and sandwich conditions (the middle is checked later).
+static func _pair_ok(top: Part, bottom: Part, conds: Array) -> bool:
+	for c: Dictionary in conds:
+		if c.t == "mirror" and not (ShelfData._share_shape(top, bottom) and ShelfData._share_color(top, bottom)):
+			return false
+		if c.t == "sandwich" and not ShelfData._share_shape(top, bottom):
+			return false
+	return true
+
+
 ## True when no condition looks at a position: the order of the three parts doesn't matter.
 static func _order_free(conds: Array) -> bool:
 	for c: Dictionary in conds:
 		match c.t:
-			"same_color", "different_shapes", "count":
+			"same_color", "different_shapes", "count", "same_shape", "same_rarity", "different_colors", "exact", "doubles":
 				pass
 			"double":
 				if int(c.pos) >= 0:

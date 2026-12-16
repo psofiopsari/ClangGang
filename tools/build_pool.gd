@@ -70,6 +70,13 @@ func _singles() -> Array[Dictionary]:
 	out.append({"t": "same_color"})
 	out.append({"t": "different_shapes"})
 	out.append({"t": "double", "pos": -1})
+	# New kinds (user, 2026-12-16).
+	for t in ["mirror", "sandwich", "rising", "same_shape", "same_rarity", "different_colors"]:
+		out.append({"t": t})
+	for s in 4:
+		for c in 5:
+			out.append({"t": "exact", "shape": s, "color": c})
+	out.append({"t": "doubles", "n": 2})
 	return out
 
 
@@ -79,6 +86,8 @@ func _clash(a: Dictionary, b: Dictionary) -> bool:
 		return true
 	if a.t == "count" and b.t == "count" and a.kind == b.kind:
 		return true
-	if a.t == "double" and b.t == "double":
+	if a.t in ["double", "doubles"] and b.t in ["double", "doubles"]:
+		return true
+	if a.t == "exact" and b.t == "exact":
 		return true
 	return false

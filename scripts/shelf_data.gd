@@ -9,6 +9,15 @@ extends RefCounted
 ##   same_color {}                    every part shares one colour (rainbow = any)
 ##   different_shapes {}              one shape per part, all different
 ##   double     {pos}                 a double at pos, or anywhere with pos -1
+## New kinds (user, 2026-12-16: "sky is the limit", more variety):
+##   mirror     {}                    top and bottom share a shape and a colour
+##   sandwich   {}                    top and bottom share a shape, the middle shares none with them
+##   rising     {}                    each part rarer than the one above it
+##   same_shape {}                    every part shares one shape (wild = any)
+##   same_rarity {}                   every part has the same rarity
+##   different_colors {}              one colour per part, all different (rainbow = any)
+##   exact      {shape, color}        one part is that shape in that colour, anywhere
+##   doubles    {n}                   at least n doubles
 ## Text is built from the conditions unless a slot gives "text".
 ## Future: deal a different shelf per run by building another list here.
 
@@ -132,6 +141,22 @@ static func cond_text(c: Dictionary) -> String:
 			return "3 different shapes"
 		"double":
 			return "a double %s" % where(c.pos) if c.pos >= 0 else "a double"
+		"mirror":
+			return "top and bottom the same shape and colour"
+		"sandwich":
+			return "top and bottom one shape, the middle another"
+		"rising":
+			return "each part rarer than the one above"
+		"same_shape":
+			return "all parts one shape"
+		"same_rarity":
+			return "all parts one rarity"
+		"different_colors":
+			return "3 different colours"
+		"exact":
+			return _a("%s %s" % [Cfg.COLOR_NAMES[c.color], Cfg.SHAPE_NAMES[c.shape]])
+		"doubles":
+			return "%d doubles" % c.n
 	return "?"
 
 
@@ -187,6 +212,81 @@ static func cond_ok(w: Array, c: Dictionary) -> bool:
 				if p != null and p.is_double():
 					return true
 			return false
+		"mirror":
+			return _share_shape(w[0], w[2]) and _share_color(w[0], w[2])
+		"sandwich":
+			return _share_shape(w[0], w[2]) and not _share_shape(w[1], w[0]) and not _share_shape(w[1], w[2])
+		"rising":
+			return w[0].rarity < w[1].rarity and w[1].rarity < w[2].rarity
+		"same_shape":
+			for s in 4:
+				if w[0].shape_count(s) > 0 and w[1].shape_count(s) > 0 and w[2].shape_count(s) > 0:
+					return true
+			return false
+		"same_rarity":
+			return w[0].rarity == w[1].rarity and w[1].rarity == w[2].rarity
+		"different_colors":
+			return _distinct_colors(w)
+		"exact":
+			for p: Part in w:
+				if has_exact(p, c.shape, c.color):
+					return true
+			return false
+		"doubles":
+			var n := 0
+			for p: Part in w:
+				if p.is_double():
+					n += 1
+			return n >= c.n
+	return false
+
+
+static func _share_shape(a: Part, b: Part) -> bool:
+	for s in 4:
+		if a.shape_count(s) > 0 and b.shape_count(s) > 0:
+			return true
+	return false
+
+
+static func _share_color(a: Part, b: Part) -> bool:
+	for col in 4:
+		if a.color_count(col) > 0 and b.color_count(col) > 0:
+			return true
+	return false
+
+
+## The part has that shape in that colour (a double's halves each count; the wild shape is
+## every shape, a rainbow half every colour, and a rainbow is asked for as rainbow).
+static func has_exact(p: Part, s: int, col: int) -> bool:
+	var sh := p.shapes()
+	var cl := p.colors()
+	for k in sh.size():
+		var shape_ok := sh[k] == s or p.counts_as_every_shape(k)
+		var col_ok := cl[k] == col or (cl[k] == Cfg.Col.RAINBOW and col != Cfg.Col.RAINBOW)
+		if shape_ok and col_ok:
+			return true
+	return false
+
+
+## One colour picked per part, all different (a double offers either colour; rainbow any).
+static func _distinct_colors(w: Array) -> bool:
+	var options: Array = []
+	for p: Part in w:
+		var o: Array[int] = []
+		for x in p.colors():
+			if x == Cfg.Col.RAINBOW:
+				o.assign([0, 1, 2, 3])
+				break
+			if not o.has(x):
+				o.append(x)
+		options.append(o)
+	for a in options[0]:
+		for b in options[1]:
+			if b == a:
+				continue
+			for c in options[2]:
+				if c != a and c != b:
+					return true
 	return false
 
 
