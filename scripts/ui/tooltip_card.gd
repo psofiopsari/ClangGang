@@ -54,7 +54,7 @@ func _fill(spec: Dictionary) -> void:
 			h.add_theme_constant_override("separation", 10)
 			var key := _label(k[0], 14, Cfg.TEXT)
 			var kb := PanelContainer.new()
-			kb.add_theme_stylebox_override("panel", Main.box(Color("23232c"), Color("3d3d4a"), 1, 4))
+			kb.add_theme_stylebox_override("panel", Ui.frame_style(14))
 			kb.add_child(key)
 			h.add_child(kb)
 			h.add_child(_label(k[1], 16, SUB))

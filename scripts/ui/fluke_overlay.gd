@@ -81,7 +81,7 @@ func _show(item: Dictionary) -> void:
 			tier = 2
 		if odds < Cfg.HALL_BANNER:
 			tier = 3
-		_card.add_theme_stylebox_override("panel", Ui.style(Ui.PANEL_FILL, gold, 16, 3, 30))
+		_card.add_theme_stylebox_override("panel", Ui.frame_style(30))
 		_add(Main.label("Hall of Fame forge!" if tier < 3 else "A legendary fluke!", 44, gold))
 		_totem(item.totem)
 		_add(Main.label("That was a one in %s forge!" % Game.one_in(odds), 30, Cfg.TEXT))
@@ -109,7 +109,7 @@ func _show(item: Dictionary) -> void:
 	else:
 		var combo: Dictionary = item.combo
 		_banner.text = ""
-		_card.add_theme_stylebox_override("panel", Ui.style(Ui.PANEL_FILL, Cfg.GOOD, 16, 3, 30))
+		_card.add_theme_stylebox_override("panel", Ui.frame_style(30))
 		_add(Main.label("New in your album!", 40, Cfg.GOOD))
 		_add(Main.label(combo.name, 34, gold))
 		_totem(item.totem)

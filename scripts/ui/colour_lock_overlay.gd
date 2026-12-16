@@ -16,7 +16,7 @@ func _init() -> void:
 	var card := Panel.new()
 	card.size = Vector2(620, 300)
 	card.position = (size - card.size) * 0.5
-	card.add_theme_stylebox_override("panel", Ui.style(Ui.PANEL_FILL, Cfg.TIER_COLORS[Cfg.Tier.RARE].darkened(0.3), 16, 2, 30))
+	card.add_theme_stylebox_override("panel", Ui.frame_style(30))
 	add_child(card)
 	var v := VBoxContainer.new()
 	v.alignment = BoxContainer.ALIGNMENT_CENTER

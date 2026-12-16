@@ -22,7 +22,7 @@ func _init() -> void:
 	_card.size = Vector2(620, 430)
 	_card.position = (size - _card.size) * 0.5
 	_card.pivot_offset = _card.size * 0.5
-	var st := Ui.style(Ui.PANEL_FILL, Cfg.GOLD.darkened(0.3), 16, 2, 30)
+	var st := Ui.frame_style(30)
 	_card.add_theme_stylebox_override("panel", st)
 	add_child(_card)
 	var v := VBoxContainer.new()

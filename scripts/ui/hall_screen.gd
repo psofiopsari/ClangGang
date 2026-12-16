@@ -20,7 +20,7 @@ func _init() -> void:
 	var card := Panel.new()
 	card.size = Vector2(1700, 960)
 	card.position = (size - card.size) * 0.5
-	card.add_theme_stylebox_override("panel", Ui.style(Ui.PANEL_FILL, Cfg.GOLD.darkened(0.3), 16, 2, 30))
+	card.add_theme_stylebox_override("panel", Ui.frame_style(30))
 	add_child(card)
 	var title := Main.label("Hall of Fame", 44, Cfg.GOLD)
 	title.position = Vector2(40, 22)
