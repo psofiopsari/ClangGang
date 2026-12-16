@@ -326,7 +326,7 @@ func _relics() -> void:
 			_check("%s has a text" % r.name, false)
 	print("  relics: %d in the shop, %d disabled" % [Cfg.RELICS.size(), Cfg.RELICS_DISABLED.size()])
 	_check("33 relics", Cfg.RELICS.size() == 33)
-	_check("renamed: Nyx, Cash Register", Cfg.relic(&"lucky_anvil").name == "Nyx" and Cfg.relic(&"coin_magnet").name == "Cash Register")
+	_check("renamed: Nyx, Piggy Bank", Cfg.relic(&"lucky_anvil").name == "Nyx" and Cfg.relic(&"coin_magnet").name == "Piggy Bank")
 	_check("apple text: 'Circle +3%%.' (%s)" % Cfg.relic_text(&"apple"), Cfg.relic_text(&"apple") == "Circle +3%.")
 	var b0: Dictionary = Roller.default_mods()
 	G.gain_relic(&"pizza_slice")
@@ -426,7 +426,7 @@ func _relics() -> void:
 	G.charges = 0
 	G.gold = 50
 	_check("shoebox: free again on the next forge", G.bench_to_anvil(0, 2) and G.gold == 50)
-	# Sales: Cash Register, Toolbox, Basil.
+	# Sales: Piggy Bank, Toolbox, Basil.
 	G.new_run(32)
 	G.gain_relic(&"coin_magnet")
 	G.gain_relic(&"coin_magnet")

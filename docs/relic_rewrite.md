@@ -12,7 +12,7 @@ it changes ("+1% Uncommon"). No explaining where the chance comes from.
 |---|---|---|---|---|---|---|---|
 | 1 | Lucky Anvil | Nyx | Common | Stacks | Rare chance +3%. | As the handoff. | Built |
 | 2 | Quick Strike | Instant Coffee | Common | Stacks | Strikes recharge 10% faster. | As the handoff. | Built |
-| 3 | Coin Magnet | Cash Register | Common | Stacks | +2 gold on every sale. | As the handoff. | Built |
+| 3 | Coin Magnet | Piggy Bank | Common | Stacks | +2 gold on every sale. | As the handoff. | Built |
 | 4 | Spark Plug | Coupon | Common | Stacks | Strikes cost 2 gold less. | As the handoff. | Built |
 | 5 | Lucky Tin | Shoebox | Common | Unique | Your first bench move each forge is free. | User 2026-12-15: once per forge (was every move, endless free reordering). | Built |
 | 6 | Steady Hands | Free Sample | Uncommon | Unique | First strike on each new totem is free. | As the handoff. | Built |

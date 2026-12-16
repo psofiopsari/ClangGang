@@ -103,7 +103,7 @@ const QUICK_STRIKE_MULT := 0.9              # (old Instant Coffee: faster refill
 const INSTANT_COFFEE_STRIKES := 1           # Instant Coffee: free strikes on each new totem, per copy
 const FREE_SAMPLE_CHANCE := 0.20            # Free Sample: per copy (added, at most 100%)
 const CHILI_STRIKES := 2                    # Chili Pepper: extra free strikes on the next totem
-const COIN_MAGNET_GOLD := 2                 # Cash Register
+const COIN_MAGNET_GOLD := 2                 # Piggy Bank
 const COUPON_OFF := 2                       # Coupon: a paid strike costs 2 less per copy (at least 1)
 const POCKET_FURNACE_CHANCE := 0.10         # Gold Tooth: +10% per copy (added)
 const TWIN_SEEDS_POINTS := 0.01             # Walkie Talkie: double +1% per copy (was 0.5)
@@ -139,7 +139,7 @@ const WILD_CARD_BREAKS_STRAIGHT := true     # (flag) a Wild Card part is no long
 const RELICS: Array[Dictionary] = [
 	{"id": &"lucky_anvil", "name": "Nyx", "tier": Tier.COMMON, "stack": true, "trigger": &"passive", "odds": true},
 	{"id": &"quick_strike", "name": "Instant Coffee", "tier": Tier.RARE, "stack": true, "trigger": &"passive"},
-	{"id": &"coin_magnet", "name": "Cash Register", "tier": Tier.COMMON, "stack": true, "trigger": &"passive"},
+	{"id": &"coin_magnet", "name": "Piggy Bank", "tier": Tier.COMMON, "stack": true, "trigger": &"passive"},
 	{"id": &"spark_plug", "name": "Coupon", "tier": Tier.COMMON, "stack": true, "trigger": &"passive"},
 	{"id": &"lucky_tin", "name": "Shoebox", "tier": Tier.COMMON, "stack": false, "trigger": &"passive"},
 	{"id": &"apple", "name": "Apple", "tier": Tier.COMMON, "stack": true, "trigger": &"passive", "odds": true, "shape_up": Shape.CIRCLE},
