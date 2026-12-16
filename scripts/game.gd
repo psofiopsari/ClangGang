@@ -70,7 +70,7 @@ var timing := false
 
 var anvil: Array = []            # [] = nothing on the anvil, else 3 entries (Part or null)
 var anvil_struck := false       # a strike or bench move touched this totem (not a straight forge)
-var shoebox_used := false      # Shoebox: this totem's free bench move is spent (user, 2026-12-15)
+var shoebox_used := false      # High Heel: this totem's free bench move is spent (user, 2026-12-15)
 var paid_strikes := 0           # gold strikes on this totem (each one costs more); 0 after a forge
 var cooldown_left := 0.0
 var charges := 0
@@ -730,7 +730,7 @@ func out_of_forges() -> bool:
 
 
 ## Out of forges with nothing left that could make the totem fit: no free strike, not
-## enough gold for a paid one, no potion on the bench and no free Shoebox swap.
+## enough gold for a paid one, no potion on the bench and no free High Heel swap.
 func stuck() -> bool:
 	if not out_of_forges() or lost or is_won or stage_done or shop_is_open or pitch_pending:
 		return false
@@ -1069,7 +1069,7 @@ func anvil_to_bench(pos: int, b: int) -> bool:
 		Sfx.denied()
 		denied.emit("A potion is in that slot", "bench:%d" % b)
 		return false
-	# Moving a part to the bench is a strike. Shoebox: free when nothing comes back
+	# Moving a part to the bench is a strike. High Heel: free when nothing comes back
 	# (a swap brings a bench part onto the totem, which stays paid; Cfg.SHOEBOX_BACK_FREE).
 	if _shoebox_free() and (bench[b] == null or Cfg.SHOEBOX_BACK_FREE):
 		shoebox_used = true
@@ -1111,7 +1111,7 @@ func anvil_swap(a: int, b: int) -> bool:
 func bench_to_anvil(b: int, pos: int) -> bool:
 	if not has_totem() or not (bench[b] is Part) or shop_is_open:
 		return false
-	# Moving a part from the bench onto the totem is a strike. Shoebox: free when it is a
+	# Moving a part from the bench onto the totem is a strike. High Heel: free when it is a
 	# swap (a totem part goes to the bench), with Cfg.SHOEBOX_BACK_FREE.
 	if _shoebox_free() and Cfg.SHOEBOX_BACK_FREE and anvil[pos] != null:
 		shoebox_used = true
@@ -1402,7 +1402,7 @@ func load_runs() -> Array:
 	return data if data is Array else []
 
 
-## Shoebox: the first bench move of each totem is free (user, 2026-12-15: it was every
+## High Heel: the first bench move of each totem is free (user, 2026-12-15: it was every
 ## move, so parts could be shuffled through the bench forever).
 func _shoebox_free() -> bool:
 	return has_relic(&"lucky_tin") and not shoebox_used

@@ -123,7 +123,7 @@ const DEEP_BENCH_MAX := 2                   # Traffic Cone: max copies (bench 1 
 const MIRROR_ANVIL_CHANCE := 0.20           # Matchbox: the bottom part copies the top part
 const GROWING_ANVIL_START := 1              # Basil
 const BATTERIES_FORGES := 3                 # Batteries: per copy, every stage
-const SHOEBOX_BACK_FREE := true             # (user, 2026-12-14) Shoebox: a swap with a full bench slot is free too
+const SHOEBOX_BACK_FREE := true             # (user, 2026-12-14) High Heel: a swap with a full bench slot is free too
 # Old relics' numbers (disabled, kept so they can be restored).
 const LUCKY_ANVIL_SPLIT := [0.25, 0.35, 0.25, 0.1, 0.05]
 const SPARK_PLUG_CHARGES := 1
@@ -141,7 +141,7 @@ const RELICS: Array[Dictionary] = [
 	{"id": &"quick_strike", "name": "Instant Coffee", "tier": Tier.RARE, "stack": true, "trigger": &"passive"},
 	{"id": &"coin_magnet", "name": "Piggy Bank", "tier": Tier.COMMON, "stack": true, "trigger": &"passive"},
 	{"id": &"spark_plug", "name": "Coupon", "tier": Tier.COMMON, "stack": true, "trigger": &"passive"},
-	{"id": &"lucky_tin", "name": "Shoebox", "tier": Tier.COMMON, "stack": false, "trigger": &"passive"},
+	{"id": &"lucky_tin", "name": "High Heel", "tier": Tier.COMMON, "stack": false, "trigger": &"passive"},
 	{"id": &"apple", "name": "Apple", "tier": Tier.COMMON, "stack": true, "trigger": &"passive", "odds": true, "shape_up": Shape.CIRCLE},
 	{"id": &"sticky_note", "name": "Sticky Note", "tier": Tier.COMMON, "stack": true, "trigger": &"passive", "odds": true, "shape_up": Shape.SQUARE},
 	{"id": &"pizza_slice", "name": "Pizza Slice", "tier": Tier.COMMON, "stack": true, "trigger": &"passive", "odds": true, "shape_up": Shape.TRIANGLE},

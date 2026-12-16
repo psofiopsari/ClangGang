@@ -411,7 +411,7 @@ func _relics() -> void:
 	for k in 5:
 		G.gain_relic(&"spark_plug")
 	_check("coupon never below 1", G.gold_strike_cost() == 1)
-	# Shoebox: moving a part to an empty bench slot is free.
+	# High Heel: moving a part to an empty bench slot is free.
 	G.new_run(37)
 	G.gain_relic(&"lucky_tin")
 	G.set_shelf([{"conds": [{"t": "shape_at", "pos": 0, "shape": S.STAR}]}])
