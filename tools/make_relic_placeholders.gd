@@ -3,25 +3,42 @@ extends SceneTree
 ## 32x32 art/relics/<name>.png for relics without art, a few flat shapes and a dark
 ## 1 px outline. Never overwrites a file, so the user's art always wins: delete a
 ## placeholder and drop the real art in its place.
-## Run: --headless --path . -s res://tools/make_relic_placeholders.gd
+## Run: --headless --path . -s res://tools/make_relic_placeholders.gd [-- --simple]
 
 const OUT := Color("1a1020")
 var img: Image
 
 
 func _init() -> void:
+	# --simple: simple-style versions of relics that already have the user's art, written to
+	# art/relics_simple/ (ignored by the game) for the user to compare or copy over.
+	var simple := "--simple" in OS.get_cmdline_user_args()
+	var table: Dictionary = SIMPLE if simple else DRAW
+	var dir := "res://art/relics_simple" if simple else "res://art/relics"
+	if simple:
+		DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(dir))
+		var gi := FileAccess.open(dir + "/.gdignore", FileAccess.WRITE)
+		gi.close()
 	var made := []
-	for name in DRAW.keys():
-		var path := "res://art/relics/%s.png" % name
+	for name in table.keys():
+		var path := "%s/%s.png" % [dir, name]
 		if FileAccess.file_exists(path):
 			continue
 		img = Image.create(32, 32, false, Image.FORMAT_RGBA8)
-		call(DRAW[name])
+		call(table[name])
 		_outline()
 		img.save_png(ProjectSettings.globalize_path(path))
 		made.append(name)
 	print("made: ", made)
 	quit()
+
+
+const SIMPLE := {
+	"nyx": "nyx", "instant_coffee": "coffee", "piggy_bank": "piggy", "coupon": "coupon",
+	"high_heel": "heel", "twin_yolk": "yolk", "chameleon": "chameleon", "ink_bottle": "ink",
+	"red_crayon": "crayon_red", "blue_crayon": "crayon_blue", "green_crayon": "crayon_green",
+	"yellow_crayon": "crayon_yellow", "ketchup": "ketchup", "matchbox": "matchbox", "basil": "basil",
+}
 
 
 const DRAW := {
@@ -203,3 +220,123 @@ func battery() -> void:
 	rect(8, 7, 16, 9, Color("e8b830"))
 	rect(15, 20, 2, 6, Color("f2f2ea"))
 	rect(13, 22, 6, 2, Color("f2f2ea"))
+
+
+# --- simple versions of relics with the user's art (--simple) ------------------
+
+func nyx() -> void:
+	var grey := Color("8a8a96")
+	poly(PackedVector2Array([Vector2(5, 4), Vector2(13, 11), Vector2(6, 15)]), grey)
+	poly(PackedVector2Array([Vector2(27, 4), Vector2(19, 11), Vector2(26, 15)]), grey)
+	poly(PackedVector2Array([Vector2(7, 7), Vector2(11, 11), Vector2(8, 13)]), Color("e89ab0"))
+	poly(PackedVector2Array([Vector2(25, 7), Vector2(21, 11), Vector2(24, 13)]), Color("e89ab0"))
+	ellipse(16, 18, 12, 10, grey)
+	ellipse(11, 17, 3, 3, Color("f0d040"))
+	ellipse(21, 17, 3, 3, Color("f0d040"))
+	rect(10, 15, 2, 5, Color("1a1020"))
+	rect(20, 15, 2, 5, Color("1a1020"))
+	poly(PackedVector2Array([Vector2(14, 22), Vector2(18, 22), Vector2(16, 24)]), Color("e89ab0"))
+	for y in [21, 24]:
+		line(Vector2(3, y), Vector2(9, 23), 1.0, Color("d0d0d8"))
+		line(Vector2(29, y), Vector2(23, 23), 1.0, Color("d0d0d8"))
+
+func coffee() -> void:
+	rect(6, 11, 16, 17, Color("8aa0b0"))
+	circle(24, 19, 5, Color("8aa0b0"))
+	circle(24, 19, 2.5, Color(0, 0, 0, 0))
+	rect(7, 12, 14, 3, Color("6b4226"))
+	for x in [10, 16]:
+		line(Vector2(x, 9), Vector2(x + 2, 3), 1.5, Color("d8d8e0"))
+
+func piggy() -> void:
+	var pink := Color("f08cb8")
+	ellipse(15, 19, 11, 8, pink)
+	poly(PackedVector2Array([Vector2(7, 9), Vector2(12, 13), Vector2(7, 14)]), pink)
+	ellipse(26, 19, 3, 4, Color("d0609a"))
+	rect(8, 25, 3, 4, pink)
+	rect(19, 25, 3, 4, pink)
+	rect(12, 11, 6, 1, Color("8a3060"))
+	circle(15, 7, 3.5, Color("f0c040"))
+	rect(9, 16, 2, 2, Color("1a1020"))
+
+func coupon() -> void:
+	rect(4, 9, 24, 14, Color("6cbf7a"))
+	circle(4, 16, 2.5, Color(0, 0, 0, 0))
+	circle(28, 16, 2.5, Color(0, 0, 0, 0))
+	for y in range(10, 23, 3):
+		rect(19, y, 1, 2, Color("3e7a4a"))
+	circle(11, 14, 1.5, Color("1f4a28"))
+	circle(15, 19, 1.5, Color("1f4a28"))
+	line(Vector2(15, 12), Vector2(11, 21), 1.0, Color("1f4a28"))
+
+func heel() -> void:
+	var purple := Color("7a3cc8")
+	poly(PackedVector2Array([Vector2(4, 10), Vector2(10, 10), Vector2(16, 18), Vector2(26, 20), Vector2(30, 24), Vector2(23, 25), Vector2(13, 22), Vector2(8, 17), Vector2(4, 17)]), purple)
+	rect(4, 17, 3, 12, Color("4a2080"))
+	rect(9, 13, 2, 3, Color("b080f0"))
+
+func yolk() -> void:
+	ellipse(16, 16, 13, 10, Color("f6f2e6"))
+	ellipse(9, 22, 5, 4, Color("f6f2e6"))
+	circle(11, 14, 4, Color("f0a820"))
+	circle(21, 18, 4, Color("f0a820"))
+	rect(10, 12, 1, 1, Color("fff0a8"))
+	rect(20, 16, 1, 1, Color("fff0a8"))
+
+func chameleon() -> void:
+	var bands := [Color("e04848"), Color("f0c040"), Color("4caf50"), Color("4a7ae0")]
+	ellipse(15, 17, 11, 7, bands[2])
+	for k in 4:
+		rect(6 + k * 5, 11, 3, 13, bands[k])
+	circle(26, 15, 5, bands[2])
+	circle(27, 14, 2.5, Color("f6f2e6"))
+	rect(27, 14, 1, 1, Color("1a1020"))
+	circle(6, 25, 4, bands[3])
+	circle(6, 25, 2, Color(0, 0, 0, 0))
+
+func ink() -> void:
+	rect(12, 3, 8, 5, Color("4a5a9a"))
+	ellipse(16, 20, 11, 9, Color("2c2c58"))
+	rect(13, 8, 6, 4, Color("2c2c58"))
+	rect(8, 19, 16, 6, Color("1a1a38"))
+	rect(9, 15, 2, 3, Color("9a9ac8"))
+
+func _crayon(col: Color) -> void:
+	line(Vector2(5, 27), Vector2(22, 10), 7.0, col)
+	poly(PackedVector2Array([Vector2(19, 8), Vector2(24, 13), Vector2(29, 3)]), col)
+	line(Vector2(9, 23), Vector2(18, 14), 7.5, col.darkened(0.35))
+	line(Vector2(12, 20), Vector2(15, 17), 7.5, col)
+
+func crayon_red() -> void:
+	_crayon(Color("d6282a"))
+
+func crayon_blue() -> void:
+	_crayon(Color("2a6ae0"))
+
+func crayon_green() -> void:
+	_crayon(Color("2eaa3a"))
+
+func crayon_yellow() -> void:
+	_crayon(Color("e0c020"))
+
+func ketchup() -> void:
+	rect(13, 2, 6, 4, Color("f6f2e6"))
+	rect(10, 6, 12, 4, Color("f6f2e6"))
+	ellipse(16, 19, 9, 11, Color("d6282a"))
+	rect(10, 15, 12, 7, Color("f0c040"))
+	rect(14, 17, 4, 3, Color("d6282a"))
+
+func matchbox() -> void:
+	line(Vector2(18, 14), Vector2(27, 4), 2.0, Color("e8c890"))
+	circle(27, 4, 2.5, Color("d6282a"))
+	rect(4, 13, 24, 15, Color("6a3a8a"))
+	rect(4, 13, 24, 3, Color("4a2060"))
+	rect(8, 19, 16, 5, Color("c8a060"))
+
+func basil() -> void:
+	poly(PackedVector2Array([Vector2(7, 18), Vector2(25, 18), Vector2(22, 29), Vector2(10, 29)]), Color("a0582a"))
+	rect(6, 17, 20, 3, Color("c07040"))
+	rect(15, 9, 2, 9, Color("3e8e40"))
+	ellipse(10, 9, 5, 3, Color("4caf50"))
+	ellipse(22, 9, 5, 3, Color("4caf50"))
+	ellipse(16, 5, 3, 4, Color("4caf50"))
