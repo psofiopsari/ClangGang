@@ -2,7 +2,7 @@ class_name TooltipCard
 extends VBoxContainer
 ## A designed tooltip (user, 2026-12-16: no lines, grouped, minimal): the name, a small tag
 ## line, then groups of text split by space only. The name has its own size (TITLE); the rest
-## uses two: BIG (main text) and SMALL, dimmed (secondary: tags, notes, breakdowns, controls).
+## uses BIG for main text; secondary text (tags, notes, breakdowns, controls) is the same size, darker.
 ##
 ## spec = {
 ##   title, color, tag, tag_color,
@@ -16,8 +16,8 @@ const WIDTH := 360.0
 const SUB := Color("7d7a88")
 const TITLE := 48      # Monogram at 3x: the name (its own size)
 const BIG := 32        # Monogram at 2x: the main text
-const SMALL := 16      # Monogram at 1x: secondary text
-const DIM := 0.6       # secondary text opacity
+const SMALL := 32      # (user, 2026-12-16: 16 was too small) secondary text, same size as the main text
+const DIM := Color(0.55, 0.55, 0.55)   # secondary text: the same colours, darker (grey becomes darker grey)
 const GROUP_GAP := 14  # space between groups (no divider lines)
 
 
@@ -61,7 +61,7 @@ func _fill(spec: Dictionary) -> void:
 			kb.add_child(_label(k[0], SMALL, Cfg.TEXT))
 			h.add_child(kb)
 			var act := _label(k[1], SMALL, Cfg.TEXT)
-			act.modulate.a = DIM
+			act.modulate = DIM
 			act.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 			h.add_child(act)
 			add_child(h)
@@ -78,7 +78,7 @@ func _text(t: String, px: int, col: Color, minor := false) -> RichTextLabel:
 	var l := Words.label(t, 0, col, WIDTH)
 	l.add_theme_font_size_override("normal_font_size", px)
 	if minor:
-		l.modulate.a = DIM
+		l.modulate = DIM
 	return l
 
 
@@ -94,7 +94,7 @@ func _row(left: String, right: String, right_col: Color, px: int, left_col: Colo
 	r.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	h.add_child(r)
 	if minor:
-		m.modulate.a = DIM
+		m.modulate = DIM
 	return m
 
 
