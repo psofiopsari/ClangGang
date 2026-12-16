@@ -1,19 +1,24 @@
 class_name TooltipCard
 extends VBoxContainer
-## A designed tooltip: coloured accent line, title, a small tag line, sections split
-## by thin dividers, aligned label / value rows, and muted controls at the bottom.
+## A designed tooltip (user, 2026-12-16: no lines, grouped, minimal): the name, a small tag
+## line, then groups of text split by space only. The name has its own size (TITLE); the rest
+## uses two: BIG (main text) and SMALL, dimmed (secondary: tags, notes, breakdowns, controls).
 ##
 ## spec = {
 ##   title, color, tag, tag_color,
-##   sections: [[item, ...], ...]   item = {row: [left, right, right_color]}
-##                                         {sub: [left, right]}          (small, indented, muted)
-##                                         {text: "...", color: c}       (wrapped paragraph)
+##   sections: [[item, ...], ...]   item = {row: [left, right, right_color]}  (main; SUB colour = secondary)
+##                                         {sub: [left, right]}          (secondary, indented)
+##                                         {text: "...", color: c}       (paragraph; SUB colour = secondary)
 ##   controls: [[key, action], ...]  e.g. ["Click", "Strike - free"]
 ## }
 
 const WIDTH := 360.0
-const DIVIDER := Color("2a2a36")
 const SUB := Color("7d7a88")
+const TITLE := 48      # Monogram at 3x: the name (its own size)
+const BIG := 32        # Monogram at 2x: the main text
+const SMALL := 16      # Monogram at 1x: secondary text
+const DIM := 0.6       # secondary text opacity
+const GROUP_GAP := 14  # space between groups (no divider lines)
 
 
 static func build(spec: Dictionary) -> Control:
@@ -24,40 +29,41 @@ static func build(spec: Dictionary) -> Control:
 
 func _fill(spec: Dictionary) -> void:
 	custom_minimum_size = Vector2(WIDTH, 0)
-	add_theme_constant_override("separation", 6)
-	var accent := ColorRect.new()
-	accent.color = spec.get("color", Cfg.TEXT)
-	accent.custom_minimum_size = Vector2(WIDTH, 3)
-	add_child(accent)
-	_gap(2)
-	add_child(Words.label(spec.get("title", ""), 24, spec.get("color", Cfg.TEXT), WIDTH))
+	add_theme_constant_override("separation", 4)
+	add_child(_text(spec.get("title", ""), TITLE, spec.get("color", Cfg.TEXT)))
 	if spec.has("tag"):
-		add_child(Words.label(String(spec.tag).to_upper(), 14, spec.get("tag_color", SUB), WIDTH))
+		add_child(_text(String(spec.tag).to_upper(), SMALL, spec.get("tag_color", SUB), true))
 	for section: Array in spec.get("sections", []):
 		if section.is_empty():
 			continue
-		_divider()
+		_gap(GROUP_GAP)
 		for item: Dictionary in section:
 			if item.has("row"):
-				add_child(_row(item.row[0], item.row[1], item.row[2] if item.row.size() > 2 else Cfg.TEXT, 18, Cfg.TEXT))
+				var rc: Color = item.row[2] if item.row.size() > 2 else Cfg.TEXT
+				var minor := rc == SUB
+				add_child(_row(item.row[0], item.row[1], rc, SMALL if minor else BIG, SUB if minor else Cfg.TEXT, minor))
 			elif item.has("sub"):
-				var r := _row(item.sub[0], item.sub[1], SUB, 15, SUB)
+				var r := _row(item.sub[0], item.sub[1], Cfg.TEXT, SMALL, Cfg.TEXT, true)
 				r.add_theme_constant_override("margin_left", 14)
 				add_child(r)
 			elif item.has("text"):
-				add_child(Words.label(item.text, 17, item.get("color", Cfg.TEXT), WIDTH))
+				var col: Color = item.get("color", Cfg.TEXT)
+				var minor := col == SUB
+				add_child(_text(item.text, SMALL if minor else BIG, Cfg.TEXT if minor else col, minor))
 	var controls: Array = spec.get("controls", [])
 	if not controls.is_empty():
-		_divider()
+		_gap(GROUP_GAP)
 		for k: Array in controls:
 			var h := HBoxContainer.new()
 			h.add_theme_constant_override("separation", 10)
-			var key := _label(k[0], 14, Cfg.TEXT)
 			var kb := PanelContainer.new()
 			kb.add_theme_stylebox_override("panel", Ui.frame_style(14))
-			kb.add_child(key)
+			kb.add_child(_label(k[0], SMALL, Cfg.TEXT))
 			h.add_child(kb)
-			h.add_child(_label(k[1], 16, SUB))
+			var act := _label(k[1], SMALL, Cfg.TEXT)
+			act.modulate.a = DIM
+			act.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+			h.add_child(act)
 			add_child(h)
 
 
@@ -67,32 +73,35 @@ func _gap(px: int) -> void:
 	add_child(g)
 
 
-func _divider() -> void:
-	_gap(2)
-	var d := ColorRect.new()
-	d.color = DIVIDER
-	d.custom_minimum_size = Vector2(WIDTH, 1)
-	add_child(d)
-	_gap(2)
+## A wrapped paragraph at an exact pixel size (keywords keep their colours); dimmed if minor.
+func _text(t: String, px: int, col: Color, minor := false) -> RichTextLabel:
+	var l := Words.label(t, 0, col, WIDTH)
+	l.add_theme_font_size_override("normal_font_size", px)
+	if minor:
+		l.modulate.a = DIM
+	return l
 
 
-func _row(left: String, right: String, right_col: Color, fs: int, left_col: Color) -> MarginContainer:
+func _row(left: String, right: String, right_col: Color, px: int, left_col: Color, minor := false) -> MarginContainer:
 	var m := MarginContainer.new()
 	var h := HBoxContainer.new()
 	m.add_child(h)
-	var l := Words.label(left, fs, left_col)
+	var l := Words.label(left, 0, left_col)
+	l.add_theme_font_size_override("normal_font_size", px)
 	l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	h.add_child(l)
-	var r := _label(right, fs, right_col)
+	var r := _label(right, px, right_col)
 	r.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	h.add_child(r)
+	if minor:
+		m.modulate.a = DIM
 	return m
 
 
-static func _label(t: String, fs: int, col: Color) -> Label:
+static func _label(t: String, px: int, col: Color) -> Label:
 	var l := Label.new()
 	l.text = t
-	l.add_theme_font_size_override("font_size", Ui.fs(fs))
+	l.add_theme_font_size_override("font_size", px)
 	l.add_theme_color_override("font_color", col)
 	return l
 
