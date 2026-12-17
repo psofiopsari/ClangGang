@@ -7,7 +7,11 @@ extends Control
 
 enum Mode { NONE, WAVE, SHAKE, GLOW }
 
-var text := ""
+var text := "":
+	set(v):
+		if v != text:
+			text = v
+			queue_redraw()   # also clears the last frame when the text goes away
 var mode := Mode.NONE
 var font_size := 16
 var color := Color.WHITE
