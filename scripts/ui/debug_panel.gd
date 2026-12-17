@@ -54,6 +54,21 @@ func _init() -> void:
 			Game.gain_relic(r.id)))
 	v.add_child(relrow)
 
+	# Potions go to the first free bench slot (nothing happens when the bench is full).
+	var potrow := HBoxContainer.new()
+	potrow.add_child(Main.label("Potion", 18, Cfg.TEXT))
+	var pnames: Array = []
+	for p in Cfg.POTIONS:
+		pnames.append(p.name)
+	var potion_pick := _opt(pnames, 0)
+	potrow.add_child(potion_pick)
+	potrow.add_child(_btn("Give it", func() -> void:
+		Game._give_potion(Cfg.POTIONS[potion_pick.selected].id)
+		Game.changed.emit()))
+	potrow.add_child(_btn("+1 bench slot", func() -> void:
+		Game.gain_relic(&"deep_bench")))
+	v.add_child(potrow)
+
 	v.add_child(Main.label("Forge a chosen totem (top, middle, bottom)", 18, Cfg.TEXT))
 	for i in 3:
 		var h := HBoxContainer.new()
