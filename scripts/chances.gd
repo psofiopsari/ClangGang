@@ -26,6 +26,8 @@ static func base() -> Dictionary:
 		"mirror": 0.0,     # Matchbox: chance the bottom part copies the top (forges only)
 		"mid_floor": -1,   # Bullseye: the middle part rolls at least this rarity (forges only)
 		"truth": false,    # Triangle Truth: red triangles count as every shape
+		"beach": false,    # Beach Ball: rainbow parts count as every shape
+		"disco": false,    # Disco Ball: circles count as every shape
 	}
 
 
@@ -41,6 +43,8 @@ static func shop() -> Dictionary:
 		"mirror": 0.0,
 		"mid_floor": -1,
 		"truth": false,
+		"beach": false,
+		"disco": false,
 	}
 
 

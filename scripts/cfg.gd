@@ -93,7 +93,7 @@ const RELIC_TIER_WEIGHTS: Array[float] = [55.0, 39.0, 5.0, 1.0]   # per shop rel
 const RELIC_TIER_PRICES: Array[int] = [30, 45, 65, 100]
 # Trigger keywords: the card text starts with one, then a colon. Passive relics have none.
 const TRIGGER_NAMES := {&"forge": "On forge", &"strike": "On strike", &"sell": "On sell",
-	&"fill": "On fill", &"place": "On fill", &"stage": "Per stage", &"active": "Active", &"passive": ""}
+	&"fill": "On fill", &"place": "On fill", &"stage": "", &"active": "Active", &"passive": ""}
 
 # Relic numbers (placeholders). Names are the handoff's; the ids are the old relics'
 # (renamed in place, so saved runs still read): see RELICS below.
@@ -119,7 +119,7 @@ const HOT_HAND_FORGES := 1                  # Chili Pepper: free forges after a 
 const HOT_HAND_COUNTS := true               # (flag) Chili Pepper's free forge still uses the stage limit
 const BULLSEYE_FLOOR := Rarity.RARE         # Bullseye: the middle part's lowest rarity
 const DEEP_BENCH_SLOTS := 1                 # Traffic Cone: per copy
-const DEEP_BENCH_MAX := 2                   # Traffic Cone: max copies (bench 1 + 2 = 3)
+const DEEP_BENCH_MAX := 3                   # Traffic Cone: max copies (bench 1 + 3 = 4, Handoff 2)
 const MIRROR_ANVIL_CHANCE := 0.20           # Matchbox: the bottom part copies the top part
 const GROWING_ANVIL_START := 1              # Basil
 const BATTERIES_FORGES := 3                 # Batteries: per copy, every stage
@@ -165,20 +165,80 @@ const RELICS: Array[Dictionary] = [
 	{"id": &"deep_bench", "name": "Traffic Cone", "tier": Tier.RARE, "stack": true, "max": DEEP_BENCH_MAX, "trigger": &"passive"},
 	{"id": &"triangle_truth", "name": "Ketchup", "tier": Tier.RARE, "stack": false, "trigger": &"passive", "odds": true},
 	{"id": &"mirror_anvil", "name": "Matchbox", "tier": Tier.RARE, "stack": false, "trigger": &"forge", "odds": true},
-	{"id": &"head_start", "name": "Pineapple", "tier": Tier.RARE, "stack": false, "trigger": &"passive"},
+	{"id": &"head_start", "name": "Pineapple", "tier": Tier.RARE, "stack": false, "trigger": &"stage"},
 	{"id": &"growing_anvil", "name": "Basil", "tier": Tier.RARE, "stack": false, "trigger": &"sell"},
 	{"id": &"spare_parts", "name": "Oven Mitt", "tier": Tier.RARE, "stack": false, "trigger": &"sell"},
 	{"id": &"perfect_pitch", "name": "Tuning Fork", "tier": Tier.RARE, "stack": false, "trigger": &"fill"},
 	{"id": &"batteries", "name": "Batteries", "tier": Tier.RARE, "stack": true, "trigger": &"passive"},
+	# Handoff 2 (2026-12-17): 14 new relics. "art": the art file when it isn't the name.
+	{"id": &"paycheck", "name": "Paycheck", "tier": Tier.COMMON, "stack": true, "trigger": &"stage"},
+	{"id": &"metronome", "name": "Metronome", "tier": Tier.COMMON, "stack": false, "trigger": &"passive"},
+	{"id": &"dirty_sock", "name": "Dirty Sock", "tier": Tier.COMMON, "stack": false, "trigger": &"forge", "art": "socks"},
+	{"id": &"parcel", "name": "Parcel", "tier": Tier.UNCOMMON, "stack": true, "trigger": &"stage"},
+	{"id": &"ladybug", "name": "Ladybug", "tier": Tier.RARE, "stack": false, "trigger": &"forge"},
+	{"id": &"trophy", "name": "Trophy", "tier": Tier.RARE, "stack": false, "trigger": &"forge"},
+	{"id": &"beach_ball", "name": "Beach Ball", "tier": Tier.RARE, "stack": false, "trigger": &"passive", "odds": true},
+	{"id": &"umbrella", "name": "Umbrella", "tier": Tier.LEGENDARY, "stack": false, "trigger": &"passive"},
+	{"id": &"disco_ball", "name": "Disco Ball", "tier": Tier.LEGENDARY, "stack": false, "trigger": &"passive", "odds": true},
+	{"id": &"anchor", "name": "Anchor", "tier": Tier.LEGENDARY, "stack": false, "trigger": &"passive"},
+	{"id": &"lollipop", "name": "Lollipop", "tier": Tier.LEGENDARY, "stack": false, "trigger": &"passive"},
+	{"id": &"spellbook", "name": "Spellbook", "tier": Tier.LEGENDARY, "stack": false, "trigger": &"stage"},
+	{"id": &"jackpot", "name": "Jackpot", "tier": Tier.LEGENDARY, "stack": false, "trigger": &"forge"},
+	{"id": &"four_leaf_clover", "name": "Four-Leaf Clover", "tier": Tier.LEGENDARY, "stack": false, "trigger": &"forge", "art": "four_leaf_clover"},
 ]
 
-# Potions (Handoff 2, 7b): one-time actives that live on the bench (one slot each), used
-# by dragging them. "target": anvil_part = dropped onto a part on the anvil.
+# Handoff 2 new relics' numbers (placeholders).
+const PAYCHECK_GOLD := 20                   # Paycheck: per copy, at the start of each stage
+const METRONOME_EVERY := 10                 # Metronome: every Nth forge of the run
+const TROPHY_POTION := &"wish"              # Trophy: the potion it gives
+const UMBRELLA_CAP := 12                    # Umbrella: most forges carried into a stage
+const LADYBUG_SHAPE := Shape.STAR           # Ladybug: all three parts this shape
+const TROPHY_RARITY := Rarity.EPIC          # Trophy: all three parts this rarity or better
+const JACKPOT_DOUBLES := 2                  # Jackpot: this many doubles on the totem
+# Relics that trigger other relics: which relics count as which kind.
+const FORGE_RELICS: Array[StringName] = [&"ink_bottle", &"bullseye", &"mirror_anvil", &"dirty_sock", &"ladybug", &"trophy", &"jackpot", &"four_leaf_clover"]
+const FILL_RELICS: Array[StringName] = [&"growing_anvil", &"hot_hand", &"perfect_pitch"]
+const STAGE_RELICS: Array[StringName] = [&"paycheck", &"parcel", &"head_start", &"spellbook"]
+const SELL_RELICS: Array[StringName] = [&"growing_anvil", &"spare_parts"]
+
+# Potions (Handoff 2, 7b): one-use items that live on the bench (one slot each), used by
+# dragging them onto their target: "part" = a part on the anvil, "anywhere" = the anvil
+# (or double-click), "slot" = a shelf slot. Tiers and shop odds as relics. "price" overrides
+# the tier price; "art": the art file when it isn't the id. Joker keeps the old Wild Card id.
+const POTION_TIER_PRICES: Array[int] = [25, 40, 65, 100]   # placeholders, before SHOP_PRICE_BOOST
+const POTION_TIER_WEIGHTS: Array[float] = [55.0, 39.0, 5.0, 1.0]   # per shop potion (placeholder)
 const POTIONS: Array[Dictionary] = [
-	{"id": &"wild_card", "name": "Wild Card", "price": 25, "target": &"anvil_part"},
+	{"id": &"circle", "name": "Circle", "tier": Tier.COMMON, "target": &"part", "shape": Shape.CIRCLE},
+	{"id": &"square", "name": "Square", "tier": Tier.COMMON, "target": &"part", "shape": Shape.SQUARE},
+	{"id": &"triangle", "name": "Triangle", "tier": Tier.COMMON, "target": &"part", "shape": Shape.TRIANGLE},
+	{"id": &"star", "name": "Star", "tier": Tier.COMMON, "target": &"part", "shape": Shape.STAR},
+	{"id": &"red", "name": "Red", "tier": Tier.COMMON, "target": &"part", "color": Col.RED},
+	{"id": &"blue", "name": "Blue", "tier": Tier.COMMON, "target": &"part", "color": Col.BLUE},
+	{"id": &"green", "name": "Green", "tier": Tier.COMMON, "target": &"part", "color": Col.GREEN},
+	{"id": &"yellow", "name": "Yellow", "tier": Tier.COMMON, "target": &"part", "color": Col.YELLOW},
+	{"id": &"downgrade", "name": "Downgrade", "tier": Tier.COMMON, "target": &"part"},
+	{"id": &"midas", "name": "Midas", "tier": Tier.COMMON, "target": &"anywhere"},
+	{"id": &"echo", "name": "Echo", "tier": Tier.COMMON, "target": &"part"},
+	{"id": &"tint", "name": "Tint", "tier": Tier.COMMON, "target": &"part"},
+	{"id": &"gamble", "name": "Gamble", "tier": Tier.COMMON, "target": &"part"},
+	{"id": &"wild_card", "name": "Joker", "tier": Tier.UNCOMMON, "target": &"part", "shape": Shape.WILD, "art": "joker"},
+	{"id": &"rainbow", "name": "Rainbow", "tier": Tier.UNCOMMON, "target": &"part", "color": Col.RAINBOW},
+	{"id": &"refill", "name": "Refill", "tier": Tier.UNCOMMON, "target": &"anywhere"},
+	{"id": &"booster", "name": "Booster", "tier": Tier.RARE, "target": &"part", "price": 80},
+	{"id": &"mirror", "name": "Mirror", "tier": Tier.RARE, "target": &"part"},
+	{"id": &"soap", "name": "Soap", "tier": Tier.RARE, "target": &"anywhere"},
+	{"id": &"extra_time", "name": "Extra Time", "tier": Tier.RARE, "target": &"anywhere"},
+	{"id": &"double", "name": "Double", "tier": Tier.LEGENDARY, "target": &"part"},
+	{"id": &"wish", "name": "Wish", "tier": Tier.LEGENDARY, "target": &"slot"},
+	{"id": &"mulligan", "name": "Mulligan", "tier": Tier.LEGENDARY, "target": &"slot"},
 ]
 const SHOP_POTIONS := 1
 const POTION_SELL := 5        # (flag) a potion in the bin sells for this flat amount
+const MIDAS_MULT := 2         # Midas: the totem sells for this many times its price
+const GAMBLE_UP := 0.5        # Gamble: the chance it goes up one rarity (else down)
+const EXTRA_TIME_FORGES := 5  # Extra Time: forges added to this stage
+const POTION_BREAKS_PRISTINE_ANYWHERE := true   # (flag) Midas, Refill and Soap's own use count as used on the totem
+const EXTRA_TIME_BREAKS_PRISTINE := false        # (flag) Extra Time is about the stage, not the totem
 
 
 static func potion(id: StringName) -> Dictionary:
@@ -188,10 +248,43 @@ static func potion(id: StringName) -> Dictionary:
 	return {}
 
 
+static func potion_price(p: Dictionary) -> int:
+	return int(p.price) if p.has("price") else POTION_TIER_PRICES[int(p.get("tier", 0))]
+
+
 static func potion_text(id: StringName) -> String:
+	var p := potion(id)
+	if p.has("shape"):
+		return "Drag onto a part: it becomes %s." % ("the wild shape" if p.shape == Shape.WILD else "a " + SHAPE_NAMES[int(p.shape)])
+	if p.has("color"):
+		return "Drag onto a part: it becomes %s." % COLOR_NAMES[int(p.color)]
 	match id:
-		&"wild_card":
-			return "Drag onto a part on the anvil: it becomes the wild shape."
+		&"downgrade":
+			return "Drag onto a part: it goes down one rarity (not below common)."
+		&"midas":
+			return "This totem sells for %s." % ("double" if MIDAS_MULT == 2 else "x%d" % MIDAS_MULT)
+		&"echo":
+			return "Drag onto a part: it takes the shape of the part above it."
+		&"tint":
+			return "Drag onto a part: it takes the colour of the part above it."
+		&"gamble":
+			return "Drag onto a part: %d%% up one rarity, %d%% down one." % [roundi(GAMBLE_UP * 100), roundi((1.0 - GAMBLE_UP) * 100)]
+		&"refill":
+			return "Free strikes on this totem go back to full."
+		&"booster":
+			return "Drag onto a part: it goes up one rarity (max mythic)."
+		&"mirror":
+			return "Drag onto a part: it copies the part above it."
+		&"soap":
+			return "This totem counts as pristine again."
+		&"extra_time":
+			return "+%d forges this stage." % EXTRA_TIME_FORGES
+		&"double":
+			return "Drag onto a part: it gains a random second shape."
+		&"wish":
+			return "Drag onto a slot: one random unmet requirement is met."
+		&"mulligan":
+			return "Drag onto a slot: it is replaced by a new slot of the same difficulty."
 	return ""
 
 # The old relics, out of the shop (Handoff 2). Their code still works: move one back into
@@ -251,7 +344,7 @@ static func relic(id: StringName) -> Dictionary:
 static func relic_text(id: StringName) -> String:
 	var r := relic(id)
 	var body := _relic_body(id)
-	if body != "" and r.has("trigger") and r.trigger != &"passive":
+	if body != "" and r.has("trigger") and String(TRIGGER_NAMES.get(r.trigger, "")) != "":
 		return "%s: %s" % [TRIGGER_NAMES[r.trigger], body]
 	return body if body != "" else _old_relic_text(id)
 
@@ -315,9 +408,37 @@ static func _relic_body(id: StringName) -> String:
 		&"spare_parts":
 			return "one random part goes to your bench, if there's room."
 		&"perfect_pitch":
-			return "a straight forge that fits several slots fills two of them. You pick."
+			return "a straight forge that fits several slots fills two of them."
 		&"batteries":
 			return "+%d forges each stage." % BATTERIES_FORGES
+		&"paycheck":
+			return "At the start of each stage, gain %d gold." % PAYCHECK_GOLD
+		&"metronome":
+			return "Every %s forge, your on-forge relics trigger again." % ordinal(METRONOME_EVERY)
+		&"dirty_sock":
+			return "if all three parts match in colour, your on-fill relics trigger."
+		&"parcel":
+			return "At the start of each stage, gain a random part."
+		&"ladybug":
+			return "if all three parts are %ss, one random requirement is met." % SHAPE_NAMES[LADYBUG_SHAPE]
+		&"trophy":
+			return "if all three parts are %s or better, gain a %s potion." % [RARITY_NAMES[TROPHY_RARITY], potion(TROPHY_POTION).get("name", "")]
+		&"beach_ball":
+			return "Rainbow parts count as every shape."
+		&"umbrella":
+			return "Unspent forges carry over to the next stage."
+		&"disco_ball":
+			return "Circles count as every shape."
+		&"anchor":
+			return "Strikes never lower rarity."
+		&"lollipop":
+			return "The first thing you buy in each shop is free."
+		&"spellbook":
+			return "At the start of each stage, gain a random potion."
+		&"jackpot":
+			return "if %s parts are doubles, your start-of-stage relics trigger." % ["one", "two", "three"][JACKPOT_DOUBLES - 1]
+		&"four_leaf_clover":
+			return "if all three parts are rainbow, every relic you own triggers."
 	return ""
 
 
@@ -407,6 +528,16 @@ static func num(x: float) -> String:
 const HALL_ODDS := 1.0 / 100000.0
 const HALL_FIREWORKS := 1.0 / 10000000.0     # 1 in 10 million: fireworks
 const HALL_BANNER := 1.0 / 1000000000.0      # 1 in a billion: full-screen flash, banner, fanfare
+
+
+# --- Text effects (Monogram; Handoff 2, 8b) ---------------------------------
+const FX_WAVE_HEIGHT := 6.0     # px up and down at 48 px text (scaled with the size)
+const FX_WAVE_PERIOD := 1.4     # seconds per full loop
+const FX_WAVE_LAG := 0.8        # radians each letter lags the one before
+const FX_SHAKE_PX := 2          # how far a letter jitters
+const FX_SHAKE_TIME := 0.35     # seconds a shake burst lasts
+const FX_GLOW_STEPS := 3        # outline steps behind glowing text
+const FX_GLOW_STEP_PX := 2      # each step this much wider
 
 
 # --- Look ----------------------------------------------------------------

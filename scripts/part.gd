@@ -9,9 +9,14 @@ var shape2: int = -1
 var color2: int = -1
 var from_shop := false
 var benched := false     # it has been on the bench (no longer Pristine)
+var dosed := false       # a potion was used on its totem (no longer Pristine)
+var washed := false      # Soap: Pristine again (until it goes to the bench or meets another potion)
 
 ## Triangle Truth (a relic): red triangles count as every shape. Set by Game.
 static var red_triangle_wild := false
+## Beach Ball: rainbow-coloured parts count as every shape. Disco Ball: circles do. Set by Game.
+static var rainbow_wild := false
+static var circle_wild := false
 
 # Marks for the relic that touched this part (the anvil shows them).
 var gilded := false      # Gilded Edge lifted it
@@ -65,12 +70,19 @@ func counts_as_every_shape(k: int) -> bool:
 	var s := shape if k == 0 else shape2
 	if s == Cfg.Shape.WILD or (Cfg.STAR_IS_WILDCARD and s == Cfg.Shape.STAR):
 		return true
-	return red_triangle_wild and s == Cfg.Shape.TRIANGLE and (color if k == 0 else color2) == Cfg.Col.RED
+	var c := color if k == 0 else color2
+	if rainbow_wild and c == Cfg.Col.RAINBOW or circle_wild and s == Cfg.Shape.CIRCLE:
+		return true
+	return red_triangle_wild and s == Cfg.Shape.TRIANGLE and c == Cfg.Col.RED
 
 
-## A red triangle that counts as every shape right now (for its marker).
+## A part that counts as every shape because of a relic (Ketchup, Beach Ball, Disco Ball),
+## for its shimmer marker. The wild shape has its own look.
 func is_true_triangle() -> bool:
-	return red_triangle_wild and (counts_as_every_shape(0) and shape == Cfg.Shape.TRIANGLE or is_double() and shape2 == Cfg.Shape.TRIANGLE and counts_as_every_shape(1))
+	for k in shapes().size():
+		if shapes()[k] != Cfg.Shape.WILD and counts_as_every_shape(k):
+			return true
+	return false
 
 
 ## How many of its shapes count as colour `c` (rainbow counts as any colour).
@@ -130,6 +142,8 @@ func copy() -> Part:
 	var p := Part.make(shape, color, rarity, shape2, color2)
 	p.from_shop = from_shop
 	p.benched = benched
+	p.dosed = dosed
+	p.washed = washed
 	return p
 
 
@@ -159,6 +173,6 @@ func describe() -> String:
 	return "\n".join(lines)
 
 
-## Straight from the forge: never on the bench, not bought.
+## Pristine: never on the bench, not bought, no potion used on its totem (Soap washes it).
 func pristine() -> bool:
-	return not from_shop and not benched
+	return washed or not from_shop and not benched and not dosed

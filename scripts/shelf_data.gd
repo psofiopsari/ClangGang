@@ -83,6 +83,8 @@ static func text_of(slot: Dictionary) -> String:
 	for pos in order:
 		bits.append(_at_text(pos, at[pos]))
 	bits.append_array(rest)
+	if bits.is_empty():
+		return "Any totem"
 	var s := " and ".join(bits)
 	return s.substr(0, 1).to_upper() + s.substr(1)
 

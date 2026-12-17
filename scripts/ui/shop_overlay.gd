@@ -231,16 +231,17 @@ func _potion_card(i: int) -> Control:
 	c.add_child(v)
 	var h := HBoxContainer.new()
 	h.add_theme_constant_override("separation", 12)
-	var pic := PartTile.new("preview", 0, 72)
+	var pic := PartTile.new("preview", 0, 96)   # the 32 px art at exactly 3x
 	pic.fixed_potion = Potion.make(o.id)
 	h.add_child(pic)
-	var tw := POTION_W - CARD_PAD * 2 - 72 - 12
+	var tw := POTION_W - CARD_PAD * 2 - 96 - 12
 	var names := VBoxContainer.new()
 	names.add_theme_constant_override("separation", 0)
-	var nm := Main.label(String(Cfg.potion(o.id).name), 24, Color("c98bff"))
+	var tier := int(Cfg.potion(o.id).get("tier", 0))
+	var nm := Main.label(String(Cfg.potion(o.id).name), 24, Cfg.TIER_COLORS[tier])
 	nm.custom_minimum_size.x = tw
 	names.add_child(nm)
-	names.add_child(Main.label("Potion, goes to your bench", 14, Cfg.MUTED))
+	names.add_child(Main.label("%s potion, goes to your bench" % Cfg.TIER_NAMES[tier], 14, Cfg.MUTED))
 	h.add_child(names)
 	v.add_child(h)
 	v.add_child(Words.label(Cfg.potion_text(o.id), 17, Cfg.MUTED, POTION_W - CARD_PAD * 2))
@@ -275,8 +276,9 @@ func _refresh() -> void:
 			b.disabled = true
 			_cards[key].modulate = Color(1, 1, 1, 0.45)
 		else:
-			b.text = "Buy: %d gold" % o.price
-			b.add_theme_color_override("font_color", Cfg.GOLD if Game.gold >= o.price else Cfg.BAD)
+			var price := Game.offer_price(o)
+			b.text = "Buy: free" if price == 0 else "Buy: %d gold" % price
+			b.add_theme_color_override("font_color", Cfg.GOLD if Game.gold >= price else Cfg.BAD)
 
 
 func _on_denied(reason: String, where: String) -> void:

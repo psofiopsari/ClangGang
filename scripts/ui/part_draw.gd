@@ -316,9 +316,12 @@ const _FLASK := [
 static func draw_potion(ci: CanvasItem, rect: Rect2, id: StringName, pop := 1.0) -> void:
 	if pop <= 0.0:
 		return
-	var t := Ui.art("potion_%s" % id)
+	var t := Ui.art("potion_%s" % Cfg.potion(id).get("art", id))
 	if t != null:
-		var k := maxi(1, int(rect.size.x * 0.75 * pop / t.get_width()))
+		# Exactly Ui.ART_SCALE (3x, like the relics), smaller only when the rect is too small;
+		# the pop-in steps through whole scales.
+		var fit := mini(Ui.ART_SCALE, maxi(1, int(rect.size.x / t.get_width())))
+		var k := maxi(1, roundi(fit * pop))
 		var sz := t.get_size() * k
 		ci.draw_texture_rect(t, Rect2((rect.get_center() - sz * 0.5).round(), sz), false)
 		return

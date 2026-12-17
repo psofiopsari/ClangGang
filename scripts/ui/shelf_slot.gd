@@ -150,7 +150,7 @@ func _make_custom_tooltip(_for_text: String) -> Object:
 	if not (s.def.get("met", []) as Array).is_empty():
 		var met: Array = []
 		for c: Dictionary in s.def.met:
-			met.append({"text": "Already met (Head Start): %s" % ShelfData.cond_text(c), "color": Cfg.GOOD})
+			met.append({"text": "Already met: %s" % ShelfData.cond_text(c), "color": Cfg.GOOD})
 		sections.append(met)
 	sections.append([{"text": "\"+\" means that rarity or better. Rainbow counts as any colour. A double counts as both shapes.", "color": TooltipCard.SUB}])
 	return TooltipCard.build({"title": s.text, "color": Cfg.GOOD if Game.slot_fits(index) else Cfg.TEXT,
@@ -184,7 +184,8 @@ func _draw() -> void:
 		return
 	var s: Dictionary = Game.shelf[index]
 	var r := Rect2(Vector2.ZERO, size)
-	var fits := Game.slot_fits(index)
+	# Glows green while the totem fits, or while a slot potion (Wish, Mulligan) could go here.
+	var fits := Game.slot_fits(index) or _potion_target()
 	var done: bool = s.totem != null
 	var dc := Ui.difficulty_color(s.odds)
 	var t := Time.get_ticks_msec() / 1000.0
@@ -387,3 +388,19 @@ func _strike_met() -> void:
 			var y := roundf(_text.get_line_offset(line) + mid)
 			var x := roundf((_text.size.x - w) * 0.5)
 			_text.draw_rect(Rect2(x, y, roundf(w), 2), Color("55505f"))
+
+
+## A slot potion (Wish, Mulligan) is being dragged and could be used on this slot.
+func _potion_target() -> bool:
+	if not is_inside_tree() or not get_viewport().gui_is_dragging():
+		return false
+	var d: Variant = get_viewport().gui_get_drag_data()
+	return d is Dictionary and d.get("potion", false) and Game.potion_can_slot(int(d.i), index)
+
+
+func _can_drop_data(_at: Vector2, data: Variant) -> bool:
+	return data is Dictionary and data.get("potion", false) and Game.potion_can_slot(int(data.i), index)
+
+
+func _drop_data(_at: Vector2, data: Variant) -> void:
+	Game.use_potion_slot(int(data.i), index)

@@ -157,12 +157,12 @@ static func part_spec(p: Part, controls: Array = []) -> Dictionary:
 ## A potion's card: name, "Potion" tag, what it does, its price (in the shop) and controls.
 static func potion_spec(id: StringName, price: int = -1, controls: Array = []) -> Dictionary:
 	var d := Cfg.potion(id)
-	var col := Color("c98bff")
+	var col: Color = Cfg.TIER_COLORS[int(d.get("tier", 0))]
 	var sections: Array = [[{"text": Cfg.potion_text(id)}],
 		[{"text": "One use. Takes one bench slot.", "color": SUB}]]
 	if price >= 0:
 		sections.append([{"row": ["Price", "%d gold" % price, Cfg.GOLD]}])
-	return {"title": String(d.get("name", id)), "color": col, "tag": "Potion", "tag_color": col,
+	return {"title": String(d.get("name", id)), "color": col, "tag": "%s potion" % Cfg.TIER_NAMES[int(d.get("tier", 0))], "tag_color": col,
 		"sections": sections, "controls": controls}
 
 

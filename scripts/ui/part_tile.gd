@@ -202,7 +202,7 @@ func _make_custom_tooltip(_for_text: String) -> Object:
 		"bench":
 			if potion() != null:
 				return TooltipCard.build(TooltipCard.potion_spec(potion().id, -1,
-					[["Drag", "Onto a part on the anvil"], ["Drag", "Into the bin - sell for %d" % Cfg.POTION_SELL]]))
+					[_potion_control(potion()), ["Drag", "Into the bin - sell for %d" % Cfg.POTION_SELL]]))
 			if p == null:
 				return TooltipCard.build({"title": "Empty bench slot", "color": Cfg.MUTED,
 					"sections": [[{"text": "Keep one part here for later."}]],
@@ -235,6 +235,11 @@ func _tooltip_body() -> String:
 
 
 func _gui_input(e: InputEvent) -> void:
+	# Potions that act anywhere: a double-click uses them.
+	if role == "bench" and e is InputEventMouseButton and e.double_click and e.button_index == MOUSE_BUTTON_LEFT:
+		if potion() != null and Game.potion_target(index) == &"anywhere":
+			Game.use_potion(index, -1)
+		return
 	if role != "anvil":
 		return
 	if e is InputEventMouseButton and e.button_index == MOUSE_BUTTON_LEFT:
@@ -297,3 +302,13 @@ func _drop_data(_at: Vector2, data: Variant) -> void:
 				Game.anvil_swap(data.i, index)
 			else:
 				Game.bench_to_anvil(data.i, index)
+
+
+## How the potion is used, for its tooltip.
+static func _potion_control(po: Potion) -> Array:
+	match po.data().get("target", &""):
+		&"anywhere":
+			return ["Double-click", "Use it (or drag it onto the anvil)"]
+		&"slot":
+			return ["Drag", "Onto a shelf slot"]
+	return ["Drag", "Onto a part on the anvil"]

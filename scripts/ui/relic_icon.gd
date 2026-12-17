@@ -57,7 +57,7 @@ static var _art := {}
 static func art(relic_id: StringName) -> Texture2D:
 	if _art.has(relic_id):
 		return _art[relic_id]
-	var file := String(Cfg.relic(relic_id).get("name", relic_id)).to_lower().replace("'", "").replace(" ", "_")
+	var file := String(Cfg.relic(relic_id).get("art", String(Cfg.relic(relic_id).get("name", relic_id)).to_lower().replace("'", "").replace(" ", "_")))
 	var path := "res://art/relics/%s.png" % file
 	var t: Texture2D = load(path) as Texture2D if ResourceLoader.exists(path) else null
 	_art[relic_id] = t
@@ -94,6 +94,10 @@ func _draw() -> void:
 			badge = "x%d" % Game.relic_count(id)
 		elif id == &"growing_anvil":
 			badge = "+%d" % Game.growing_bonus
+		elif id == &"metronome":
+			badge = str(Cfg.METRONOME_EVERY - Game.forges % Cfg.METRONOME_EVERY)   # forges to its next beat
+		elif id == &"umbrella" and Game.carry > 0:
+			badge = "+%d" % Game.carry   # forges carried into this stage
 		if badge != "":
 			# (user, 2026-12-16) smaller, no box: Monogram at 2x (32 px, the nearest crisp size to
 			# half), with a 1 art-px outline (2 screen px, 8 directions) in the anvil's background

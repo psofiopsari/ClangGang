@@ -132,6 +132,7 @@ func _run() -> void:
 	G.close_shop()
 	_check("shop closed", not G.shop_is_open)
 	_relics()
+	_new_content()
 	_halls()
 	_safety()
 	# Win
@@ -325,7 +326,7 @@ func _relics() -> void:
 		if Cfg.relic_text(r.id) == "":
 			_check("%s has a text" % r.name, false)
 	print("  relics: %d in the shop, %d disabled" % [Cfg.RELICS.size(), Cfg.RELICS_DISABLED.size()])
-	_check("33 relics", Cfg.RELICS.size() == 33)
+	_check("47 relics", Cfg.RELICS.size() == 47)
 	_check("renamed: Nyx, Piggy Bank", Cfg.relic(&"lucky_anvil").name == "Nyx" and Cfg.relic(&"coin_magnet").name == "Piggy Bank")
 	_check("apple text: 'Circle +3%%.' (%s)" % Cfg.relic_text(&"apple"), Cfg.relic_text(&"apple") == "Circle +3%.")
 	var b0: Dictionary = Roller.default_mods()
@@ -339,9 +340,9 @@ func _relics() -> void:
 		price_ok = price_ok and o.price == roundi(Cfg.relic_price(Cfg.relic(o.id)) * 1.5)
 	G.close_shop()
 	_check("shop relic prices x1.5", price_ok and Cfg.boosted(Cfg.RELIC_TIER_PRICES[0]) == 45)
-	_check("no legendary relics yet", Cfg.RELICS.all(func(r: Dictionary) -> bool: return r.tier != Cfg.Tier.LEGENDARY))
+	_check("7 legendary relics", Cfg.RELICS.filter(func(r: Dictionary) -> bool: return r.tier == Cfg.Tier.LEGENDARY).size() == 7)
 	_check("trigger texts: 'On sell: +1 gold...', passive ones plain", Cfg.relic_text(&"growing_anvil").begins_with("On sell: +1 gold") and Cfg.relic_text(&"lucky_anvil") == "Rare chance +3%." and Cfg.relic_text(&"hot_hand").begins_with("On fill:"))
-	_check("the tag says Stacks (max 2) for Traffic Cone", Cfg.relic_tag(&"deep_bench") == "Rare  -  Stacks (max 2)")
+	_check("the tag says Stacks (max 3) for Traffic Cone", Cfg.relic_tag(&"deep_bench") == "Rare  -  Stacks (max 3)")
 	# Stacking and uniques.
 	G.gain_relic(&"lucky_anvil")
 	G.gain_relic(&"lucky_anvil")
@@ -375,10 +376,10 @@ func _relics() -> void:
 	_check("red crayon then paintbrush: red %s, rainbow %s" % [Odds.pct(m.color[C.RED]), Odds.pct(m.color[C.RAINBOW])], m.color[C.RED] > b.color[C.RED] + 0.04 and m.color[C.RED] > m.color[C.BLUE] and is_equal_approx(m.color[C.RAINBOW], Chances.raise(Chances.raise(b.color, C.RAINBOW, 0.01), C.RED, 0.05)[C.RAINBOW]))
 	G.gain_relic(&"twin_seeds")
 	_check("walkie talkie: double +1%", is_equal_approx(G.mods().double, Cfg.DOUBLE_CHANCE + 0.01))
-	# Traffic Cone: max 2 copies, bench 1 + 2.
-	for k in 4:
+	# Traffic Cone: max 3 copies, bench 1 + 3.
+	for k in 5:
 		G.gain_relic(&"deep_bench")
-	_check("traffic cone stops at 2 (bench %d)" % G.bench.size(), G.relic_count(&"deep_bench") == 2 and G.bench.size() == 3)
+	_check("traffic cone stops at 3 (bench %d)" % G.bench.size(), G.relic_count(&"deep_bench") == 3 and G.bench.size() == 4)
 	G.gain_relic(&"bullseye")
 	# The shop never offers an owned unique relic, nor a relic at its max.
 	var pool_ok := true
@@ -530,10 +531,7 @@ func _relics() -> void:
 	G.set_shelf([{"conds": [{"t": "shape_at", "pos": 0, "shape": S.CIRCLE}]}, {"conds": [{"t": "color_at", "pos": 0, "color": C.RED}]}, {"conds": [{"t": "shape_at", "pos": 0, "shape": S.STAR}]}])
 	_forge([Part.make(S.CIRCLE, C.RED, 0), Part.make(S.SQUARE, C.BLUE, 0), Part.make(S.SQUARE, C.GREEN, 0)])
 	G.place(0)
-	_check("tuning fork: the totem waits for a second slot", G.pitch_pending and G.has_totem() and G.slot_fits(1))
-	_check("no strikes meanwhile", not G.strike(1))
-	G.place(1)
-	_check("both slots filled", G.shelf[0].totem != null and G.shelf[1].totem != null and not G.has_totem() and not G.pitch_pending)
+	_check("tuning fork: one place fills both slots, no picking", G.shelf[0].totem != null and G.shelf[1].totem != null and G.shelf[2].totem == null and not G.has_totem() and not G.pitch_pending)
 	# Potions: Wild Card on the bench, dragged onto a part.
 	G.new_run(39)
 	G.set_shelf([{"conds": [{"t": "shape_at", "pos": 0, "shape": S.STAR}]}])
@@ -542,6 +540,7 @@ func _relics() -> void:
 	_check("the shop offers a potion", G.shop_potions.size() == Cfg.SHOP_POTIONS)
 	_check("buying it puts it on the bench", G.buy_potion(0) and G.bench[0] is Potion)
 	G.close_shop()
+	G.bench[0] = Potion.make(&"wild_card")
 	_forge([Part.make(S.CIRCLE, C.RED, 0), Part.make(S.SQUARE, C.BLUE, 0), Part.make(S.SQUARE, C.GREEN, 0)])
 	_check("a part can't be put in the potion's slot", not G.anvil_to_bench(0, 0))
 	_check("a potion isn't a bench part to swap in", not G.bench_to_anvil(0, 1))
@@ -752,3 +751,162 @@ func _halls() -> void:
 	_forge([Part.make(S.CIRCLE, C.RED, 0), Part.make(S.SQUARE, C.RED, 0), Part.make(S.SQUARE, C.BLUE, 0)])
 	_check("an ordinary forge is no fluke", flukes.size() == 1)
 	Hall.reset()
+
+
+## Handoff 2 (2026-12-17): the 14 new relics, the 23 potions, chains and requirements.
+func _new_content() -> void:
+	var S := Cfg.Shape
+	var C := Cfg.Col
+	if G.shop_is_open:
+		G.close_shop()
+	_check("47 relics and 23 potions", Cfg.RELICS.size() == 47 and Cfg.POTIONS.size() == 23)
+	var tiers := [0, 0, 0, 0]
+	for r in Cfg.RELICS:
+		tiers[r.tier] += 1
+	_check("relic tiers 10 / 17 / 13 / 7 (%s)" % str(tiers), tiers == [10, 17, 13, 7])
+	var ptiers := [0, 0, 0, 0]
+	for p in Cfg.POTIONS:
+		ptiers[p.tier] += 1
+	_check("potion tiers 13 / 3 / 4 / 3 (%s)" % str(ptiers), ptiers == [13, 3, 4, 3])
+	for r in Cfg.RELICS:
+		if Cfg.relic_text(r.id) == "":
+			_check("relic %s has text" % r.id, false)
+	for p in Cfg.POTIONS:
+		if Cfg.potion_text(p.id) == "":
+			_check("potion %s has text" % p.id, false)
+	_check("start-of-stage cards have no colon", Cfg.relic_text(&"paycheck").begins_with("At the start of each stage, gain"))
+	_check("on-forge cards start with On forge", Cfg.relic_text(&"jackpot").begins_with("On forge: if two parts are doubles"))
+	# Paycheck and Parcel at the start of a stage.
+	G.new_run(71)
+	G.gain_relic(&"paycheck")
+	G.gain_relic(&"paycheck")
+	G.gain_relic(&"parcel")
+	var g: int = G.gold
+	G.debug_clear_stage()
+	G.next_stage()
+	_check("paycheck x2: +%d gold at the stage start" % (2 * Cfg.PAYCHECK_GOLD), G.gold - g >= 2 * Cfg.PAYCHECK_GOLD)
+	_check("parcel: a part on the bench", G.bench[0] is Part)
+	# Dirty Sock: same colours trigger the on-fill relics (Chili Pepper).
+	G.new_run(72)
+	G.gain_relic(&"dirty_sock")
+	G.gain_relic(&"hot_hand")
+	_forge([Part.make(S.CIRCLE, C.RED, 0), Part.make(S.SQUARE, C.RED, 0), Part.make(S.STAR, C.RAINBOW, 0)])
+	_check("dirty sock: chili pepper is ready", G.chili_ready)
+	# Jackpot: two doubles trigger the start-of-stage relics, once per chain.
+	G.new_run(73)
+	G.gain_relic(&"jackpot")
+	G.gain_relic(&"paycheck")
+	g = G.gold
+	_forge([Part.make(S.CIRCLE, C.RED, 0, S.STAR, C.BLUE), Part.make(S.SQUARE, C.RED, 0, S.SQUARE, C.GREEN), Part.make(S.STAR, C.BLUE, 0)])
+	_check("jackpot: paycheck pays once", G.gold - g == Cfg.PAYCHECK_GOLD)
+	# Four-Leaf Clover: every relic fires once; Jackpot inside it can't fire Paycheck twice.
+	G.new_run(74)
+	G.gain_relic(&"four_leaf_clover")
+	G.gain_relic(&"paycheck")
+	G.gain_relic(&"jackpot")
+	G.gain_relic(&"ink_bottle")
+	g = G.gold
+	_forge([Part.make(S.CIRCLE, C.RAINBOW, 0, S.STAR, C.RAINBOW), Part.make(S.SQUARE, C.RAINBOW, 0, S.STAR, C.RAINBOW), Part.make(S.STAR, C.RAINBOW, 0)])
+	_check("clover: paycheck once and ink bottle once (%d)" % (G.gold - g), G.gold - g == Cfg.PAYCHECK_GOLD + Cfg.INK_BOTTLE_GOLD)
+	# Metronome: every 10th forge the on-forge relics trigger again.
+	G.new_run(75)
+	G.gain_relic(&"metronome")
+	G.gain_relic(&"ink_bottle")
+	G.forges = Cfg.METRONOME_EVERY - 1
+	g = G.gold
+	_forge([Part.make(S.CIRCLE, C.RED, 0), Part.make(S.SQUARE, C.RED, 0), Part.make(S.STAR, C.RED, 0)])
+	var sale: int = 0
+	_check("metronome: ink bottle twice on the 10th forge", G.gold - g == 2 * Cfg.INK_BOTTLE_GOLD)
+	# Ladybug: all stars meet one requirement, never a slot's last one.
+	G.new_run(76)
+	G.gain_relic(&"ladybug")
+	G.set_shelf([{"conds": [{"t": "shape_at", "pos": 0, "shape": S.CIRCLE}]},
+		{"conds": [{"t": "shape_at", "pos": 0, "shape": S.SQUARE}, {"t": "color_at", "pos": 1, "color": C.BLUE}]}])
+	_forge([Part.make(S.STAR, C.RED, 0), Part.make(S.STAR, C.GREEN, 0), Part.make(S.STAR, C.YELLOW, 0)])
+	_check("ladybug: the two-requirement slot has one met, the other slot untouched",
+		(G.shelf[1].def.conds as Array).size() == 1 and (G.shelf[1].def.met as Array).size() == 1 and (G.shelf[0].def.conds as Array).size() == 1)
+	_forge([Part.make(S.STAR, C.RED, 0), Part.make(S.STAR, C.GREEN, 0), Part.make(S.STAR, C.YELLOW, 0)])
+	_check("ladybug never meets a last requirement", (G.shelf[1].def.conds as Array).size() == 1 and G.shelf[1].totem == null)
+	# Wish: meets the last requirement and fills the slot; once per slot.
+	G.bench[0] = Potion.make(&"wish")
+	g = G.gold
+	_check("wish fills a one-requirement slot", G.use_potion_slot(0, 1) and G.shelf[1].totem != null and G.gold > g)
+	G.bench[0] = Potion.make(&"wish")
+	_check("wish is refused on a filled slot", not G.potion_can_slot(0, 1))
+	# Wish on a Pristine slot: the pristine requirement stays.
+	G.set_shelf([{"conds": [{"t": "shape_at", "pos": 0, "shape": S.CIRCLE}], "pristine": true}])
+	_check("wish on a pristine slot leaves it waiting for a pristine totem", G.use_potion_slot(0, 0) and G.shelf[0].totem == null and G.shelf[0].text == "Any totem")
+	# Mulligan: a new slot of the same band, once.
+	G.new_run(77)
+	var old: String = JSON.stringify(G.shelf[3].def.conds)
+	G.bench[0] = Potion.make(&"mulligan")
+	_check("mulligan replaces the slot", G.use_potion_slot(0, 3) and JSON.stringify(G.shelf[3].def.conds) != old and G.shelf[3].def.mulled)
+	G.bench[0] = Potion.make(&"mulligan")
+	_check("a slot can only be shuffled once", not G.potion_can_slot(0, 3))
+	# Potions on parts, pristine and Soap.
+	G.new_run(78)
+	_forge([Part.make(S.CIRCLE, C.RED, 1), Part.make(S.SQUARE, C.BLUE, 0), Part.make(S.TRIANGLE, C.GREEN, 5)])
+	G.bench[0] = Potion.make(&"star")
+	_check("star potion: the part becomes a star", G.use_potion(0, 1) and (G.anvil[1] as Part).shape == S.STAR)
+	_check("a potion breaks pristine and the straight forge", not ShelfData.pristine(G.anvil) and not G.is_straight())
+	G.bench[0] = Potion.make(&"soap")
+	_check("soap: pristine again, still not straight", G.use_potion(0, -1) and ShelfData.pristine(G.anvil) and not G.is_straight())
+	G.bench[0] = Potion.make(&"booster")
+	_check("booster refuses a mythic part", not G.potion_can_target(0, 2) and G.potion_can_target(0, 0))
+	G.bench[0] = Potion.make(&"downgrade")
+	_check("downgrade refuses a common part", not G.potion_can_target(0, 1))
+	G.bench[0] = Potion.make(&"mirror")
+	_check("mirror: can't go on the top part", not G.potion_can_target(0, 0))
+	_check("mirror copies the part above", G.use_potion(0, 1) and (G.anvil[1] as Part).shape == S.CIRCLE and (G.anvil[1] as Part).rarity == 1)
+	G.bench[0] = Potion.make(&"tint")
+	_check("tint takes the colour above", G.use_potion(0, 2) and (G.anvil[2] as Part).color == C.RED)
+	G.bench[0] = Potion.make(&"double")
+	_check("double: a second shape", G.use_potion(0, 0) and (G.anvil[0] as Part).is_double())
+	G.bench[0] = Potion.make(&"double")
+	_check("double refuses a double", not G.potion_can_target(0, 0))
+	G.bench[0] = Potion.make(&"midas")
+	sale = G.sale_price()
+	_check("midas: the totem sells for double", G.use_potion(0, -1) and G.sale_price() == sale + G.totem_price())
+	G.bench[0] = Potion.make(&"extra_time")
+	var lim: int = G.forge_limit()
+	_check("extra time: +%d forges" % Cfg.EXTRA_TIME_FORGES, G.use_potion(0, -1) and G.forge_limit() == lim + Cfg.EXTRA_TIME_FORGES)
+	G.strike(0)
+	G.bench[0] = Potion.make(&"refill")
+	_check("refill: free strikes back to full", G.use_potion(0, -1) and G.charges == G.strikes_given)
+	# Beach Ball, Disco Ball, Anchor, Umbrella, Lollipop, Trophy, Spellbook.
+	G.new_run(79)
+	G.gain_relic(&"disco_ball")
+	_check("disco ball: a circle counts as a star", Part.make(S.CIRCLE, C.RED, 0).shape_count(S.STAR) == 1)
+	G.gain_relic(&"beach_ball")
+	_check("beach ball: a rainbow square counts as a triangle", Part.make(S.SQUARE, C.RAINBOW, 0).shape_count(S.TRIANGLE) == 1)
+	G.new_run(80)
+	_check("a new run clears the shape rules", not Part.circle_wild and not Part.rainbow_wild)
+	G.gain_relic(&"anchor")
+	_forge([Part.make(S.CIRCLE, C.RED, 5), Part.make(S.SQUARE, C.BLUE, 0), Part.make(S.TRIANGLE, C.GREEN, 0)])
+	G.gold = 1000
+	var anchored := true
+	for k in 20:
+		G.strike(0)
+		anchored = anchored and (G.anvil[0] as Part).rarity == 5
+	_check("anchor: strikes never lower rarity", anchored)
+	G.gain_relic(&"umbrella")
+	G.stage_start_forges = G.forges
+	G.debug_clear_stage()
+	_check("umbrella carries unspent forges (cap %d): %d" % [Cfg.UMBRELLA_CAP, G.carry], G.carry == mini(Cfg.UMBRELLA_CAP, G.forge_limit() - G.stage_forges()) or G.carry == Cfg.UMBRELLA_CAP)
+	G.next_stage()
+	G.gain_relic(&"lollipop")
+	G.gold = 0
+	G.open_shop()
+	_check("lollipop: the first buy is free", G.buy_part(0) and G.gold == 0)
+	_check("then prices are back", G.offer_price(G.shop_parts[1]) == G.shop_parts[1].price)
+	G.close_shop()
+	G.new_run(81)
+	G.gain_relic(&"trophy")
+	_forge([Part.make(S.CIRCLE, C.RED, 3), Part.make(S.SQUARE, C.BLUE, 4), Part.make(S.TRIANGLE, C.GREEN, 5)])
+	_check("trophy: a Wish potion on the bench", G.bench[0] is Potion and (G.bench[0] as Potion).id == &"wish")
+	G.new_run(82)
+	G.gain_relic(&"spellbook")
+	G.debug_clear_stage()
+	G.next_stage()
+	_check("spellbook: a potion at the stage start", G.bench[0] is Potion)
+	G.new_run(83)

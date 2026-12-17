@@ -23,6 +23,7 @@ var _toast_t := 0.0
 var _stage_title: Label
 var _filled: Label
 var _pristine_tag: Label
+var _pristine_wave: TextFx       # the waving "PRISTINE" over the tag (Handoff 2, 8b)
 var _pristine_icon: TextureRect
 var _anvil_tiles: Array[PartTile] = []
 var _bench: BenchRow
@@ -303,6 +304,13 @@ func _build_centre() -> void:
 	_pristine_tag = _place(label("", 15, Ui.PRISTINE), Vector2(CENTRE.position.x + 200, top + 20)) as Label   # caps centred on the icon
 	_pristine_tag.size = Vector2(CENTRE.size.x - 222, 24)
 	_pristine_tag.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_pristine_wave = TextFx.new()
+	_pristine_wave.mode = TextFx.Mode.WAVE
+	_pristine_wave.align = HORIZONTAL_ALIGNMENT_RIGHT
+	_pristine_wave.color = Ui.PRISTINE
+	_pristine_wave.font_size = _pristine_tag.get_theme_font_size("font_size")
+	_pristine_wave.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_pristine_tag.add_child(_pristine_wave)
 	# The user's Pristine icon at 1x (true size), just left of the word.
 	_pristine_icon = TextureRect.new()
 	_pristine_icon.texture = Ui.art("pristine_icon_16")
@@ -455,10 +463,12 @@ func _on_changed() -> void:
 			_pristine_icon.visible = _pristine_icon.texture != null
 			_pristine_tag.text = "PRISTINE" if _pristine_icon.visible else "◆ PRISTINE"
 			_pristine_tag.add_theme_color_override("font_color", Ui.PRISTINE)
+	# While the totem is Pristine the word waves (drawn by _pristine_wave; the label hides).
+	var waving := _pristine_tag.text.ends_with("PRISTINE")
+	_pristine_wave.text = _pristine_tag.text if waving else ""
+	_pristine_tag.self_modulate.a = 0.0 if waving else 1.0
 	if Game.wild_card_armed:
 		_hint.text = "Wild Card: click a part on the anvil to make it the wild shape."
-	elif Game.pitch_pending:
-		_hint.text = "Perfect Pitch: click a second glowing slot, or forge to skip."
 	elif Game.has_totem() and not ShelfData.complete(Game.anvil):
 		_hint.text = "A spot is empty: drag a bench part in, or click it to forge a part there."
 	else:
@@ -536,12 +546,17 @@ func _where_pos(where: String) -> Vector2:
 
 ## Triangle Truth: a red triangle arriving on the anvil says it counts as every shape.
 func _truth_check() -> void:
-	if not Game.has_relic(&"triangle_truth"):
-		return
 	for i in Game.anvil.size():
 		var p: Part = Game.anvil[i]
-		if p != null and p.is_true_triangle():
-			Game.relic_fired.emit(&"triangle_truth", "anvil:%d" % i, "Counts as every shape")
+		if p == null or not p.is_true_triangle():
+			continue
+		# Which relic made it count as every shape (Disco Ball, Beach Ball or Ketchup).
+		var id := &"triangle_truth"
+		if Part.circle_wild and p.shapes().has(Cfg.Shape.CIRCLE):
+			id = &"disco_ball"
+		elif Part.rainbow_wild and p.rainbow_count() > 0:
+			id = &"beach_ball"
+		Game.relic_fired.emit(id, "anvil:%d" % i, "Counts as every shape")
 
 
 ## Album unlocks (cosmetic only): the workshop theme, the anvil skin, drifting sparks and
