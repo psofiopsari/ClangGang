@@ -158,7 +158,7 @@ static var _art := {}
 static func art(name: String) -> Texture2D:
 	if _art.has(name):
 		return _art[name]
-	if name.ends_with("_green"):
+	if name.ends_with("_green") and not FileAccess.file_exists("res://art/borders/%s.png" % name) and not ResourceLoader.exists("res://art/borders/%s.png" % name):
 		_art[name] = _greened(art(name.trim_suffix("_green")))
 		return _art[name]
 	var path := "res://art/borders/%s.png" % name
