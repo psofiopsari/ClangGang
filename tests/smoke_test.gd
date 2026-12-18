@@ -132,6 +132,11 @@ func _run() -> void:
 	_check("bench full refuses a part", not G.buy_part(0))
 	G.bench[0] = null
 	_check("buy part to bench", G.buy_part(0) and G.bench[0] != null and (G.bench[0] as Part).from_shop)
+	var g1: int = G.gold
+	_check("reroll costs %d, then %d" % [Cfg.REROLL_START, Cfg.REROLL_START * 2], G.reroll_price() == Cfg.REROLL_START and G.reroll_shop() and G.gold == g1 - Cfg.REROLL_START and G.reroll_price() == Cfg.REROLL_START * 2 and G.shop_relics.size() == 3)
+	G.gold = 10
+	_check("reroll refused without the gold", not G.reroll_shop() and G.gold == 10)
+	G.gold = 1000
 	G.close_shop()
 	_check("shop closed", not G.shop_is_open)
 	_relics()
@@ -329,7 +334,7 @@ func _relics() -> void:
 		if Cfg.relic_text(r.id) == "":
 			_check("%s has a text" % r.name, false)
 	print("  relics: %d in the shop, %d disabled" % [Cfg.RELICS.size(), Cfg.RELICS_DISABLED.size()])
-	_check("58 relics", Cfg.RELICS.size() == 58)
+	_check("59 relics", Cfg.RELICS.size() == 59)
 	_check("renamed: Nyx, Piggy Bank", Cfg.relic(&"lucky_anvil").name == "Nyx" and Cfg.relic(&"coin_magnet").name == "Piggy Bank")
 	_check("apple text: 'Circle +3%%.' (%s)" % Cfg.relic_text(&"apple"), Cfg.relic_text(&"apple") == "Circle +3%.")
 	var b0: Dictionary = Roller.default_mods()
@@ -383,6 +388,11 @@ func _relics() -> void:
 	for k in 5:
 		G.gain_relic(&"deep_bench")
 	_check("traffic cone stops at 2 (bench %d)" % G.bench.size(), G.relic_count(&"deep_bench") == 2 and G.bench.size() == 4)
+	# Early Bird: the shop 1 forge earlier per copy, max 3.
+	var every0: int = G.shop_every()
+	for k in 5:
+		G.gain_relic(&"early_bird")
+	_check("early bird: 3 copies, shop %d forges sooner" % (every0 - G.shop_every()), G.relic_count(&"early_bird") == 3 and G.shop_every() == every0 - 3)
 	G.gain_relic(&"bullseye")
 	# The shop never offers an owned unique relic, nor a relic at its max.
 	var pool_ok := true
@@ -762,11 +772,11 @@ func _new_content() -> void:
 	var C := Cfg.Col
 	if G.shop_is_open:
 		G.close_shop()
-	_check("58 relics and 23 potions", Cfg.RELICS.size() == 58 and Cfg.POTIONS.size() == 23)
+	_check("59 relics and 23 potions", Cfg.RELICS.size() == 59 and Cfg.POTIONS.size() == 23)
 	var tiers := [0, 0, 0, 0]
 	for r in Cfg.RELICS:
 		tiers[r.tier] += 1
-	_check("relic tiers 13 / 18 / 17 / 10 (%s)" % str(tiers), tiers == [13, 18, 17, 10])
+	_check("relic tiers 13 / 18 / 18 / 10 (%s)" % str(tiers), tiers == [13, 18, 18, 10])
 	var ptiers := [0, 0, 0, 0]
 	for p in Cfg.POTIONS:
 		ptiers[p.tier] += 1

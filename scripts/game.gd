@@ -76,6 +76,7 @@ var stage_start_forges := 0     # `forges` when this stage was dealt
 var stage_log: Array[Dictionary] = []   # per cleared stage: {stage, forges, target, bonus}
 var last_record: Dictionary = {}      # the finished run, as saved (see save_run)
 var since_shop := 0             # forges since the shop last opened
+var rerolls := 0               # shop rerolls this run: each one doubles the next one's price
 var elapsed := 0.0
 var timing := false
 
@@ -145,6 +146,7 @@ func new_run(with_seed: int = -1) -> void:
 	last_record = {}
 	since_shop = 0
 	elapsed = 0.0
+	rerolls = 0
 	timing = false
 	anvil = []
 	paid_strikes = 0
@@ -334,7 +336,8 @@ func forges_to_shop() -> int:
 
 
 func shop_every() -> int:
-	return Cfg.SHOP_BELL_EVERY if has_relic(&"shop_bell") else Cfg.SHOP_EVERY
+	var every := Cfg.SHOP_BELL_EVERY if has_relic(&"shop_bell") else Cfg.SHOP_EVERY
+	return every - relic_count(&"early_bird")   # Early Bird: 1 forge earlier per copy (max 3)
 
 
 ## Free strikes each new totem starts with (Instant Coffee adds; Chili Pepper adds on top
@@ -1794,6 +1797,14 @@ func open_shop() -> void:
 	shop_is_open = true
 	since_shop = 0
 	lollipop_ready = has_relic(&"lollipop")
+	_stock_shop()
+	Sfx.shop_open()
+	shop_opened.emit()
+	changed.emit()
+
+
+## Fill the shop with new offers (opening it, or a reroll).
+func _stock_shop() -> void:
 	shop_relics = []
 	# Each offer rolls a tier by Cfg.RELIC_TIER_WEIGHTS, then a relic of it. A tier with
 	# nothing left falls down to the next tier that has some (then up, if none below).
@@ -1829,9 +1840,28 @@ func open_shop() -> void:
 			break
 		var po := Cfg.potion(random_potion(rng_shop))
 		shop_potions.append({"id": po.id, "price": shop_cost(Cfg.boosted(Cfg.potion_price(po))), "sold": false})
-	Sfx.shop_open()
+
+
+## Reroll: new relics, parts and potions. 50 gold, doubling with each reroll for the run.
+func reroll_price() -> int:
+	return Cfg.REROLL_START * (1 << mini(rerolls, 20))
+
+
+func reroll_shop() -> bool:
+	if not shop_is_open:
+		return false
+	var price := reroll_price()
+	if gold < price:
+		Sfx.denied()
+		denied.emit("Not enough gold", "reroll")
+		return false
+	gold -= price
+	rerolls += 1
+	_stock_shop()
+	Sfx.buy()
 	shop_opened.emit()
 	changed.emit()
+	return true
 
 
 func close_shop() -> void:

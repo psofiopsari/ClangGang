@@ -44,6 +44,7 @@ const INK_POTION := Color("5a2590")
 
 var _cards: Dictionary = {}   # "relic:i" / "part:i" / "potion:i" -> ShopTile
 var _gold: Label
+var _reroll_price: Label
 var _box: VBoxContainer
 var _panel: PanelContainer
 var _own_art := false
@@ -113,6 +114,7 @@ func _gap(px: int) -> void:
 
 func _rebuild() -> void:
 	for c in _box.get_children():
+		_box.remove_child(c)   # at once, so a reroll's rebuild never measures the old rows too
 		c.queue_free()
 	_cards.clear()
 	# Header: the waving title, your gold on the right.
@@ -180,6 +182,31 @@ func _rebuild() -> void:
 	var fill := Control.new()
 	fill.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	bottom.add_child(fill)
+	# Reroll: new relics, parts and potions. Pricey on purpose (50, doubling each time this run).
+	var reroll := HBoxContainer.new()
+	reroll.add_theme_constant_override("separation", 8)
+	reroll.size_flags_vertical = Control.SIZE_SHRINK_END
+	reroll.mouse_filter = Control.MOUSE_FILTER_STOP
+	reroll.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	var rl := _lbl("REROLL (R)", LABEL_PX, INK)
+	rl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	reroll.add_child(rl)
+	var rc := coin(NAME_PX)
+	rc.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	rc.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	reroll.add_child(rc)
+	_reroll_price = _lbl(str(Game.reroll_price()), LABEL_PX, INK)
+	_reroll_price.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	reroll.add_child(_reroll_price)
+	reroll.mouse_entered.connect(func() -> void: rl.add_theme_color_override("font_color", INK_GOLD))
+	reroll.mouse_exited.connect(func() -> void: rl.add_theme_color_override("font_color", INK))
+	reroll.gui_input.connect(func(e: InputEvent) -> void:
+		if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT:
+			Game.reroll_shop())
+	bottom.add_child(reroll)
+	var spacer := Control.new()
+	spacer.custom_minimum_size = Vector2(40, 0)
+	bottom.add_child(spacer)
 	var close := _lbl("CLOSE   (Esc)", LABEL_PX, INK)
 	close.mouse_filter = Control.MOUSE_FILTER_STOP
 	close.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
@@ -254,6 +281,9 @@ func _refresh() -> void:
 	if not visible or _gold == null:
 		return
 	_gold.text = str(Game.gold)
+	if _reroll_price != null and is_instance_valid(_reroll_price):
+		_reroll_price.text = str(Game.reroll_price())
+		_reroll_price.add_theme_color_override("font_color", INK if Game.gold >= Game.reroll_price() else INK_BAD)
 	for key: String in _cards:
 		(_cards[key] as ShopTile).refresh()
 
@@ -273,6 +303,9 @@ func _process(delta: float) -> void:
 func _unhandled_key_input(e: InputEvent) -> void:
 	if visible and e is InputEventKey and e.pressed and e.keycode == KEY_ESCAPE:
 		Game.close_shop()
+		get_viewport().set_input_as_handled()
+	elif visible and e is InputEventKey and e.pressed and not e.echo and e.keycode == KEY_R:
+		Game.reroll_shop()
 		get_viewport().set_input_as_handled()
 
 

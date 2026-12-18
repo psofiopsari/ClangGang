@@ -66,6 +66,7 @@ const BENCH_SHOP_PARTS_ONLY := false
 
 # --- Shop ----------------------------------------------------------------
 const SHOP_EVERY := 10
+const REROLL_START := 50               # shop reroll (user 2026-12-18): 50, then doubles each time (100, 200, 400...) for the whole run
 const SHOP_RELICS := 3
 const SHOP_PARTS := 2           # (Handoff 2, 8c: was 3)
 const SHOP_PRICE_MULT := 4          # a shop part costs 4x what it sells for
@@ -137,6 +138,7 @@ const HOT_HAND_COUNTS := true               # (flag) Chili Pepper's free forge s
 const BULLSEYE_FLOOR := Rarity.RARE         # Bullseye: the middle part's lowest rarity
 const DEEP_BENCH_SLOTS := 1                 # Traffic Cone: per copy
 const DEEP_BENCH_MAX := 2                   # Traffic Cone: max copies (bench 2 + 2 = 4)
+const EARLY_BIRD_MAX := 3                   # Early Bird: max copies (user 2026-12-18): the shop comes 1 forge earlier per copy
 const MIRROR_ANVIL_CHANCE := 0.20           # Matchbox: the bottom part copies the top part
 const GROWING_ANVIL_START := 1              # Basil
 const BATTERIES_FORGES := 2                 # Battery (id batteries): per copy, every stage (Handoff 2: was 3)
@@ -182,6 +184,7 @@ const RELICS: Array[Dictionary] = [
 	{"id": &"hot_hand", "name": "Chili Pepper", "tier": Tier.UNCOMMON, "stack": false, "trigger": &"fill"},
 	{"id": &"bullseye", "name": "Bullseye", "tier": Tier.RARE, "stack": false, "trigger": &"forge", "odds": true},
 	{"id": &"deep_bench", "name": "Traffic Cone", "tier": Tier.RARE, "stack": true, "max": DEEP_BENCH_MAX, "trigger": &"passive"},
+	{"id": &"early_bird", "name": "Early Bird", "tier": Tier.RARE, "stack": true, "max": EARLY_BIRD_MAX, "trigger": &"passive"},
 	{"id": &"triangle_truth", "name": "Ketchup", "tier": Tier.RARE, "stack": false, "trigger": &"passive", "odds": true},
 	{"id": &"mirror_anvil", "name": "Matchbox", "tier": Tier.RARE, "stack": false, "trigger": &"forge", "odds": true},
 	{"id": &"head_start", "name": "Pineapple", "tier": Tier.RARE, "stack": false, "trigger": &"stage"},
@@ -437,6 +440,8 @@ static func _relic_body(id: StringName) -> String:
 			return "your next totem has %d extra free strikes." % CHILI_STRIKES
 		&"bullseye":
 			return "middle part is %s or better." % RARITY_NAMES[BULLSEYE_FLOOR].capitalize()
+		&"early_bird":
+			return "The shop comes 1 forge earlier."
 		&"deep_bench":
 			return "+%d bench slot." % DEEP_BENCH_SLOTS
 		&"triangle_truth":

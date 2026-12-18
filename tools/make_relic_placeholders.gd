@@ -46,7 +46,7 @@ const DRAW := {
 	"gold_tooth": "tooth", "walkie_talkie": "walkie", "sheriff": "sheriff", "clay": "clay",
 	"rubber_duck": "duck", "toolbox": "toolbox", "receipt": "receipt", "chili_pepper": "chili",
 	"bullseye": "bullseye", "traffic_cone": "cone", "pineapple": "pineapple", "oven_mitt": "mitt",
-	"tuning_fork": "fork", "batteries": "battery", "wishing_well": "well", "crown_temple": "crown", "comet": "comet",
+	"tuning_fork": "fork", "batteries": "battery", "wishing_well": "well", "crown_temple": "crown", "comet": "comet", "early_bird": "bird",
 }
 
 
@@ -388,3 +388,17 @@ func comet() -> void:
 	circle(21, 10, 5.5, Color("ff6a7a"))
 	circle(21, 10, 3.5, Color("ffd0d8"))
 	rect(20, 8, 2, 2, Color.WHITE)
+
+
+func bird() -> void:
+	# A little bird with a worm in its beak.
+	circle(15, 18, 8, Color("e08a2a"))
+	circle(19, 11, 5.5, Color("e08a2a"))
+	circle(13, 20, 4.5, Color("f0c060"))
+	rect(5, 15, 5, 4, Color("b06a1a"))
+	rect(24, 10, 4, 3, Color("f0c040"))
+	rect(21, 9, 2, 2, Color("1a1a1a"))
+	rect(26, 13, 2, 6, Color("e06a8a"))
+	rect(27, 18, 2, 3, Color("e06a8a"))
+	rect(13, 26, 2, 3, Color("b06a1a"))
+	rect(18, 26, 2, 3, Color("b06a1a"))
