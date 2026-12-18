@@ -87,7 +87,7 @@ func win() -> void: play(&"win")
 
 # Handoff 2 sounds. Repeating ones vary in pitch and stay quiet.
 func bench_move() -> void: play(&"bench_move", randf_range(0.92, 1.1))
-func bin_sell() -> void: play(&"bin_sell", randf_range(0.95, 1.06))
+func bin_recycle() -> void: play(&"bin_recycle", randf_range(0.95, 1.06))
 func relic_flash() -> void: play(&"relic_flash", randf_range(0.93, 1.1), 0.06)
 func relic_active_ready() -> void: play(&"relic_active_ready")
 func relic_active_use() -> void: play(&"relic_active_use")
@@ -259,7 +259,7 @@ func _build() -> void:
 	_add(&"bench_move", -15.0, 0.16, func(t: float) -> float:
 		return _noise() * _env(t, 0.03, 0.08) * 0.35 + _tone(740.0, t, 0.06, 0.06) * 0.6)
 	# Into the bin: a low drop, then a coin.
-	_add(&"bin_sell", -12.0, 0.4, func(t: float) -> float:
+	_add(&"bin_recycle", -12.0, 0.4, func(t: float) -> float:
 		var thud := sin(TAU * (160.0 - 80.0 * minf(t / 0.1, 1.0)) * t) * _env(t, 0.002, 0.08)
 		return thud * 0.7 + _bell(1568.0, t, 0.09) * 0.6)
 	# A relic acted: a tiny bright plink (quiet, it repeats).

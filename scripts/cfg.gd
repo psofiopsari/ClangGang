@@ -32,6 +32,20 @@ const ODDS_LINE_SPECIAL := 0.001
 const START_GOLD := 30
 const FREE_FORGE_AFTER_FILL := false   # (user, 2026-12-14: removed) the forge after filling a slot was free
 const FORGE_COST := 0               # (Handoff 2, user 2026-12-15) forging is free; the stage forge limit is the brake
+
+# MEASURED SLOT RATING (Handoff 2 difficulty, step 2). false = the old rating: each row deals
+# from a band of odds per forge (Stages.BAND_*), and each top slot is harder than the last.
+# true = slots are picked by the robot's measured fill chance (data/slot_fill.json) against
+# FILL_TARGETS [top, middle, bottom] per stage; no "harder than the last top" rule.
+const MEASURED_RATING := false
+# Stages 1-6: the fill the robot measured for today's bands (relics and potions, median).
+# Stages 7-10: the top eases down to 10% at stage 10; middle and bottom stay as measured.
+const FILL_TARGETS := [   # [top, middle, bottom] per stage
+	[1.00, 1.00, 1.00], [1.00, 1.00, 1.00], [0.97, 1.00, 1.00], [0.80, 1.00, 1.00], [0.71, 1.00, 1.00],
+	[0.45, 0.99, 1.00], [0.36, 0.97, 1.00], [0.27, 0.87, 1.00], [0.19, 0.80, 1.00], [0.10, 0.81, 1.00],
+]
+const FILL_TOLERANCE := 0.05     # a slot's fill chance may be this far from the target (widens if none)
+const PRISTINE_FILL_EASE := 0.15 # (flag) a Pristine slot aims this much higher (it can't use the bench)
 # A part sells for VALUE_SCALE / sqrt(how rare it is): rarer parts pay much more.
 const VALUE_SCALE := 1.0
 
@@ -53,7 +67,7 @@ const BENCH_SHOP_PARTS_ONLY := false
 # --- Shop ----------------------------------------------------------------
 const SHOP_EVERY := 10
 const SHOP_RELICS := 3
-const SHOP_PARTS := 3
+const SHOP_PARTS := 2           # (Handoff 2, 8c: was 3)
 const SHOP_PRICE_MULT := 4          # a shop part costs 4x what it sells for
 const SHOP_PRICE_MIN := 6
 const TOTEM_TIP := "Your totem: three parts, top, middle, bottom"   # shown once, on the first forge ever
@@ -93,7 +107,8 @@ const RELIC_TIER_WEIGHTS: Array[float] = [55.0, 39.0, 5.0, 1.0]   # per shop rel
 const RELIC_TIER_PRICES: Array[int] = [30, 45, 65, 100]
 # Trigger keywords: the card text starts with one, then a colon. Passive relics have none.
 const TRIGGER_NAMES := {&"forge": "On forge", &"strike": "On strike", &"sell": "On sell",
-	&"fill": "On fill", &"place": "On fill", &"stage": "", &"active": "Active", &"passive": ""}
+	&"fill": "On fill", &"place": "On fill", &"recycle": "On recycle", &"gold": "On gold",
+	&"stage": "", &"active": "Active", &"passive": ""}
 
 # Relic numbers (placeholders). Names are the handoff's; the ids are the old relics'
 # (renamed in place, so saved runs still read): see RELICS below.
@@ -122,7 +137,7 @@ const DEEP_BENCH_SLOTS := 1                 # Traffic Cone: per copy
 const DEEP_BENCH_MAX := 3                   # Traffic Cone: max copies (bench 1 + 3 = 4, Handoff 2)
 const MIRROR_ANVIL_CHANCE := 0.20           # Matchbox: the bottom part copies the top part
 const GROWING_ANVIL_START := 1              # Basil
-const BATTERIES_FORGES := 3                 # Batteries: per copy, every stage
+const BATTERIES_FORGES := 2                 # Battery (id batteries): per copy, every stage (Handoff 2: was 3)
 const SHOEBOX_BACK_FREE := true             # (user, 2026-12-14) High Heel: a swap with a full bench slot is free too
 # Old relics' numbers (disabled, kept so they can be restored).
 const LUCKY_ANVIL_SPLIT := [0.25, 0.35, 0.25, 0.1, 0.05]
@@ -169,7 +184,7 @@ const RELICS: Array[Dictionary] = [
 	{"id": &"growing_anvil", "name": "Basil", "tier": Tier.RARE, "stack": false, "trigger": &"sell"},
 	{"id": &"spare_parts", "name": "Oven Mitt", "tier": Tier.RARE, "stack": false, "trigger": &"sell"},
 	{"id": &"perfect_pitch", "name": "Tuning Fork", "tier": Tier.RARE, "stack": false, "trigger": &"fill"},
-	{"id": &"batteries", "name": "Batteries", "tier": Tier.RARE, "stack": true, "trigger": &"passive"},
+	{"id": &"batteries", "name": "Battery", "tier": Tier.RARE, "stack": true, "trigger": &"passive"},
 	# Handoff 2 (2026-12-17): 14 new relics. "art": the art file when it isn't the name.
 	{"id": &"paycheck", "name": "Paycheck", "tier": Tier.COMMON, "stack": true, "trigger": &"stage"},
 	{"id": &"metronome", "name": "Metronome", "tier": Tier.COMMON, "stack": false, "trigger": &"passive"},
@@ -185,6 +200,16 @@ const RELICS: Array[Dictionary] = [
 	{"id": &"spellbook", "name": "Spellbook", "tier": Tier.LEGENDARY, "stack": false, "trigger": &"stage"},
 	{"id": &"jackpot", "name": "Jackpot", "tier": Tier.LEGENDARY, "stack": false, "trigger": &"forge"},
 	{"id": &"four_leaf_clover", "name": "Four-Leaf Clover", "tier": Tier.LEGENDARY, "stack": false, "trigger": &"forge", "art": "four_leaf_clover"},
+	# Handoff 2 (second version, 2026-12-18): 9 more relics.
+	{"id": &"bowling_pin", "name": "Bowling Pin", "tier": Tier.COMMON, "stack": true, "trigger": &"strike"},
+	{"id": &"teapot", "name": "Teapot", "tier": Tier.COMMON, "stack": false, "trigger": &"passive"},
+	{"id": &"funnel", "name": "Funnel", "tier": Tier.COMMON, "stack": true, "trigger": &"recycle"},
+	{"id": &"medal", "name": "Medal", "tier": Tier.UNCOMMON, "stack": true, "trigger": &"fill"},
+	{"id": &"price_tag", "name": "Price Tag", "tier": Tier.RARE, "stack": false, "trigger": &"passive"},
+	{"id": &"domino", "name": "Domino", "tier": Tier.RARE, "stack": true, "trigger": &"fill"},
+	{"id": &"wishing_well", "name": "Wishing Well", "tier": Tier.RARE, "stack": false, "trigger": &"gold", "odds": true},
+	{"id": &"hourglass", "name": "Hourglass", "tier": Tier.LEGENDARY, "stack": false, "trigger": &"forge", "odds": true},
+	{"id": &"cauldron", "name": "Cauldron", "tier": Tier.LEGENDARY, "stack": false, "trigger": &"sell"},
 ]
 
 # Handoff 2 new relics' numbers (placeholders).
@@ -195,6 +220,15 @@ const UMBRELLA_CAP := 12                    # Umbrella: most forges carried into
 const LADYBUG_SHAPE := Shape.STAR           # Ladybug: all three parts this shape
 const TROPHY_RARITY := Rarity.EPIC          # Trophy: all three parts this rarity or better
 const JACKPOT_DOUBLES := 2                  # Jackpot: this many doubles on the totem
+# Handoff 2 (second version) relics' numbers (placeholders).
+const BOWLING_PIN_GOLD := 1                 # Bowling Pin: per copy, every strike (free or paid)
+const TEAPOT_CHANCE := 0.15                 # Teapot: a used potion is not used up
+const MEDAL_GOLD := 10                      # Medal: per copy, each slot filled
+const HOURGLASS_POINTS := 0.005             # Hourglass: epic +0.5% per forge, for the rest of the stage
+const PRICE_TAG_MULT := 5                   # Price Tag: a double part counts this many times its value in a sale
+const DOMINO_CHANCE := 0.01                 # Domino: per copy (added), on each fill
+const WISHING_WELL_POINTS := 0.0003         # Wishing Well: wild shape +0.03% per gold gain, for the run, uncapped
+const FUNNEL_STRIKES := 1                   # Funnel: free strikes per copy, per recycle
 # Relics that trigger other relics: which relics count as which kind.
 const FORGE_RELICS: Array[StringName] = [&"ink_bottle", &"bullseye", &"mirror_anvil", &"dirty_sock", &"ladybug", &"trophy", &"jackpot", &"four_leaf_clover"]
 const FILL_RELICS: Array[StringName] = [&"growing_anvil", &"hot_hand", &"perfect_pitch"]
@@ -232,8 +266,8 @@ const POTIONS: Array[Dictionary] = [
 	{"id": &"wish", "name": "Wish", "tier": Tier.LEGENDARY, "target": &"slot"},
 	{"id": &"mulligan", "name": "Mulligan", "tier": Tier.LEGENDARY, "target": &"slot"},
 ]
-const SHOP_POTIONS := 1
-const POTION_SELL := 5        # (flag) a potion in the bin sells for this flat amount
+const SHOP_POTIONS := 2         # (Handoff 2, 8c: was 1)
+const POTION_RECYCLE := 5        # (flag) a potion in the bin recycles for this flat amount
 const MIDAS_MULT := 2         # Midas: the totem sells for this many times its price
 const GAMBLE_UP := 0.5        # Gamble: the chance it goes up one rarity (else down)
 const EXTRA_TIME_FORGES := 5  # Extra Time: forges added to this stage
@@ -439,6 +473,24 @@ static func _relic_body(id: StringName) -> String:
 			return "if %s parts are doubles, your start-of-stage relics trigger." % ["one", "two", "three"][JACKPOT_DOUBLES - 1]
 		&"four_leaf_clover":
 			return "if all three parts are rainbow, every relic you own triggers."
+		&"bowling_pin":
+			return "gain %d gold." % BOWLING_PIN_GOLD
+		&"teapot":
+			return "Each time you use a potion, %d%% chance it isn't used up." % roundi(TEAPOT_CHANCE * 100)
+		&"funnel":
+			return "your totem gains %d free strike." % FUNNEL_STRIKES
+		&"medal":
+			return "gain %d gold." % MEDAL_GOLD
+		&"price_tag":
+			return "Double parts sell for %d times as much." % PRICE_TAG_MULT
+		&"domino":
+			return "%s%% chance one random requirement of another slot is met." % _pts(DOMINO_CHANCE)
+		&"wishing_well":
+			return "wild shape chance +%s%% for the rest of the run." % String.num(WISHING_WELL_POINTS * 100.0, 2)
+		&"hourglass":
+			return "epic chance +%s%% for the rest of the stage." % _pts(HOURGLASS_POINTS)
+		&"cauldron":
+			return "each mythic part on the totem becomes a random legendary potion on your bench, if there's room."
 	return ""
 
 

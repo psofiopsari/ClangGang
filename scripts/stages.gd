@@ -100,6 +100,10 @@ static func pristine_first() -> int:
 ## slot is at least TOP_STEP harder than the last one's.
 static func generate_run(rng: RandomNumberGenerator) -> Array:
 	var out: Array = []
+	if Cfg.MEASURED_RATING and not rates().is_empty():
+		for st in range(1, COUNT + 1):
+			out.append(_generate_measured(st, rng))
+		return out
 	var prev_top := -INF
 	for st in range(1, COUNT + 1):
 		var defs := generate(st, rng, prev_top + TOP_STEP)
@@ -201,3 +205,107 @@ static func fits(text: String) -> bool:
 		else:
 			line = tryit
 	return lines <= TEXT_LINES
+
+
+## MEASURED RATING (Handoff 2 difficulty, step 2; switch Cfg.MEASURED_RATING, off = the
+## d-bands above). Each pool slot's measured rate is the robot's forges per fill with
+## relics and potions (data/slot_fill.json, tools/build_fill_rates.gd) at the stage's
+## loadout; its FILL CHANCE is the chance to fill it within the stage's forge limit. A
+## stage's slots are picked by fill chance (Cfg.FILL_TARGETS per row), never by odds per
+## forge, and the top slot no longer has to be harder than the last stage's (no TOP_STEP).
+static var _rates: Dictionary = {}
+
+
+static func rates() -> Dictionary:
+	if _rates.is_empty() and FileAccess.file_exists("res://data/slot_fill.json"):
+		_rates = JSON.parse_string(FileAccess.get_file_as_string("res://data/slot_fill.json"))
+	return _rates
+
+
+## The robot loadout a stage uses: early (stages 1-3), mid (4-6), late (7-10).
+static func loadout(stage: int) -> String:
+	return "early" if stage <= 3 else ("mid" if stage <= 6 else "late")
+
+
+## Chance to fill a slot with these rates within the stage's forge limit (0 = never filled).
+static func fill_chance(r: Dictionary, stage: int) -> float:
+	var f := float(r.get(loadout(stage), -1.0))
+	if f <= 0.0:
+		return 0.0
+	if f <= 1.0:
+		return 1.0
+	return 1.0 - pow(1.0 - 1.0 / f, Stages.limit(stage))
+
+
+static func fill_target(stage: int, row: int) -> float:
+	return float(Cfg.FILL_TARGETS[clampi(stage - 1, 0, Cfg.FILL_TARGETS.size() - 1)][row])
+
+
+static func _generate_measured(stage: int, rng: RandomNumberGenerator) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	var used_keys: Array[String] = []
+	var used_types: Array[String] = []
+	var slots: Array = range(6)
+	var marked: Array = []
+	for i in pristine_count(stage):
+		marked.append(slots.pop_at(rng.randi_range(0, slots.size() - 1)))
+	var idx := 0
+	for row in ROWS.size():
+		for k in ROWS[row]:
+			var pristine := marked.has(idx)
+			idx += 1
+			var t := fill_target(stage, row)
+			if pristine:
+				t = minf(0.99, t + Cfg.PRISTINE_FILL_EASE)
+			var b := band(stage, row)
+			if pristine:
+				b -= Vector2.ONE * PRISTINE_EASE
+			var pick := _pick_measured(stage, t, b, used_keys, used_types, rng)
+			for c: Dictionary in pick.conds:
+				used_keys.append(JSON.stringify(c))
+				used_types.append(c.t)
+			out.append({"conds": pick.conds, "pristine": pristine, "band": Vector2(pick.d, pick.d), "odds": pick.odds,
+				"fill": fill_chance(rates().get(pick.key, {}), stage)})
+	return out
+
+
+static var _rated: Dictionary = {}   # stage -> [[pool entry, fill chance], ...] (rated slots only)
+
+
+static func _rated_for(stage: int) -> Array:
+	if not _rated.has(stage):
+		var list: Array = []
+		var r := rates()
+		for e: Dictionary in pool():
+			if r.has(e.key):
+				list.append([e, fill_chance(r[e.key], stage)])
+		_rated[stage] = list
+	return _rated[stage]
+
+
+static func _pick_measured(stage: int, target: float, b: Vector2, used_keys: Array[String], used_types: Array[String], rng: RandomNumberGenerator) -> Dictionary:
+	var widen := Cfg.FILL_TOLERANCE
+	while widen < 2.0:
+		# Best first: inside the old d-band and a new kind of rule, then inside the band, then a
+		# new kind, then any. Where many slots fill about 100% the band keeps them as hard as today.
+		var tiers: Array = [[], [], [], []]
+		for pair: Array in _rated_for(stage):
+			var e: Dictionary = pair[0]
+			if absf(float(pair[1]) - target) > widen:
+				continue
+			var clash := false
+			var new_type := true
+			for c: Dictionary in e.conds:
+				if used_keys.has(JSON.stringify(c)):
+					clash = true
+				if used_types.has(c.t):
+					new_type = false
+			if clash:
+				continue
+			var in_band: bool = e.d >= b.x and e.d <= b.y
+			tiers[(0 if in_band else 2) + (0 if new_type else 1)].append(e)
+		for from: Array in tiers:
+			if not from.is_empty():
+				return from[rng.randi_range(0, from.size() - 1)]
+		widen += 0.05
+	return pool()[0]

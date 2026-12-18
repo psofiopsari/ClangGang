@@ -1,7 +1,7 @@
 class_name BinZone
 extends Control
-## The bin: shows up only while a bench part or potion is dragged. Drop it in to sell it
-## at its normal value. Hovering with a part shows what it sells for.
+## The bin: shows up only while a bench part or potion is dragged. Drop it in to recycle it
+## for its normal value. Hovering with a part shows what it pays.
 
 var _hot := false          # a bench part is over it
 var _price := 0
@@ -41,7 +41,7 @@ func _draw() -> void:
 		var ic := Color(1, 0.55, 0.55, a) if _hot else Color(1, 1, 1, a)
 		Ui.draw_art(self, "bin_icon_16", Vector2(24, 24 - (6 if _hot else 0)), Ui.ART_SCALE, ic)
 		if _hot:
-			Ui.text_px(self, size.x * 0.5, size.y + 44, "Sell %d" % _price, 32, Color(Cfg.GOLD, a))
+			Ui.text_px(self, size.x * 0.5, size.y + 44, "Recycle %d" % _price, 32, Color(Cfg.GOLD, a))
 		return
 	var r := Rect2(Vector2.ZERO, size).grow(-4)
 	var line := Cfg.BAD if _hot else Color("6a6478")
@@ -58,7 +58,7 @@ func _draw() -> void:
 	for k in 3:
 		draw_rect(Rect2(body.position.x + 8 + k * 7, body.position.y + 7, 2, body.size.y - 14), col)
 	var font := get_theme_default_font()
-	var t := "Sell %d" % _price if _hot else "Bin"
+	var t := "Recycle %d" % _price if _hot else "Bin"
 	var fs := 15
 	var w := font.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, Ui.fs(fs)).x
 	draw_string(font, Vector2(roundf(r.get_center().x - w * 0.5), r.end.y - 6), t, HORIZONTAL_ALIGNMENT_LEFT, -1, Ui.fs(fs), Color(Cfg.GOLD if _hot else Cfg.MUTED, a))
@@ -67,7 +67,7 @@ func _draw() -> void:
 func _can_drop_data(_at: Vector2, data: Variant) -> bool:
 	var ok: bool = data is Dictionary and data.get("src", "") == "bench" and int(data.i) < Game.bench.size() and Game.bench[data.i] != null
 	_hot = ok
-	_price = Game.bench_sell_value(int(data.i)) if ok else 0
+	_price = Game.bench_recycle_value(int(data.i)) if ok else 0
 	return ok
 
 
@@ -77,4 +77,4 @@ func _drop_data(_at: Vector2, data: Variant) -> void:
 
 
 func _get_tooltip(_at: Vector2) -> String:
-	return "Bin: drop a bench part here to sell it for its full value (a potion for %d)." % Cfg.POTION_SELL if _show > 0.0 else ""
+	return "Bin: drop a bench part here to recycle it for its full value (a potion for %d)." % Cfg.POTION_RECYCLE if _show > 0.0 else ""

@@ -202,12 +202,12 @@ func _make_custom_tooltip(_for_text: String) -> Object:
 		"bench":
 			if potion() != null:
 				return TooltipCard.build(TooltipCard.potion_spec(potion().id, -1,
-					[_potion_control(potion()), ["Drag", "Into the bin - sell for %d" % Cfg.POTION_SELL]]))
+					[_potion_control(potion()), ["Drag", "Into the bin - recycle for %d" % Cfg.POTION_RECYCLE]]))
 			if p == null:
 				return TooltipCard.build({"title": "Empty bench slot", "color": Cfg.MUTED,
 					"sections": [[{"text": "Keep one part here for later."}]],
 					"controls": [["Drag", "Drop a totem part here to save it"]]})
-			return TooltipCard.build(TooltipCard.part_spec(p, [["Drag", "Onto the totem - %s" % strike.get_slice("- ", 1)], ["Drag", "Into the bin - sell for %d" % p.value()]]))
+			return TooltipCard.build(TooltipCard.part_spec(p, [["Drag", "Onto the totem - %s" % strike.get_slice("- ", 1)], ["Drag", "Into the bin - recycle for %d" % p.value()]]))
 		"shop":
 			if p != null:
 				return TooltipCard.build(TooltipCard.part_spec(p))

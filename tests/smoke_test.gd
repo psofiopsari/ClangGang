@@ -121,7 +121,7 @@ func _run() -> void:
 	# Step 6: shop every 10 forges
 	while not G.shop_is_open:
 		_forge()
-	_check("shop opened at %d forges" % G.forges, G.shop_is_open and G.shop_relics.size() == 3 and G.shop_parts.size() == 3)
+	_check("shop opened at %d forges" % G.forges, G.shop_is_open and G.shop_relics.size() == 3 and G.shop_parts.size() == Cfg.SHOP_PARTS and G.shop_potions.size() == Cfg.SHOP_POTIONS)
 	_check("no forging in the shop", not _forge())
 	G.gold = 1000
 	var id: StringName = G.shop_relics[0].id
@@ -326,7 +326,7 @@ func _relics() -> void:
 		if Cfg.relic_text(r.id) == "":
 			_check("%s has a text" % r.name, false)
 	print("  relics: %d in the shop, %d disabled" % [Cfg.RELICS.size(), Cfg.RELICS_DISABLED.size()])
-	_check("47 relics", Cfg.RELICS.size() == 47)
+	_check("56 relics", Cfg.RELICS.size() == 56)
 	_check("renamed: Nyx, Piggy Bank", Cfg.relic(&"lucky_anvil").name == "Nyx" and Cfg.relic(&"coin_magnet").name == "Piggy Bank")
 	_check("apple text: 'Circle +3%%.' (%s)" % Cfg.relic_text(&"apple"), Cfg.relic_text(&"apple") == "Circle +3%.")
 	var b0: Dictionary = Roller.default_mods()
@@ -340,7 +340,7 @@ func _relics() -> void:
 		price_ok = price_ok and o.price == roundi(Cfg.relic_price(Cfg.relic(o.id)) * 1.5)
 	G.close_shop()
 	_check("shop relic prices x1.5", price_ok and Cfg.boosted(Cfg.RELIC_TIER_PRICES[0]) == 45)
-	_check("7 legendary relics", Cfg.RELICS.filter(func(r: Dictionary) -> bool: return r.tier == Cfg.Tier.LEGENDARY).size() == 7)
+	_check("9 legendary relics", Cfg.RELICS.filter(func(r: Dictionary) -> bool: return r.tier == Cfg.Tier.LEGENDARY).size() == 9)
 	_check("trigger texts: 'On sell: +1 gold...', passive ones plain", Cfg.relic_text(&"growing_anvil").begins_with("On sell: +1 gold") and Cfg.relic_text(&"lucky_anvil") == "Rare chance +3%." and Cfg.relic_text(&"hot_hand").begins_with("On fill:"))
 	_check("the tag says Stacks (max 3) for Traffic Cone", Cfg.relic_tag(&"deep_bench") == "Rare  -  Stacks (max 3)")
 	# Stacking and uniques.
@@ -547,7 +547,7 @@ func _relics() -> void:
 	_check("wild card potion: the part turns wild and the potion is spent", G.use_potion(0, 1) and (G.anvil[1] as Part).shape == S.WILD and G.bench[0] == null)
 	G.bench[0] = Potion.make(&"wild_card")
 	g = G.gold
-	_check("a potion in the bin sells for %d" % Cfg.POTION_SELL, G.bin_bench(0) and G.gold == g + Cfg.POTION_SELL)
+	_check("a potion in the bin recycles for %d" % Cfg.POTION_RECYCLE, G.bin_bench(0) and G.gold == g + Cfg.POTION_RECYCLE)
 	G.new_run(35)
 	_check("a new run drops the relics", G.relics.is_empty() and not Part.red_triangle_wild)
 
@@ -644,7 +644,7 @@ func _strikes_and_bin() -> void:
 	G.bench = [Part.make(S.STAR, C.RAINBOW, 3)]
 	var v: int = (G.bench[0] as Part).value()
 	G.open_shop()
-	_check("the bin sells a bench part at full value (%d), even in the shop" % v, G.bin_bench(0) and G.gold == v and G.bench[0] == null)
+	_check("the bin recycles a bench part at full value (%d), even in the shop" % v, G.bin_bench(0) and G.gold == v and G.bench[0] == null)
 	G.close_shop()
 	G.bench = keep_bench
 	G.bench_changed.emit()
@@ -759,11 +759,11 @@ func _new_content() -> void:
 	var C := Cfg.Col
 	if G.shop_is_open:
 		G.close_shop()
-	_check("47 relics and 23 potions", Cfg.RELICS.size() == 47 and Cfg.POTIONS.size() == 23)
+	_check("56 relics and 23 potions", Cfg.RELICS.size() == 56 and Cfg.POTIONS.size() == 23)
 	var tiers := [0, 0, 0, 0]
 	for r in Cfg.RELICS:
 		tiers[r.tier] += 1
-	_check("relic tiers 10 / 17 / 13 / 7 (%s)" % str(tiers), tiers == [10, 17, 13, 7])
+	_check("relic tiers 13 / 18 / 16 / 9 (%s)" % str(tiers), tiers == [13, 18, 16, 9])
 	var ptiers := [0, 0, 0, 0]
 	for p in Cfg.POTIONS:
 		ptiers[p.tier] += 1

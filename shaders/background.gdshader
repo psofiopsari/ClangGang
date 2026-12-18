@@ -1,7 +1,9 @@
 shader_type canvas_item;
 // The screen background, behind every panel. Drawn in whole art pixels (3 screen px,
 // like the user's border art), slow and faint so it never competes with the game.
-// mode 0: a black night with small pixel stars that twinkle.
+// mode 0: the night sky (Handoff 2, 8d, ported from art/mockups/night_sky_preview.py): a
+//         banded navy-to-violet gradient, twinkling stars (the brighter ones glow), dark
+//         clouds drifting right with a lighter top rim, and a rare shooting star.
 // mode 1: a faded rainbow swirl that turns and wanders slowly (Balatro-like).
 // mode 2: daylight, a bright blue sky with slow pixel clouds.
 
@@ -10,11 +12,28 @@ uniform vec2 size = vec2(1920.0, 1080.0);
 uniform float px = 3.0;                 // one art pixel in screen pixels
 uniform vec3 base = vec3(0.035, 0.03, 0.055);
 
-// Night
-uniform float star_cell = 22.0;         // art pixels per star cell
-uniform float star_chance = 0.16;       // share of cells holding a star
-uniform float star_bright = 0.5;        // brightest star (0..1 over the base)
-uniform float twinkle_speed = 1.1;
+// Night sky (mode 0). Art pixels; the reference grid is 640 x 360.
+uniform vec3 sky_top_n = vec3(0.0275, 0.0353, 0.1176);
+uniform vec3 sky_mid_n = vec3(0.1255, 0.0627, 0.2353);
+uniform vec3 sky_bot_n = vec3(0.0784, 0.0941, 0.2824);
+uniform float sky_bands = 7.0;
+uniform float star_count = 230.0;       // stars on a 640 x 360 grid (scaled with the grid)
+uniform float star_cell = 30.0;         // one star at most per cell this many art px wide
+uniform float star_glow_share = 0.45;   // the brighter ones glow (a cross and a halo)
+uniform vec3 star_cool = vec3(0.8431, 0.8824, 1.0000);
+uniform vec3 star_warm = vec3(1.0000, 0.9255, 0.7451);
+uniform float cloud_drift = 1.4;        // art px per second, to the right
+uniform float cloud_edge = 0.585;       // noise above this is cloud
+uniform float cloud_core_edge = 0.665;  // ... and above this its dense core
+uniform vec3 cloud_col = vec3(0.0353, 0.0314, 0.1020);
+uniform float cloud_mix = 0.78;
+uniform vec3 core_col = vec3(0.0196, 0.0196, 0.0706);
+uniform float core_mix = 0.5;
+uniform vec3 rim_col = vec3(0.2275, 0.1490, 0.4078);
+uniform float rim_mix = 0.5;
+uniform float shoot_every = 60.0;       // seconds between shooting stars
+uniform float shoot_time = 1.1;         // seconds one takes to cross
+uniform float shoot_tail = 14.0;        // tail length in art px
 
 // Swirl
 uniform float swirl_strength = 0.16;    // how much colour shows through (keep it faint)
@@ -30,33 +49,6 @@ float hash(vec2 p) {
 
 vec3 hue(float h) {
 	return clamp(abs(mod(h * 6.0 + vec3(0.0, 4.0, 2.0), 6.0) - 3.0) - 1.0, 0.0, 1.0);
-}
-
-vec3 night(vec2 ap) {
-	vec3 col = base;
-	vec2 cell = floor(ap / star_cell);
-	// Look at this cell and its neighbours, so a star's cross can spill over an edge.
-	for (int dx = -1; dx <= 1; dx++) {
-		for (int dy = -1; dy <= 1; dy++) {
-			vec2 c = cell + vec2(float(dx), float(dy));
-			float h = hash(c);
-			if (h > star_chance) continue;
-			float h2 = hash(c + 17.1);
-			float h3 = hash(c + 41.7);
-			vec2 at = c * star_cell + floor(vec2(h2, h3) * (star_cell - 2.0)) + 1.0;
-			vec2 d = abs(ap - at);
-			float tw = 0.55 + 0.45 * sin(TIME * twinkle_speed * (0.6 + h2) + h3 * 6.28);
-			float b = star_bright * (0.35 + 0.65 * h3) * tw;
-			float s = 0.0;
-			if (d.x < 0.5 && d.y < 0.5) s = 1.0;                         // the star pixel
-			else if (h2 > 0.7 && d.x + d.y < 1.5) s = 0.45 * tw;          // a few get a small cross
-			if (s > 0.0) {
-				vec3 tint = mix(vec3(0.85, 0.88, 1.0), vec3(1.0, 0.92, 0.75), h2);
-				col = max(col, base + tint * b * s);
-			}
-		}
-	}
-	return col;
 }
 
 vec3 swirl(vec2 ap) {
@@ -108,6 +100,71 @@ float fbm(vec2 p) {
 		amp *= 0.5;
 	}
 	return v;
+}
+
+float clouds_at(vec2 ap) {
+	float x = (ap.x - TIME * cloud_drift) * 0.013;
+	float y = ap.y * 0.034;
+	return fbm(vec2(x, y)) * 0.8 + fbm(vec2(x * 2.1 + 7.0, y * 2.1)) * 0.2;
+}
+
+vec3 night(vec2 ap) {
+	vec2 res = size / px;
+	// Sky: a vertical gradient in hard bands.
+	float yy = floor(clamp(ap.y / res.y, 0.0, 0.999) * sky_bands) / sky_bands;
+	vec3 col = mix(mix(sky_top_n, sky_mid_n, clamp(yy * 2.0, 0.0, 1.0)), sky_bot_n, clamp(yy * 2.0 - 1.0, 0.0, 1.0));
+	// Stars: at most one per cell; look at the neighbours too, so a glow can spill over.
+	float chance = star_count * star_cell * star_cell / (640.0 * 360.0);
+	vec2 cell = floor(ap / star_cell);
+	vec3 st = vec3(0.0);
+	for (int dx = -1; dx <= 1; dx++) {
+		for (int dy = -1; dy <= 1; dy++) {
+			vec2 c = cell + vec2(float(dx), float(dy));
+			if (hash(c) > chance) continue;
+			float h2 = hash(c + 17.1);
+			float h3 = hash(c + 41.7);
+			float sb = hash(c + 73.3);
+			vec2 at = c * star_cell + floor(vec2(h2, h3) * (star_cell - 4.0)) + 2.0;
+			vec2 d = ap - at;
+			float tw = 0.6 + 0.4 * sin(TIME * (0.5 + h3) * 1.6 + h2 * 6.28);
+			float b = (0.5 + 0.8 * sb) * tw;
+			vec3 tint = hash(c + 5.5) > 0.5 ? star_cool : star_warm;
+			float k = 0.0;
+			vec2 a = abs(d);
+			if (a.x < 0.5 && a.y < 0.5) k = 1.0;
+			else if (sb > 1.0 - star_glow_share) {
+				if (a.x + a.y < 1.5 && (a.x < 0.5 || a.y < 0.5)) k = 0.55;          // the cross
+				else if (a.x > 0.5 && a.x < 1.5 && a.y > 0.5 && a.y < 1.5) k = 0.18;   // diagonals
+				else if ((a.x > 1.5 && a.x < 2.5 && a.y < 0.5) || (a.y > 1.5 && a.y < 2.5 && a.x < 0.5)) k = 0.2;   // two steps out
+			}
+			st = max(st, tint * b * k);
+		}
+	}
+	col = clamp(col + st, 0.0, 1.0);
+	// Clouds: dark, drifting right; a dense core; a thin lighter rim along each top edge.
+	float n = clouds_at(ap);
+	if (n > cloud_edge) {
+		col = mix(col, cloud_col, cloud_mix);
+		if (n > cloud_core_edge) col = mix(col, core_col, core_mix);
+		if (clouds_at(ap - vec2(0.0, 2.0)) <= cloud_edge) col = mix(col, rim_col, rim_mix);
+	}
+	// A shooting star: top right to lower left, once every shoot_every seconds.
+	float idx = floor(TIME / shoot_every);
+	float ph = (TIME - idx * shoot_every) / shoot_time;
+	if (ph <= 1.0) {
+		vec2 start = vec2(res.x * (0.55 + 0.35 * hash(vec2(idx, 3.1))), res.y * 0.33 * hash(vec2(idx, 9.7)));
+		vec2 dir = normalize(vec2(-1.0, 0.55));
+		vec2 head = start + dir * ph * res.x * 0.3;
+		for (int k = 0; k < 14; k++) {
+			if (float(k) >= shoot_tail) break;
+			vec2 p = floor(head - dir * float(k) * 1.8 + 0.5);
+			if (abs(ap.x - p.x) < 0.5 && abs(ap.y - p.y) < 0.5) {
+				float a2 = pow(1.0 - float(k) / shoot_tail, 1.6) * (1.0 - abs(ph - 0.5) * 0.6);
+				col = max(col, vec3(1.0, 0.973, 0.882) * a2);
+			}
+		}
+	}
+	return col;
 }
 
 vec3 daylight(vec2 ap) {

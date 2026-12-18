@@ -2,8 +2,7 @@ class_name RelicIcon
 extends Control
 ## A small square relic badge (initials on a tile framed in its tier colour). Tooltip =
 ## name, tier, stack, trigger and rule. It flashes when the relic does something
-## (Game.relic_fired), shows its count when stacked, a number where it keeps one (Growing
-## Anvil), and an active relic (Wild Card) is a button with a once-per-stage cover.
+## (Game.relic_fired), shows its count when stacked (running numbers are in its tooltip), and an active relic (Wild Card) is a button with a once-per-stage cover.
 const BADGE_RING := Color("100b16")   # the anvil panel's background colour (count badge outline)
 
 var id: StringName
@@ -88,16 +87,10 @@ func _draw() -> void:
 		var w := font.get_string_size(ini, HORIZONTAL_ALIGNMENT_LEFT, -1, Ui.fs(fs)).x
 		draw_string(font, Vector2((size.x - w) * 0.5, size.y * 0.5 + fs * 0.35), ini, HORIZONTAL_ALIGNMENT_LEFT, -1, Ui.fs(fs), Color.WHITE)
 	if not shop_preview:
-		# Count of a stacked relic, or the number a relic keeps (Growing Anvil).
+		# Only the count of a stacked relic (Handoff 2: running numbers live in the tooltip).
 		var badge := ""
 		if Game.relic_count(id) > 1:
 			badge = "x%d" % Game.relic_count(id)
-		elif id == &"growing_anvil":
-			badge = "+%d" % Game.growing_bonus
-		elif id == &"metronome":
-			badge = str(Cfg.METRONOME_EVERY - Game.forges % Cfg.METRONOME_EVERY)   # forges to its next beat
-		elif id == &"umbrella" and Game.carry > 0:
-			badge = "+%d" % Game.carry   # forges carried into this stage
 		if badge != "":
 			# (user, 2026-12-16) smaller, no box: Monogram at 2x (32 px, the nearest crisp size to
 			# half), with a 1 art-px outline (2 screen px, 8 directions) in the anvil's background

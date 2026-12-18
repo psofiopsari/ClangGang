@@ -17,6 +17,12 @@ var font_size := 16
 var color := Color.WHITE
 var glow_color := Color.WHITE
 var align := HORIZONTAL_ALIGNMENT_LEFT
+# Wave numbers (Handoff 2, 8b): -1 height = Cfg.FX_WAVE_HEIGHT scaled to the text size.
+var wave_height := -1.0      # px up and down
+var wave_period := Cfg.FX_WAVE_PERIOD   # seconds per loop
+var wave_lag := Cfg.FX_WAVE_LAG         # radians each letter lags the one before
+var wave_step := 1.0         # the offset moves in whole steps of this many px (3 = one art pixel)
+var font_override: Font = null
 var _t := 0.0
 var _shake_left := 0.0
 
@@ -40,7 +46,7 @@ func _process(delta: float) -> void:
 func _draw() -> void:
 	if text == "":
 		return
-	var font := get_theme_default_font()
+	var font := font_override if font_override != null else get_theme_default_font()
 	var w := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x
 	var x := 0.0
 	if align == HORIZONTAL_ALIGNMENT_RIGHT:
@@ -49,13 +55,14 @@ func _draw() -> void:
 		x = (size.x - w) * 0.5
 	var base_y := roundf((size.y + font.get_ascent(font_size) - font.get_descent(font_size)) * 0.5)
 	# Wave height scales with the text: Cfg.FX_WAVE_HEIGHT px at 48 px.
-	var amp := Cfg.FX_WAVE_HEIGHT * font_size / 48.0
+	var amp := wave_height if wave_height >= 0.0 else Cfg.FX_WAVE_HEIGHT * font_size / 48.0
 	for i in text.length():
 		var ch := text[i]
 		var off := Vector2.ZERO
 		match mode:
 			Mode.WAVE:
-				off.y = -amp * sin(TAU * _t / Cfg.FX_WAVE_PERIOD - i * Cfg.FX_WAVE_LAG)
+				off.y = -amp * sin(TAU * _t / wave_period - i * wave_lag)
+				off.y = roundf(off.y / wave_step) * wave_step
 			Mode.SHAKE:
 				if _shake_left > 0.0:
 					off = Vector2(randi_range(-Cfg.FX_SHAKE_PX, Cfg.FX_SHAKE_PX), randi_range(-Cfg.FX_SHAKE_PX, Cfg.FX_SHAKE_PX))

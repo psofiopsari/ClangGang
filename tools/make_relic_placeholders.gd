@@ -46,7 +46,7 @@ const DRAW := {
 	"gold_tooth": "tooth", "walkie_talkie": "walkie", "sheriff": "sheriff", "clay": "clay",
 	"rubber_duck": "duck", "toolbox": "toolbox", "receipt": "receipt", "chili_pepper": "chili",
 	"bullseye": "bullseye", "traffic_cone": "cone", "pineapple": "pineapple", "oven_mitt": "mitt",
-	"tuning_fork": "fork", "batteries": "battery",
+	"tuning_fork": "fork", "batteries": "battery", "wishing_well": "well",
 }
 
 
@@ -350,3 +350,16 @@ func basil() -> void:
 	ellipse(10, 9, 5, 3, Color("4caf50"))
 	ellipse(22, 9, 5, 3, Color("4caf50"))
 	ellipse(16, 5, 3, 4, Color("4caf50"))
+
+func well() -> void:
+	rect(6, 4, 20, 3, Color("a0582a"))
+	rect(8, 7, 2, 10, Color("6a3a1a"))
+	rect(22, 7, 2, 10, Color("6a3a1a"))
+	rect(15, 7, 2, 7, Color("c8c0a8"))
+	rect(14, 13, 4, 3, Color("8a8a96"))
+	rect(5, 17, 22, 12, Color("8a8a96"))
+	rect(5, 17, 22, 3, Color("b0b0bc"))
+	rect(7, 18, 18, 2, Color("3a6ae0"))
+	rect(9, 22, 4, 3, Color("6a6a76"))
+	rect(18, 24, 5, 3, Color("6a6a76"))
+	circle(16, 18.5, 1.6, Color("f0c040"))

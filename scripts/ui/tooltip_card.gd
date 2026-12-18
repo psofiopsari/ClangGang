@@ -166,6 +166,25 @@ static func potion_spec(id: StringName, price: int = -1, controls: Array = []) -
 		"sections": sections, "controls": controls}
 
 
+## A relic's running number as one tooltip line ("" when it has none, or isn't owned).
+static func counter_line(id: StringName) -> String:
+	if not Game.has_relic(id):
+		return ""
+	match id:
+		&"metronome":
+			var left := Cfg.METRONOME_EVERY - Game.forges % Cfg.METRONOME_EVERY
+			return "Next trigger in %d forge%s" % [left, "" if left == 1 else "s"]
+		&"growing_anvil":
+			return "Now: +%d gold on sell" % Game.growing_bonus
+		&"hourglass":
+			return "Now: epic +%s%% this stage" % String.num(Game.hourglass_pts * 100.0, 1)
+		&"wishing_well":
+			return "Now: wild shape +%s%%" % String.num(Game.well_pts * 100.0, 2)
+		&"umbrella":
+			return "Now: %d forges carried into this stage" % Game.carry if Game.carry > 0 else ""
+	return ""
+
+
 static func relic_spec(id: StringName, price: int = -1) -> Dictionary:
 	var r := Cfg.relic(id)
 	var col: Color = Cfg.TIER_COLORS[int(r.get("tier", 0))] if r.has("tier") else Cfg.GOLD
@@ -175,8 +194,10 @@ static func relic_spec(id: StringName, price: int = -1) -> Dictionary:
 		more.append({"row": ["You own", "x%d" % Game.relic_count(id), Cfg.TEXT]})
 	if id == &"pocket_furnace" and Game.relic_count(id) > 0:
 		more.append({"sub": ["Chance now", Odds.pct(Game.furnace_chance())]})
-	if id == &"growing_anvil" and Game.has_relic(id):
-		more.append({"sub": ["Pays now", "+%d gold per sale" % Game.growing_bonus]})
+	# Counters (Handoff 2): any running number shows here, never on the icon.
+	var now := counter_line(id)
+	if now != "":
+		more.append({"text": now, "color": Cfg.GOLD})
 	if id in [&"lucky_anvil", &"fine_metal"] and Game.has_relic(id) and Chances.common_maxed(Game.mods()):
 		more.append({"row": ["Maxed", "more copies do nothing", Cfg.BAD]})
 	if price >= 0:
