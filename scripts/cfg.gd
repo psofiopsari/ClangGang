@@ -184,7 +184,7 @@ const RELICS: Array[Dictionary] = [
 	{"id": &"growing_anvil", "name": "Basil", "tier": Tier.RARE, "stack": false, "trigger": &"sell"},
 	{"id": &"spare_parts", "name": "Oven Mitt", "tier": Tier.RARE, "stack": false, "trigger": &"sell"},
 	{"id": &"perfect_pitch", "name": "Tuning Fork", "tier": Tier.RARE, "stack": false, "trigger": &"fill"},
-	{"id": &"batteries", "name": "Battery", "tier": Tier.RARE, "stack": true, "trigger": &"passive"},
+	{"id": &"batteries", "name": "Battery", "art": "batteries", "tier": Tier.RARE, "stack": true, "trigger": &"passive"},
 	# Handoff 2 (2026-12-17): 14 new relics. "art": the art file when it isn't the name.
 	{"id": &"paycheck", "name": "Paycheck", "tier": Tier.COMMON, "stack": true, "trigger": &"stage"},
 	{"id": &"metronome", "name": "Metronome", "tier": Tier.COMMON, "stack": false, "trigger": &"passive"},
