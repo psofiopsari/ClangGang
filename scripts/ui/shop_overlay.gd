@@ -121,7 +121,7 @@ func _rebuild() -> void:
 	var sp := Control.new()
 	sp.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	head.add_child(sp)
-	head.add_child(coin(32))
+	head.add_child(coin(TITLE_PX)   # the coin is the same size as its text (user))
 	var g2 := Control.new()
 	g2.custom_minimum_size = Vector2(12, 0)
 	head.add_child(g2)
@@ -348,7 +348,7 @@ class ShopTile extends Control:
 		ph.alignment = BoxContainer.ALIGNMENT_CENTER
 		ph.add_theme_constant_override("separation", 8)
 		ph.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		ph.add_child(ShopOverlay.coin(32))
+		ph.add_child(ShopOverlay.coin(NAME_PX))
 		_price = ShopOverlay._lbl("", NAME_PX, INK_GOLD)
 		ph.add_child(_price)
 		v.add_child(ph)
