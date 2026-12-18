@@ -126,6 +126,8 @@ const RAINBOW_DUST_POINTS := 0.01           # Chameleon (was Paintbrush)
 const STAR_SEEKER_STEP := 0.01              # Sheriff
 const WILD_SEEDS_POINTS := 0.01             # Clay
 const FINE_METAL_POINTS := 0.02             # Rubber Duck: uncommon +2%
+const CROWN_POINTS := 0.01                  # Crown (placeholder name): legendary +1% (base 1%), per copy
+const COMET_POINTS := 0.005                 # Comet (placeholder name): mythic +0.5% (base 0.5%), per copy
 const HOARDER_GOLD := 2                     # Toolbox: per bench part, per copy
 const HAGGLER_DISCOUNT := 0.25              # Receipt
 const INK_BOTTLE_GOLD := 10                 # Ink Bottle: per copy
@@ -168,6 +170,8 @@ const RELICS: Array[Dictionary] = [
 	{"id": &"star_seeker", "name": "Sheriff", "tier": Tier.UNCOMMON, "stack": true, "trigger": &"passive", "odds": true},
 	{"id": &"wild_seeds", "name": "Clay", "tier": Tier.UNCOMMON, "stack": true, "trigger": &"passive", "odds": true},
 	{"id": &"fine_metal", "name": "Rubber Duck", "tier": Tier.UNCOMMON, "stack": true, "trigger": &"passive", "odds": true},
+	{"id": &"crown", "name": "Crown", "tier": Tier.RARE, "stack": true, "trigger": &"passive", "odds": true},
+	{"id": &"comet", "name": "Comet", "tier": Tier.LEGENDARY, "stack": true, "trigger": &"passive", "odds": true},
 	{"id": &"hoarders_bench", "name": "Toolbox", "tier": Tier.UNCOMMON, "stack": true, "trigger": &"passive"},
 	{"id": &"haggler", "name": "Receipt", "tier": Tier.UNCOMMON, "stack": false, "trigger": &"passive"},
 	{"id": &"ink_bottle", "name": "Ink Bottle", "tier": Tier.UNCOMMON, "stack": true, "trigger": &"forge"},
@@ -417,6 +421,10 @@ static func _relic_body(id: StringName) -> String:
 			return "Wild shape +%s%%." % _pts(WILD_SEEDS_POINTS)
 		&"fine_metal":
 			return "Uncommon +%s%%." % _pts(FINE_METAL_POINTS)
+		&"crown":
+			return "Legendary +%s%%." % _pts(CROWN_POINTS)
+		&"comet":
+			return "Mythic +%s%%." % _pts(COMET_POINTS)
 		&"hoarders_bench":
 			return "+%d gold per bench part on every sale." % HOARDER_GOLD
 		&"haggler":

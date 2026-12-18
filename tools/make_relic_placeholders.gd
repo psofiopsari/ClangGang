@@ -46,7 +46,7 @@ const DRAW := {
 	"gold_tooth": "tooth", "walkie_talkie": "walkie", "sheriff": "sheriff", "clay": "clay",
 	"rubber_duck": "duck", "toolbox": "toolbox", "receipt": "receipt", "chili_pepper": "chili",
 	"bullseye": "bullseye", "traffic_cone": "cone", "pineapple": "pineapple", "oven_mitt": "mitt",
-	"tuning_fork": "fork", "batteries": "battery", "wishing_well": "well",
+	"tuning_fork": "fork", "batteries": "battery", "wishing_well": "well", "crown": "crown", "comet": "comet",
 }
 
 
@@ -363,3 +363,28 @@ func well() -> void:
 	rect(9, 22, 4, 3, Color("6a6a76"))
 	rect(18, 24, 5, 3, Color("6a6a76"))
 	circle(16, 18.5, 1.6, Color("f0c040"))
+
+
+func crown() -> void:
+	# A gold crown: band, three points with gems, a shine.
+	rect(6, 18, 20, 7, Color("e0a820"))
+	rect(6, 24, 20, 2, Color("a07008"))
+	rect(6, 10, 4, 8, Color("e0a820"))
+	rect(14, 7, 4, 11, Color("e0a820"))
+	rect(22, 10, 4, 8, Color("e0a820"))
+	rect(10, 14, 4, 4, Color("e0a820"))
+	rect(18, 14, 4, 4, Color("e0a820"))
+	circle(15.5, 21, 1.8, Color("ff8a1e"))
+	circle(10, 21, 1.4, Color("3a6ae0"))
+	circle(21.5, 21, 1.4, Color("3a6ae0"))
+	rect(7, 19, 2, 3, Color("fff0a0"))
+
+func comet() -> void:
+	# A comet: a bright head with a fading tail down to the left.
+	for k in 7:
+		var t := float(k) / 6.0
+		var c := Color("ff3a5a").lerp(Color("6a2a8a"), t)
+		rect(17 - k * 2, 13 + k * 2, 6 - int(t * 3), 4 - int(t * 2), c)
+	circle(21, 10, 5.5, Color("ff6a7a"))
+	circle(21, 10, 3.5, Color("ffd0d8"))
+	rect(20, 8, 2, 2, Color.WHITE)

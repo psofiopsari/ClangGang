@@ -326,7 +326,7 @@ func _relics() -> void:
 		if Cfg.relic_text(r.id) == "":
 			_check("%s has a text" % r.name, false)
 	print("  relics: %d in the shop, %d disabled" % [Cfg.RELICS.size(), Cfg.RELICS_DISABLED.size()])
-	_check("56 relics", Cfg.RELICS.size() == 56)
+	_check("58 relics", Cfg.RELICS.size() == 58)
 	_check("renamed: Nyx, Piggy Bank", Cfg.relic(&"lucky_anvil").name == "Nyx" and Cfg.relic(&"coin_magnet").name == "Piggy Bank")
 	_check("apple text: 'Circle +3%%.' (%s)" % Cfg.relic_text(&"apple"), Cfg.relic_text(&"apple") == "Circle +3%.")
 	var b0: Dictionary = Roller.default_mods()
@@ -340,7 +340,7 @@ func _relics() -> void:
 		price_ok = price_ok and o.price == roundi(Cfg.relic_price(Cfg.relic(o.id)) * 1.5)
 	G.close_shop()
 	_check("shop relic prices x1.5", price_ok and Cfg.boosted(Cfg.RELIC_TIER_PRICES[0]) == 45)
-	_check("9 legendary relics", Cfg.RELICS.filter(func(r: Dictionary) -> bool: return r.tier == Cfg.Tier.LEGENDARY).size() == 9)
+	_check("10 legendary relics", Cfg.RELICS.filter(func(r: Dictionary) -> bool: return r.tier == Cfg.Tier.LEGENDARY).size() == 10)
 	_check("trigger texts: 'On sell: +1 gold...', passive ones plain", Cfg.relic_text(&"growing_anvil").begins_with("On sell: +1 gold") and Cfg.relic_text(&"lucky_anvil") == "Rare chance +3%." and Cfg.relic_text(&"hot_hand").begins_with("On fill:"))
 	_check("the tag says Stacks (max 3) for Traffic Cone", Cfg.relic_tag(&"deep_bench") == "Rare  -  Stacks (max 3)")
 	# Stacking and uniques.
@@ -759,11 +759,11 @@ func _new_content() -> void:
 	var C := Cfg.Col
 	if G.shop_is_open:
 		G.close_shop()
-	_check("56 relics and 23 potions", Cfg.RELICS.size() == 56 and Cfg.POTIONS.size() == 23)
+	_check("58 relics and 23 potions", Cfg.RELICS.size() == 58 and Cfg.POTIONS.size() == 23)
 	var tiers := [0, 0, 0, 0]
 	for r in Cfg.RELICS:
 		tiers[r.tier] += 1
-	_check("relic tiers 13 / 18 / 16 / 9 (%s)" % str(tiers), tiers == [13, 18, 16, 9])
+	_check("relic tiers 13 / 18 / 17 / 10 (%s)" % str(tiers), tiers == [13, 18, 17, 10])
 	var ptiers := [0, 0, 0, 0]
 	for p in Cfg.POTIONS:
 		ptiers[p.tier] += 1

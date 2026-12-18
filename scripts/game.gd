@@ -210,6 +210,12 @@ func mods() -> Dictionary:
 	n = relic_count(&"lucky_anvil")
 	if n > 0:
 		m.rarity = Chances.raise_tier(m.rarity, Cfg.Rarity.RARE, Cfg.LUCKY_ANVIL_POINTS * n)[0]
+	n = relic_count(&"crown")
+	if n > 0:
+		m.rarity = Chances.raise_tier(m.rarity, Cfg.Rarity.LEGENDARY, Cfg.CROWN_POINTS * n)[0]
+	n = relic_count(&"comet")
+	if n > 0:
+		m.rarity = Chances.raise_tier(m.rarity, Cfg.Rarity.MYTHIC, Cfg.COMET_POINTS * n)[0]
 	# Hourglass: epic, built up by this stage's forges.
 	if hourglass_pts > 0.0:
 		m.rarity = Chances.raise_tier(m.rarity, Cfg.Rarity.EPIC, hourglass_pts)[0]
