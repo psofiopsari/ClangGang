@@ -46,7 +46,7 @@ const DRAW := {
 	"gold_tooth": "tooth", "walkie_talkie": "walkie", "sheriff": "sheriff", "clay": "clay",
 	"rubber_duck": "duck", "toolbox": "toolbox", "receipt": "receipt", "chili_pepper": "chili",
 	"bullseye": "bullseye", "traffic_cone": "cone", "pineapple": "pineapple", "oven_mitt": "mitt",
-	"tuning_fork": "fork", "batteries": "battery", "wishing_well": "well", "crown": "crown", "comet": "comet",
+	"tuning_fork": "fork", "batteries": "battery", "wishing_well": "well", "crown_temple": "crown", "comet": "comet",
 }
 
 
