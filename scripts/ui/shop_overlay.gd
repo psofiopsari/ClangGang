@@ -121,7 +121,7 @@ func _rebuild() -> void:
 	var sp := Control.new()
 	sp.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	head.add_child(sp)
-	head.add_child(coin(TITLE_PX)   # the coin is the same size as its text (user))
+	head.add_child(coin(TITLE_PX))   # the coin is the same size as its text (user)
 	var g2 := Control.new()
 	g2.custom_minimum_size = Vector2(12, 0)
 	head.add_child(g2)
