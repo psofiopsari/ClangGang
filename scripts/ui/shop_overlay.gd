@@ -20,10 +20,11 @@ const NAME_PX := 32             # Monogram at 2x
 const LABEL_PX := 32            # section labels
 const TITLE_PX := 48            # "THE SHOP" (the wave's approved numbers are for 48)
 const HINT_PX := 16
-const LEDGE_TOP := Color("d696c4")
-const LEDGE_BODY := Color("96608c")
-const LEDGE_UNDER := Color("462848")
-const LEDGE_H := [3, 9, 6]      # top edge, body, underside (px)
+# Shelf lines: the panel border's own two lines (user, 2026-12-18), 1 art px each.
+const LEDGE_TOP := Color("c28bb2")
+const LEDGE_BODY := Color("21231e")
+const LEDGE_UNDER := Color("21231e")
+const LEDGE_H := [3, 3, 0]      # pink, dark (px)
 const POTION_NAME := Color("c98bff")
 const SECTION_GAP := 18
 # The paper (user, 2026-12-18): a light milky beige inside the border, softly dithered (a
@@ -33,9 +34,9 @@ const PAPER_DOT := Color("aa9a7b")
 const DITHER_TOP := 0.05        # share of dark dots at the top ...
 const DITHER_BOTTOM := 0.35     # ... and at the bottom
 const PAPER_INSET := 12         # inside the border's pink and dark lines (4 art px)
-const INK := Color("2a221c")    # plain text
-const INK_MUTED := Color("554838")
-const INK_GOLD := Color("6e4500")
+const INK := Color("21231e")    # plain text: the border's dark line next to the pink (user)
+const INK_MUTED := Color("21231e")
+const INK_GOLD := Color("21231e")
 const INK_BAD := Color("9a1f14")
 const INK_POTION := Color("5a2590")
 
