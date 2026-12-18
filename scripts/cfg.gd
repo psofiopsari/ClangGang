@@ -37,7 +37,7 @@ const FORGE_COST := 0               # (Handoff 2, user 2026-12-15) forging is fr
 # from a band of odds per forge (Stages.BAND_*), and each top slot is harder than the last.
 # true = slots are picked by the robot's measured fill chance (data/slot_fill.json) against
 # FILL_TARGETS [top, middle, bottom] per stage; no "harder than the last top" rule.
-const MEASURED_RATING := false
+const MEASURED_RATING := true
 # Stages 1-6: the fill the robot measured for today's bands (relics and potions, median).
 # Stages 7-10: the top eases down to 10% at stage 10; middle and bottom stay as measured.
 const FILL_TARGETS := [   # [top, middle, bottom] per stage

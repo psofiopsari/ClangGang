@@ -671,7 +671,7 @@ func _forge_limit() -> void:
 		if i > 0 and o >= float(G.pyramids[i - 1][0].odds):
 			rising = false
 	print("  top slots (seed 77):" + line)
-	_check("every stage's top slot is rarer than the last", rising)
+	_check("every stage's top slot is rarer than the last (old rating only)", rising or Cfg.MEASURED_RATING)
 	var t0 := Time.get_ticks_msec()
 	Odds.slot_odds(G.pyramids[9][0].conds, G.mods())
 	print("  stage hover odds took %d ms" % (Time.get_ticks_msec() - t0))
