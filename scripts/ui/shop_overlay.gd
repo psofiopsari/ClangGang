@@ -26,6 +26,18 @@ const LEDGE_UNDER := Color("462848")
 const LEDGE_H := [3, 9, 6]      # top edge, body, underside (px)
 const POTION_NAME := Color("c98bff")
 const SECTION_GAP := 18
+# The paper (user, 2026-12-18): a light milky beige inside the border, softly dithered (a
+# 4x4 ordered dither in 3 px art pixels, a little denser toward the bottom). Text on it is ink.
+const PAPER := Color("f1e8d6")
+const PAPER_DOT := Color("e3d6bd")
+const DITHER_TOP := 0.05        # share of dark dots at the top ...
+const DITHER_BOTTOM := 0.35     # ... and at the bottom
+const PAPER_INSET := 12         # inside the border's pink and dark lines (4 art px)
+const INK := Color("3e342c")    # plain text
+const INK_MUTED := Color("8a7a68")
+const INK_GOLD := Color("a8700c")
+const INK_BAD := Color("c0392b")
+const INK_POTION := Color("7a3fb8")
 
 var _cards: Dictionary = {}   # "relic:i" / "part:i" / "potion:i" -> ShopTile
 var _gold: Label
@@ -46,6 +58,7 @@ func _init() -> void:
 	_panel.custom_minimum_size = Vector2(PANEL_W, 0)
 	_panel.size = Vector2(PANEL_W, 0)
 	add_child(_panel)
+	_panel.draw.connect(_draw_paper)
 	_box = VBoxContainer.new()
 	_box.add_theme_constant_override("separation", 6)
 	_panel.add_child(_box)
@@ -65,6 +78,11 @@ static func _lbl(t: String, px: int, col: Color) -> Label:
 	l.add_theme_color_override("font_color", col)
 	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	return l
+
+
+## A colour made dark enough to read on the paper.
+static func ink(c: Color) -> Color:
+	return c.darkened(0.45) if c.get_luminance() > 0.35 else c.darkened(0.15)
 
 
 static func coin(px := 32) -> TextureRect:
@@ -96,7 +114,7 @@ func _rebuild() -> void:
 	title.text = "THE SHOP"
 	title.mode = TextFx.Mode.WAVE
 	title.font_size = TITLE_PX
-	title.color = Cfg.GOLD
+	title.color = INK_GOLD
 	title.custom_minimum_size = Vector2(360, TITLE_PX + 16)
 	head.add_child(title)
 	var sp := Control.new()
@@ -106,25 +124,25 @@ func _rebuild() -> void:
 	var g2 := Control.new()
 	g2.custom_minimum_size = Vector2(12, 0)
 	head.add_child(g2)
-	_gold = _lbl("", TITLE_PX, Cfg.GOLD)
+	_gold = _lbl("", TITLE_PX, INK_GOLD)
 	head.add_child(_gold)
 	_box.add_child(head)
 	_gap(SECTION_GAP)
 	# Relics.
-	_box.add_child(_lbl("RELICS", LABEL_PX, Cfg.MUTED))
+	_box.add_child(_lbl("RELICS", LABEL_PX, INK_MUTED))
 	var relics: Array[Control] = []
 	for i in Game.shop_relics.size():
 		var t := ShopTile.new(&"relic", i)
 		relics.append(t)
 		_cards["relic:%d" % i] = t
 	if relics.is_empty():
-		var none := _lbl("You own every relic.", NAME_PX, Cfg.MUTED)
+		var none := _lbl("You own every relic.", NAME_PX, INK_MUTED)
 		none.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		relics.append(none)
 	_shelf(relics)
 	_gap(SECTION_GAP)
 	# Parts and potions share the second shelf.
-	_box.add_child(_lbl("PARTS AND POTIONS", LABEL_PX, Cfg.MUTED))
+	_box.add_child(_lbl("PARTS AND POTIONS", LABEL_PX, INK_MUTED))
 	var wares: Array[Control] = []
 	for i in Game.shop_parts.size():
 		var t := ShopTile.new(&"part", i)
@@ -139,8 +157,8 @@ func _rebuild() -> void:
 	# The bench with the bin (usable here, to make room before buying), then Close.
 	var bh := HBoxContainer.new()
 	bh.add_theme_constant_override("separation", 24)
-	bh.add_child(_lbl("BENCH", LABEL_PX, Cfg.MUTED))
-	var hint := _lbl("drag a part to the bin to recycle it", HINT_PX, Cfg.MUTED)
+	bh.add_child(_lbl("BENCH", LABEL_PX, INK_MUTED))
+	var hint := _lbl("drag a part to the bin to recycle it", HINT_PX, INK_MUTED)
 	hint.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	bh.add_child(hint)
 	_box.add_child(bh)
@@ -155,12 +173,12 @@ func _rebuild() -> void:
 	var fill := Control.new()
 	fill.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	bottom.add_child(fill)
-	var close := _lbl("CLOSE   (Esc)", LABEL_PX, Cfg.TEXT)
+	var close := _lbl("CLOSE   (Esc)", LABEL_PX, INK)
 	close.mouse_filter = Control.MOUSE_FILTER_STOP
 	close.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	close.size_flags_vertical = Control.SIZE_SHRINK_END
-	close.mouse_entered.connect(func() -> void: close.add_theme_color_override("font_color", Cfg.GOLD))
-	close.mouse_exited.connect(func() -> void: close.add_theme_color_override("font_color", Cfg.TEXT))
+	close.mouse_entered.connect(func() -> void: close.add_theme_color_override("font_color", INK_GOLD))
+	close.mouse_exited.connect(func() -> void: close.add_theme_color_override("font_color", INK))
 	close.gui_input.connect(func(e: InputEvent) -> void:
 		if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT:
 			Game.close_shop())
@@ -173,6 +191,33 @@ func _rebuild() -> void:
 			break
 	_refresh()
 	_centre.call_deferred()
+
+
+var _paper: Texture2D
+
+
+## The paper: beige inside the border line (its rounded corners keep the frame's own pixels),
+## the dither texture drawn at 3x over it, clear of the corners.
+func _draw_paper() -> void:
+	var r := Rect2(Vector2.ZERO, _panel.size).grow(-PAPER_INSET)
+	# Two rects leave each corner's single art pixel to the frame's dark line.
+	_panel.draw_rect(Rect2(r.position + Vector2(3, 0), r.size - Vector2(6, 0)), PAPER)
+	_panel.draw_rect(Rect2(r.position + Vector2(0, 3), r.size - Vector2(0, 6)), PAPER)
+	var inner := r.grow(-3)
+	var w := int(inner.size.x / 3)
+	var h := int(inner.size.y / 3)
+	if w <= 0 or h <= 0:
+		return
+	if _paper == null or _paper.get_width() != w or _paper.get_height() != h:
+		var bayer := [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5]
+		var img := Image.create(w, h, false, Image.FORMAT_RGBA8)
+		for y in h:
+			var d := lerpf(DITHER_TOP, DITHER_BOTTOM, float(y) / maxf(1.0, h - 1))
+			for x in w:
+				if (bayer[(y % 4) * 4 + x % 4] + 0.5) / 16.0 < d:
+					img.set_pixel(x, y, PAPER_DOT)
+		_paper = ImageTexture.create_from_image(img)
+	_panel.draw_texture_rect(_paper, Rect2(inner.position, Vector2(w, h) * 3), false)
 
 
 ## Keep the panel in the middle of the screen as it grows taller.
@@ -261,7 +306,7 @@ class ShopTile extends Control:
 		add_child(v)
 		var icon: Control
 		var nm_text := ""
-		var name_col := Cfg.TEXT
+		var name_col := INK
 		match kind:
 			&"relic":
 				var r := Cfg.relic(_offer().id)
@@ -271,13 +316,13 @@ class ShopTile extends Control:
 				ri.shop_preview = true
 				icon = ri
 				nm_text = r.name
-				name_col = col
+				name_col = ShopOverlay.ink(col)
 			&"part":
 				var p: Part = _offer().part
 				col = Cfg.RARITY_COLORS[p.rarity] if p.rarity > 0 else Color("b8b8c4")
 				icon = PartTile.new("preview", 0, ICON_PX, p)
 				nm_text = Cfg.SHAPE_NAMES[p.shape].capitalize() if not p.is_double() else "Double"
-				name_col = TooltipCard.color_of(p.color)
+				name_col = ShopOverlay.ink(TooltipCard.color_of(p.color))
 			_:
 				var d := Cfg.potion(_offer().id)
 				col = Cfg.TIER_COLORS[int(d.get("tier", 0))]
@@ -285,7 +330,7 @@ class ShopTile extends Control:
 				pt.fixed_potion = Potion.make(_offer().id)
 				icon = pt
 				nm_text = String(d.get("name", ""))
-				name_col = POTION_NAME
+				name_col = INK_POTION
 		icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		var top := Control.new()
 		top.custom_minimum_size = Vector2(TILE_W, ICON_PX + 8)
@@ -303,7 +348,7 @@ class ShopTile extends Control:
 		ph.add_theme_constant_override("separation", 8)
 		ph.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		ph.add_child(ShopOverlay.coin(32))
-		_price = ShopOverlay._lbl("", NAME_PX, Cfg.GOLD)
+		_price = ShopOverlay._lbl("", NAME_PX, INK_GOLD)
 		ph.add_child(_price)
 		v.add_child(ph)
 		var pad := Control.new()
@@ -328,12 +373,12 @@ class ShopTile extends Control:
 			return
 		if o.sold:
 			_price.text = "Bought"
-			_price.add_theme_color_override("font_color", Cfg.MUTED)
+			_price.add_theme_color_override("font_color", INK_MUTED)
 			modulate = Color(1, 1, 1, 0.4)
 		else:
 			var p := Game.offer_price(o)
 			_price.text = "free" if p == 0 else str(p)
-			_price.add_theme_color_override("font_color", Cfg.GOLD if Game.gold >= p else Cfg.BAD)
+			_price.add_theme_color_override("font_color", INK_GOLD if Game.gold >= p else INK_BAD)
 			modulate = Color.WHITE
 
 	func _buy() -> void:
@@ -358,17 +403,9 @@ class ShopTile extends Control:
 
 	func _draw() -> void:
 		var r := Rect2(Vector2.ZERO, size)
-		# A soft round glow behind the icon in the rarity colour (low alpha, fades out).
-		var c := Vector2(size.x * 0.5, 8 + ICON_PX * 0.5)
-		var a := 0.22
-		if special:
-			var t := Time.get_ticks_msec() / 1000.0
-			a = 0.3 + 0.12 * sin(t * 3.0) + 0.5 * clampf(1.0 - (t - _born) / 0.8, 0.0, 1.0)
-		for k in 8:
-			draw_circle(c, ICON_PX * (0.85 - k * 0.09), Color(col, a / 8.0))
 		if _hover or has_focus():
-			draw_rect(r, Color(1, 1, 1, 0.06))
-			PartDraw._frame(self, r, col, 2)
+			draw_rect(r, Color(0, 0, 0, 0.06))
+			PartDraw._frame(self, r, ShopOverlay.ink(col), 2)
 
 	func _make_custom_tooltip(_t: String) -> Object:
 		var o := _offer()
