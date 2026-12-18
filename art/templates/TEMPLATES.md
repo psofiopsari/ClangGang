@@ -22,3 +22,4 @@ Yellow = where a part (shape) sits. Remake with
 | Forge button | 128 x 32 | 384 x 96 | 768, 712 | already your art |
 
 `layout_1920x1080.png` (screen size) shows every box where it sits.
+| Shop panel | 384 x 284 | 1152 x 852 | 384, 114 (centred) | template shop_panel_draw_384x284.png: cyan = contents (art 14,14 to 370,270), yellow bands = header, relic shelf, parts shelf, bench; pink lines = the shelf lines. Finished art: art/borders/shop_panel_384x284.png (drawn at 3x, replaces the beige paper). |

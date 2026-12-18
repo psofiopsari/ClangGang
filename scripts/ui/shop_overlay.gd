@@ -13,8 +13,10 @@ extends Control
 const SHELF_ITEMS := 5          # tiles a row, then the shelf wraps
 const TILE_W := 200
 const TILE_GAP := 16
-const PAD := 42                 # the panel's inner margin
+const PAD := 44                 # the panel's inner margin: PANEL_W 1152 = 384 art px at 3x
 const PANEL_W := SHELF_ITEMS * TILE_W + (SHELF_ITEMS - 1) * TILE_GAP + PAD * 2
+const PANEL_H := 852            # 284 art px at 3x: the shop border art's base size is 384 x 284 (template art/templates/shop_panel_draw_384x284.png; the finished art goes in art/borders/shop_panel_384x284.png)
+const SHOP_ART := "shop_panel_384x284"
 const ICON_PX := 96             # 32 px art at 3x
 const NAME_PX := 32             # Monogram at 2x
 const LABEL_PX := 32            # section labels
@@ -44,6 +46,7 @@ var _cards: Dictionary = {}   # "relic:i" / "part:i" / "potion:i" -> ShopTile
 var _gold: Label
 var _box: VBoxContainer
 var _panel: PanelContainer
+var _own_art := false
 
 
 func _init() -> void:
@@ -54,9 +57,12 @@ func _init() -> void:
 	dim.size = size
 	add_child(dim)
 	_panel = PanelContainer.new()
-	_panel.add_theme_stylebox_override("panel", Ui.frame_style(PAD))
+	# The user's own shop border (art/borders/shop_panel_384x284.png, drawn at 3x) when it exists,
+	# else the side panel border with the beige paper drawn in code.
+	_own_art = Ui.art(SHOP_ART) != null
+	_panel.add_theme_stylebox_override("panel", Ui.frame_style(PAD, SHOP_ART if _own_art else "side_panel_224x352"))
 	_panel.position = Vector2((1920 - PANEL_W) / 2, 40)
-	_panel.custom_minimum_size = Vector2(PANEL_W, 0)
+	_panel.custom_minimum_size = Vector2(PANEL_W, PANEL_H)
 	_panel.size = Vector2(PANEL_W, 0)
 	add_child(_panel)
 	_panel.draw.connect(_draw_paper)
@@ -200,6 +206,8 @@ var _paper: Texture2D
 ## The paper: beige inside the border line (its rounded corners keep the frame's own pixels),
 ## the dither texture drawn at 3x over it, clear of the corners.
 func _draw_paper() -> void:
+	if _own_art:
+		return
 	var r := Rect2(Vector2.ZERO, _panel.size).grow(-PAPER_INSET)
 	# Two rects leave each corner's single art pixel to the frame's dark line.
 	_panel.draw_rect(Rect2(r.position + Vector2(3, 0), r.size - Vector2(6, 0)), PAPER)
