@@ -272,12 +272,32 @@ static func _generate_measured(stage: int, rng: RandomNumberGenerator) -> Array[
 static var _rated: Dictionary = {}   # stage -> [[pool entry, fill chance], ...] (rated slots only)
 
 
+## Slots needing 2 or more of the rarest parts (mythics and doubles, 0.5% each) are left out of the
+## measured rating (user 2026-12-18): the robot kept spare ones on the bench between fills, so its
+## numbers made them look far easier than they are (stage 7 "2 triangles and 2 mythic parts",
+## stage 8 "3 red parts and 2 doubles").
+static func _collects_rarest(e: Dictionary) -> bool:
+	var n := 0
+	for c: Dictionary in e.conds:
+		match c.t:
+			"rarity_at":
+				n += 1 if int(c.min) >= Cfg.Rarity.MYTHIC else 0
+			"count":
+				if c.kind == "rarity" and int(c.value) >= Cfg.Rarity.MYTHIC:
+					n += int(c.n)
+			"double":
+				n += 1
+			"doubles":
+				n += int(c.n)
+	return n >= 2
+
+
 static func _rated_for(stage: int) -> Array:
 	if not _rated.has(stage):
 		var list: Array = []
 		var r := rates()
 		for e: Dictionary in pool():
-			if r.has(e.key):
+			if r.has(e.key) and not _collects_rarest(e):
 				list.append([e, fill_chance(r[e.key], stage)])
 		_rated[stage] = list
 	return _rated[stage]

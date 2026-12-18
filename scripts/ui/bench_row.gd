@@ -32,7 +32,12 @@ func rebuild() -> void:
 		remove_child(c)
 		c.queue_free()
 	tiles.clear()
-	var n := Game.bench.size() + 1   # + the bin
+	var art := Ui.art("bench_tile_42x42") != null
+	# The bin is one more tile at the end when it fits; on a full width bench (4 slots under the
+	# forge) it becomes a wide, short bar under the bench instead (user 2026-12-18).
+	var pitch := (BORDER_PX + BORDER_GAP) if art else (tile_px + GAP)
+	var bin_inline := (Game.bench.size() + 1) * pitch - (BORDER_GAP if art else GAP) <= max_width + 0.5
+	var n := Game.bench.size() + (1 if bin_inline else 0)
 	var px := tile_px
 	# With the border art, tiles sit far enough apart for their 126 px borders.
 	gap = (BORDER_PX - px + BORDER_GAP) if Ui.art("bench_tile_42x42") != null else GAP
@@ -44,8 +49,14 @@ func rebuild() -> void:
 		var t := PartTile.new("bench", i, px)
 		add_child(t)
 		tiles.append(t)
-	add_child(BinZone.new(px))
 	size = Vector2(n * px + gap * (n - 1), px)
+	if bin_inline:
+		add_child(BinZone.new(px))
+	else:
+		var edge := (BORDER_PX - px) / 2 if art else 0   # the borders reach this far past the tiles
+		var bar := BinZone.new(px, Vector2(size.x + edge * 2, BinZone.BAR_H))
+		bar.offset = Vector2(-edge, px + edge + BORDER_GAP)
+		add_child(bar)
 	custom_minimum_size = size
 	if centre_x >= 0.0:
 		position.x = roundf(centre_x - size.x * 0.5)

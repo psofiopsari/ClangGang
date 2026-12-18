@@ -61,7 +61,7 @@ const STRIKE_PRICES: Array[int] = [5, 7, 10, 14]
 const STRIKE_PRICE_GROWTH := 1.4
 
 # --- Bench ---------------------------------------------------------------
-const BENCH_START := 1
+const BENCH_START := 2                    # (user 2026-12-18: was 1; still max 4 with Traffic Cones)
 const BENCH_SHOP_PARTS_ONLY := false
 
 # --- Shop ----------------------------------------------------------------
@@ -136,7 +136,7 @@ const HOT_HAND_FORGES := 1                  # Chili Pepper: free forges after a 
 const HOT_HAND_COUNTS := true               # (flag) Chili Pepper's free forge still uses the stage limit
 const BULLSEYE_FLOOR := Rarity.RARE         # Bullseye: the middle part's lowest rarity
 const DEEP_BENCH_SLOTS := 1                 # Traffic Cone: per copy
-const DEEP_BENCH_MAX := 3                   # Traffic Cone: max copies (bench 1 + 3 = 4, Handoff 2)
+const DEEP_BENCH_MAX := 2                   # Traffic Cone: max copies (bench 2 + 2 = 4)
 const MIRROR_ANVIL_CHANCE := 0.20           # Matchbox: the bottom part copies the top part
 const GROWING_ANVIL_START := 1              # Basil
 const BATTERIES_FORGES := 2                 # Battery (id batteries): per copy, every stage (Handoff 2: was 3)

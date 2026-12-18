@@ -126,6 +126,9 @@ func _run() -> void:
 	G.gold = 1000
 	var id: StringName = G.shop_relics[0].id
 	_check("buy relic", G.buy_relic(0) and G.has_relic(id))
+	for k in G.bench.size():
+		if G.bench[k] == null:
+			G.bench[k] = Part.make(S.CIRCLE, C.RED, 0)
 	_check("bench full refuses a part", not G.buy_part(0))
 	G.bench[0] = null
 	_check("buy part to bench", G.buy_part(0) and G.bench[0] != null and (G.bench[0] as Part).from_shop)
@@ -342,7 +345,7 @@ func _relics() -> void:
 	_check("shop relic prices x1.5", price_ok and Cfg.boosted(Cfg.RELIC_TIER_PRICES[0]) == 45)
 	_check("10 legendary relics", Cfg.RELICS.filter(func(r: Dictionary) -> bool: return r.tier == Cfg.Tier.LEGENDARY).size() == 10)
 	_check("trigger texts: 'On sell: +1 gold...', passive ones plain", Cfg.relic_text(&"growing_anvil").begins_with("On sell: +1 gold") and Cfg.relic_text(&"lucky_anvil") == "Rare chance +3%." and Cfg.relic_text(&"hot_hand").begins_with("On fill:"))
-	_check("the tag says Stacks (max 3) for Traffic Cone", Cfg.relic_tag(&"deep_bench") == "Rare  -  Stacks (max 3)")
+	_check("the tag says Stacks (max 2) for Traffic Cone", Cfg.relic_tag(&"deep_bench") == "Rare  -  Stacks (max 2)")
 	# Stacking and uniques.
 	G.gain_relic(&"lucky_anvil")
 	G.gain_relic(&"lucky_anvil")
@@ -376,10 +379,10 @@ func _relics() -> void:
 	_check("red crayon then paintbrush: red %s, rainbow %s" % [Odds.pct(m.color[C.RED]), Odds.pct(m.color[C.RAINBOW])], m.color[C.RED] > b.color[C.RED] + 0.04 and m.color[C.RED] > m.color[C.BLUE] and is_equal_approx(m.color[C.RAINBOW], Chances.raise(Chances.raise(b.color, C.RAINBOW, 0.01), C.RED, 0.05)[C.RAINBOW]))
 	G.gain_relic(&"twin_seeds")
 	_check("walkie talkie: double +1%", is_equal_approx(G.mods().double, Cfg.DOUBLE_CHANCE + 0.01))
-	# Traffic Cone: max 3 copies, bench 1 + 3.
+	# Traffic Cone: max 2 copies, bench 2 + 2.
 	for k in 5:
 		G.gain_relic(&"deep_bench")
-	_check("traffic cone stops at 3 (bench %d)" % G.bench.size(), G.relic_count(&"deep_bench") == 3 and G.bench.size() == 4)
+	_check("traffic cone stops at 2 (bench %d)" % G.bench.size(), G.relic_count(&"deep_bench") == 2 and G.bench.size() == 4)
 	G.gain_relic(&"bullseye")
 	# The shop never offers an owned unique relic, nor a relic at its max.
 	var pool_ok := true
