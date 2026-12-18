@@ -112,10 +112,6 @@ func _draw() -> void:
 			elif Game.wild_card_armed:
 				var pulse := 0.5 + 0.5 * sin(Time.get_ticks_msec() / 1000.0 * 8.0)
 				PartDraw._frame(self, r.grow(3), Color(Cfg.GOLD, 0.5 + 0.5 * pulse), 3)
-	if _flash > 0.0:
-		var k := _flash / 0.6
-		draw_rect(r, Color(1, 1, 1, 0.45 * k))
-		PartDraw._frame(self, r.grow(4.0 * (1.0 - k)), Color(col.lightened(0.4), k), 2)
 
 
 func _make_custom_tooltip(_for_text: String) -> Object:
