@@ -28,16 +28,16 @@ const POTION_NAME := Color("c98bff")
 const SECTION_GAP := 18
 # The paper (user, 2026-12-18): a light milky beige inside the border, softly dithered (a
 # 4x4 ordered dither in 3 px art pixels, a little denser toward the bottom). Text on it is ink.
-const PAPER := Color("f1e8d6")
-const PAPER_DOT := Color("e3d6bd")
+const PAPER := Color("b9aa8c")      # (user: f1e8d6 was far too bright)
+const PAPER_DOT := Color("aa9a7b")
 const DITHER_TOP := 0.05        # share of dark dots at the top ...
 const DITHER_BOTTOM := 0.35     # ... and at the bottom
 const PAPER_INSET := 12         # inside the border's pink and dark lines (4 art px)
-const INK := Color("3e342c")    # plain text
-const INK_MUTED := Color("8a7a68")
-const INK_GOLD := Color("a8700c")
-const INK_BAD := Color("c0392b")
-const INK_POTION := Color("7a3fb8")
+const INK := Color("2a221c")    # plain text
+const INK_MUTED := Color("554838")
+const INK_GOLD := Color("6e4500")
+const INK_BAD := Color("9a1f14")
+const INK_POTION := Color("5a2590")
 
 var _cards: Dictionary = {}   # "relic:i" / "part:i" / "potion:i" -> ShopTile
 var _gold: Label
@@ -82,7 +82,7 @@ static func _lbl(t: String, px: int, col: Color) -> Label:
 
 ## A colour made dark enough to read on the paper.
 static func ink(c: Color) -> Color:
-	return c.darkened(0.45) if c.get_luminance() > 0.35 else c.darkened(0.15)
+	return c.darkened(0.62) if c.get_luminance() > 0.35 else c.darkened(0.3)
 
 
 static func coin(px := 32) -> TextureRect:
