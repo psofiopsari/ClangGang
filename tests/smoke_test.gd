@@ -341,7 +341,7 @@ func _relics() -> void:
 		if Cfg.relic_text(r.id) == "":
 			_check("%s has a text" % r.name, false)
 	print("  relics: %d in the shop, %d disabled" % [Cfg.RELICS.size(), Cfg.RELICS_DISABLED.size()])
-	_check("66 relics", Cfg.RELICS.size() == 66)
+	_check("67 relics", Cfg.RELICS.size() == 67)
 	_check("renamed: Nyx, Piggy Bank", Cfg.relic(&"lucky_anvil").name == "Nyx" and Cfg.relic(&"coin_magnet").name == "Piggy Bank")
 	_check("apple text: 'Circle +3%%' (%s)" % Cfg.relic_text(&"apple"), Cfg.relic_text(&"apple") == "Circle +3%")
 	var b0: Dictionary = Roller.default_mods()
@@ -779,11 +779,11 @@ func _new_content() -> void:
 	var C := Cfg.Col
 	if G.shop_is_open:
 		G.close_shop()
-	_check("66 relics and 23 potions", Cfg.RELICS.size() == 66 and Cfg.POTIONS.size() == 23)
+	_check("67 relics and 23 potions", Cfg.RELICS.size() == 67 and Cfg.POTIONS.size() == 23)
 	var tiers := [0, 0, 0, 0]
 	for r in Cfg.RELICS:
 		tiers[r.tier] += 1
-	_check("relic tiers 14 / 20 / 22 / 10 (%s)" % str(tiers), tiers == [14, 20, 22, 10])
+	_check("relic tiers 14 / 20 / 23 / 10 (%s)" % str(tiers), tiers == [14, 20, 23, 10])
 	var ptiers := [0, 0, 0, 0]
 	for p in Cfg.POTIONS:
 		ptiers[p.tier] += 1
@@ -924,6 +924,17 @@ func _new_content() -> void:
 	G.anvil[1] = Part.make(S.SQUARE, C.BLUE, 5)
 	G.struck.emit(1)
 	_check("snowball: a struck mythic resets it too", G.snow_pts == 0.0)
+	# Bellows (2026-12-19): each strike on this totem heats the next ones; a forge resets it.
+	G.gain_relic(&"bellows")
+	_forge([Part.make(S.CIRCLE, C.RED, 0), Part.make(S.SQUARE, C.BLUE, 0), Part.make(S.TRIANGLE, C.GREEN, 0)])
+	var myth0: float = G.mods().rarity[Cfg.Rarity.MYTHIC]
+	G.charges = 5
+	G.strike(0)
+	G.strike(1)
+	_check("bellows: two strikes, two steps hotter", G.bellows_n == 2 and G.mods().rarity[Cfg.Rarity.MYTHIC] > myth0)
+	_forge()
+	_check("bellows: a new forge resets it", G.bellows_n == 0)
+	G.relics.erase(&"bellows")
 	G.gain_relic(&"cherries")
 	var dbl: float = G.mods().double
 	G.bench[0] = Part.make(S.CIRCLE, C.RED, 0, S.STAR, C.BLUE)

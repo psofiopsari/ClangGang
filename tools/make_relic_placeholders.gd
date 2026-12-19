@@ -47,7 +47,7 @@ const DRAW := {
 	"rubber_duck": "duck", "toolbox": "toolbox", "receipt": "receipt", "chili_pepper": "chili",
 	"bullseye": "bullseye", "traffic_cone": "cone", "pineapple": "pineapple", "oven_mitt": "mitt",
 	"tuning_fork": "fork", "batteries": "battery", "wishing_well": "well", "crown_temple": "crown", "comet": "comet", "early_bird": "bird",
-	"top_hat": "top_hat", "belt": "belt", "old_boot": "old_boot", "snowball": "snowball", "wishbone": "wishbone", "cherries": "cherries", "treasure_map": "treasure_map",
+	"top_hat": "top_hat", "belt": "belt", "old_boot": "old_boot", "snowball": "snowball", "wishbone": "wishbone", "cherries": "cherries", "treasure_map": "treasure_map", "bellows": "bellows",
 }
 
 
@@ -486,3 +486,22 @@ func treasure_map() -> void:
 	line(Vector2(20, 9), Vector2(24, 13), 1.6, Color("c8202c"))
 	line(Vector2(24, 9), Vector2(20, 13), 1.6, Color("c8202c"))
 	rect(9, 10, 4, 3, Color("7aa04a"))
+
+
+func bellows() -> void:
+	# A leather bellows: wooden boards, a pleated leather middle, a brass nozzle, a puff of air.
+	poly(PackedVector2Array([Vector2(6, 10), Vector2(20, 12), Vector2(20, 22), Vector2(6, 25)]), Color("6e4526"))
+	poly(PackedVector2Array([Vector2(8, 13), Vector2(19, 14), Vector2(19, 20), Vector2(8, 22)]), Color("a0673a"))
+	for k in 3:
+		rect(10 + k * 3, 14, 1, 8, Color("7a4a28"))
+	rect(5, 8, 15, 2, Color("8b5a2b"))
+	rect(5, 24, 15, 2, Color("8b5a2b"))
+	rect(2, 7, 4, 2, Color("8b5a2b"))
+	rect(2, 25, 4, 2, Color("8b5a2b"))
+	poly(PackedVector2Array([Vector2(20, 14), Vector2(27, 16), Vector2(27, 18), Vector2(20, 20)]), Color("d6a640"))
+	rect(21, 15, 4, 1, Color("f4d27a"))
+	rect(28, 15, 1, 1, Color("ffb050"))
+	rect(29, 13, 1, 1, Color("ff8030"))
+	rect(29, 19, 1, 1, Color("ffb050"))
+	rect(30, 17, 1, 1, Color("ff8030"))
+	rect(7, 9, 6, 1, Color("b07a40"))

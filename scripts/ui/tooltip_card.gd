@@ -182,6 +182,8 @@ static func counter_line(id: StringName) -> String:
 			return "Now: wild shape +%s%%" % String.num(Game.well_pts * 100.0, 2)
 		&"wishbone":
 			return "Now: legendary +%s%%" % String.num(Game.wish_pts * 100.0, 1) if Game.wish_pts > 0.0 else ""
+		&"bellows":
+			return "Now: legendary +%s%%, mythic +%s%%" % [String.num(Cfg.BELLOWS_LEGENDARY * Game.bellows_n * 100.0, 2), String.num(Cfg.BELLOWS_MYTHIC * Game.bellows_n * 100.0, 2)] if Game.bellows_n > 0 and Game.has_relic(&"bellows") else ""
 		&"snowball":
 			return "Now: mythic +%s%%" % String.num(Game.snow_pts * 100.0, 1) if Game.snow_pts > 0.0 else ""
 		&"cherries":
