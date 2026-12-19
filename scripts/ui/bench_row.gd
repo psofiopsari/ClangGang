@@ -12,6 +12,7 @@ var tile_px := 96
 var max_width := 480.0
 var tiles: Array[PartTile] = []
 var centre_x := -1.0      # set: the row keeps itself centred on this x (free placement only)
+var with_bin := true      # false under the forge: the Forge button is the bin there (user, 2026-12-19)
 
 
 func _init(px: int = 96, width: float = 480.0) -> void:
@@ -36,8 +37,8 @@ func rebuild() -> void:
 	# The bin is one more tile at the end when it fits; on a full width bench (4 slots under the
 	# forge) it becomes a wide, short bar under the bench instead (user 2026-12-18).
 	var pitch := (BORDER_PX + BORDER_GAP) if art else (tile_px + GAP)
-	var bin_inline := (Game.bench.size() + 1) * pitch - (BORDER_GAP if art else GAP) <= max_width + 0.5
-	var n := Game.bench.size() + (1 if bin_inline else 0)
+	var bin_inline := not with_bin or (Game.bench.size() + 1) * pitch - (BORDER_GAP if art else GAP) <= max_width + 0.5
+	var n := Game.bench.size() + (1 if bin_inline and with_bin else 0)
 	var px := tile_px
 	# With the border art, tiles sit far enough apart for their 126 px borders.
 	gap = (BORDER_PX - px + BORDER_GAP) if Ui.art("bench_tile_42x42") != null else GAP
@@ -50,7 +51,9 @@ func rebuild() -> void:
 		add_child(t)
 		tiles.append(t)
 	size = Vector2(n * px + gap * (n - 1), px)
-	if bin_inline:
+	if not with_bin:
+		pass
+	elif bin_inline:
 		add_child(BinZone.new(px))
 	else:
 		var edge := (BORDER_PX - px) / 2 if art else 0   # the borders reach this far past the tiles

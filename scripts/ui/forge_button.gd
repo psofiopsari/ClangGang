@@ -107,6 +107,14 @@ func _draw() -> void:
 	inner.position.y += y0
 	if is_hovered() and not disabled:
 		draw_rect(inner, Color(1, 1, 1, 0.06))
+	if _bin_dragging():
+		if not get_global_rect().has_point(get_global_mouse_position()):
+			_bin_hot = false
+		if _bin_hot:
+			draw_rect(inner, Color(0.42, 0.08, 0.08, 0.45))
+		_draw_bin(y0)
+		return
+	_bin_hot = false
 	var ink := INK if not disabled else INK_OFF
 	var ink2 := INK2 if not disabled else INK_OFF
 	var line1 := "FORGE"
@@ -147,3 +155,47 @@ func _text(t: String, base_art: int, y0: float, col: Color) -> void:
 	var y := float(base_art * PX) + y0
 	draw_string(f, Vector2(x, y + PX), t, HORIZONTAL_ALIGNMENT_LEFT, -1, FONT_SIZE, SHADOW)
 	draw_string(f, Vector2(x, y), t, HORIZONTAL_ALIGNMENT_LEFT, -1, FONT_SIZE, col)
+
+
+## THE BIN (user, 2026-12-19): outside the shop there is no separate bin; while a bench part
+## or potion is dragged the plate shows the recycle icon, and dropping it here recycles it.
+var _bin_hot := false
+var _bin_price := 0
+
+
+func _bin_dragging() -> bool:
+	if Game.shop_is_open or not get_viewport().gui_is_dragging():
+		return false
+	var d: Variant = get_viewport().gui_get_drag_data()
+	return d is Dictionary and d.get("src", "") == "bench"
+
+
+func _can_drop_data(_at: Vector2, data: Variant) -> bool:
+	var ok: bool = not Game.shop_is_open and data is Dictionary and data.get("src", "") == "bench" \
+		and int(data.i) < Game.bench.size() and Game.bench[data.i] != null
+	_bin_hot = ok
+	_bin_price = Game.bench_recycle_value(int(data.i)) if ok else 0
+	return ok
+
+
+func _drop_data(_at: Vector2, data: Variant) -> void:
+	_bin_hot = false
+	Game.bin_bench(int(data.i))
+
+
+## The plate as the bin: the recycle icon (16 px art at PX) and what it pays while a part is over it.
+func _draw_bin(y0: float) -> void:
+	var icon := Ui.art("bin_icon_16")
+	var col := Color(1, 0.55, 0.55) if _bin_hot else Color.WHITE
+	var line := "Recycle +%d" % _bin_price if _bin_hot else "Recycle"
+	var f := pixel_font()
+	var tw := f.get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, FONT_SIZE).x
+	var iw := 16 * PX
+	var gap := 4 * PX
+	var x := float(roundi((size.x - iw - gap - tw) * 0.5 / PX) * PX)
+	var iy := float(roundi((size.y - iw) * 0.5 / PX) * PX) + y0 - (PX if _bin_hot else 0)
+	if icon != null:
+		draw_texture_rect(icon, Rect2(x, iy, iw, iw), false, col)
+	var base := float(((32 + 7) / 2) * PX) + y0
+	draw_string(f, Vector2(x + iw + gap, base + PX), line, HORIZONTAL_ALIGNMENT_LEFT, -1, FONT_SIZE, SHADOW)
+	draw_string(f, Vector2(x + iw + gap, base), line, HORIZONTAL_ALIGNMENT_LEFT, -1, FONT_SIZE, Color(Cfg.GOLD) if _bin_hot else INK)

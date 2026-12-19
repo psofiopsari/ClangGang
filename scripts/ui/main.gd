@@ -335,10 +335,11 @@ func _build_centre() -> void:
 	add_child(hammer)
 	var odds_line := OddsLine.new()
 	odds_line.position = Vector2(CENTRE.position.x, top + 706)
-	# The bench sits right under the forge, so dragging parts is a short move; the bin
-	# appears at its end while a bench part is dragged.
+	# The bench sits right under the forge, so dragging parts is a short move; dragging one
+	# turns the Forge button into the bin.
 	_bench = BenchRow.new(96, 522.0)   # borders reach from the left panel gap to the right one
 	_bench.centre_x = cx
+	_bench.with_bin = false   # the Forge button takes bench parts to recycle
 	_bench.position = Vector2(CENTRE.position.x + 16, top + 750)
 	add_child(_bench)
 	_bench_tip = label("Each bench move is a strike.", 14, Cfg.MUTED)
