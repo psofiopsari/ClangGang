@@ -47,7 +47,7 @@ const DRAW := {
 	"rubber_duck": "duck", "toolbox": "toolbox", "receipt": "receipt", "chili_pepper": "chili",
 	"bullseye": "bullseye", "traffic_cone": "cone", "pineapple": "pineapple", "oven_mitt": "mitt",
 	"tuning_fork": "fork", "batteries": "battery", "wishing_well": "well", "crown_temple": "crown", "comet": "comet", "early_bird": "bird",
-	"top_hat": "top_hat", "belt": "belt", "old_boot": "old_boot", "snowball": "snowball", "wishbone": "wishbone",
+	"top_hat": "top_hat", "belt": "belt", "old_boot": "old_boot", "snowball": "snowball", "wishbone": "wishbone", "cherries": "cherries",
 }
 
 
@@ -460,3 +460,16 @@ func wishbone() -> void:
 	circle(25, 27, 2.2, Color("f6eedc"))
 	line(Vector2(15, 9), Vector2(8, 25), 1.0, Color("fffaf0"))
 	line(Vector2(17, 9), Vector2(24, 25), 1.0, Color("c8b898"))
+
+
+func cherries() -> void:
+	# Two red cherries on joined stems with a leaf.
+	line(Vector2(17, 5), Vector2(10, 19), 1.5, Color("5a7a2a"))
+	line(Vector2(17, 5), Vector2(22, 20), 1.5, Color("5a7a2a"))
+	poly(PackedVector2Array([Vector2(17, 5), Vector2(24, 3), Vector2(27, 7), Vector2(20, 8)]), Color("5aa83a"))
+	circle(10, 23, 6, Color("c8202c"))
+	circle(22, 24, 6, Color("c8202c"))
+	circle(9, 25, 3.5, Color("a01824"))
+	circle(21, 26, 3.5, Color("a01824"))
+	rect(7, 20, 2, 2, Color("ff8a8a"))
+	rect(19, 21, 2, 2, Color("ff8a8a"))
