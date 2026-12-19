@@ -47,6 +47,7 @@ const DRAW := {
 	"rubber_duck": "duck", "toolbox": "toolbox", "receipt": "receipt", "chili_pepper": "chili",
 	"bullseye": "bullseye", "traffic_cone": "cone", "pineapple": "pineapple", "oven_mitt": "mitt",
 	"tuning_fork": "fork", "batteries": "battery", "wishing_well": "well", "crown_temple": "crown", "comet": "comet", "early_bird": "bird",
+	"top_hat": "top_hat", "belt": "belt", "old_boot": "old_boot",
 }
 
 
@@ -402,3 +403,36 @@ func bird() -> void:
 	rect(27, 18, 2, 3, Color("e06a8a"))
 	rect(13, 26, 2, 3, Color("b06a1a"))
 	rect(18, 26, 2, 3, Color("b06a1a"))
+
+
+func top_hat() -> void:
+	# A tall black top hat with a red band.
+	rect(10, 6, 12, 17, Color("2a2833"))
+	rect(11, 6, 2, 17, Color("3c3a48"))
+	rect(10, 18, 12, 3, Color("c0303a"))
+	rect(5, 23, 22, 4, Color("2a2833"))
+	rect(6, 23, 20, 1, Color("3c3a48"))
+
+
+func belt() -> void:
+	# A brown leather belt, coiled a little, with a gold buckle.
+	rect(3, 13, 26, 7, Color("7a4a24"))
+	rect(3, 14, 26, 1, Color("94602e"))
+	rect(6, 16, 1, 1, Color("3a2614"))
+	rect(9, 16, 1, 1, Color("3a2614"))
+	rect(12, 16, 1, 1, Color("3a2614"))
+	rect(18, 10, 9, 13, Color("e0b040"))
+	rect(20, 12, 5, 9, Color("00000000"))
+	rect(18, 10, 9, 1, Color("f4d870"))
+	rect(21, 16, 6, 1, Color("c09020"))
+
+func old_boot() -> void:
+	# A worn brown boot with a patch.
+	rect(9, 5, 10, 18, Color("7a4a24"))
+	rect(10, 5, 2, 18, Color("94602e"))
+	rect(9, 20, 18, 6, Color("7a4a24"))
+	rect(8, 26, 20, 3, Color("3a2614"))
+	rect(13, 8, 4, 1, Color("d8c8a0"))
+	rect(13, 11, 4, 1, Color("d8c8a0"))
+	rect(13, 14, 4, 1, Color("d8c8a0"))
+	rect(20, 21, 4, 3, Color("a8763c"))
