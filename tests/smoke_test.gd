@@ -336,7 +336,7 @@ func _relics() -> void:
 	print("  relics: %d in the shop, %d disabled" % [Cfg.RELICS.size(), Cfg.RELICS_DISABLED.size()])
 	_check("59 relics", Cfg.RELICS.size() == 59)
 	_check("renamed: Nyx, Piggy Bank", Cfg.relic(&"lucky_anvil").name == "Nyx" and Cfg.relic(&"coin_magnet").name == "Piggy Bank")
-	_check("apple text: 'Circle +3%%.' (%s)" % Cfg.relic_text(&"apple"), Cfg.relic_text(&"apple") == "Circle +3%.")
+	_check("apple text: 'Circle +3%%' (%s)" % Cfg.relic_text(&"apple"), Cfg.relic_text(&"apple") == "Circle +3%")
 	var b0: Dictionary = Roller.default_mods()
 	G.gain_relic(&"pizza_slice")
 	var mp: Dictionary = G.mods()
@@ -349,7 +349,7 @@ func _relics() -> void:
 	G.close_shop()
 	_check("shop relic prices x1.5", price_ok and Cfg.boosted(Cfg.RELIC_TIER_PRICES[0]) == 45)
 	_check("10 legendary relics", Cfg.RELICS.filter(func(r: Dictionary) -> bool: return r.tier == Cfg.Tier.LEGENDARY).size() == 10)
-	_check("trigger texts: 'On sell: +1 gold...', passive ones plain", Cfg.relic_text(&"growing_anvil").begins_with("On sell: +1 gold") and Cfg.relic_text(&"lucky_anvil") == "Rare chance +3%." and Cfg.relic_text(&"hot_hand").begins_with("On fill:"))
+	_check("trigger texts: 'On sell: +1 gold...', passive ones plain", Cfg.relic_text(&"growing_anvil").begins_with("On sell: +1 gold") and Cfg.relic_text(&"lucky_anvil") == "Rare chance +3%" and Cfg.relic_text(&"hot_hand").begins_with("On fill:"))
 	_check("the tag says Stacks (max 2) for Traffic Cone", Cfg.relic_tag(&"deep_bench") == "Rare  -  Stacks (max 2)")
 	# Stacking and uniques.
 	G.gain_relic(&"lucky_anvil")

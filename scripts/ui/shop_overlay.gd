@@ -358,13 +358,13 @@ class ShopTile extends Control:
 				ri.shop_preview = true
 				icon = ri
 				nm_text = r.name
-				name_col = ShopOverlay.ink(col)
+				name_col = col
 			&"part":
 				var p: Part = _offer().part
 				col = Cfg.RARITY_COLORS[p.rarity] if p.rarity > 0 else Color("b8b8c4")
 				icon = PartTile.new("preview", 0, ICON_PX, p)
 				nm_text = Cfg.SHAPE_NAMES[p.shape].capitalize() if not p.is_double() else "Double"
-				name_col = ShopOverlay.ink(TooltipCard.color_of(p.color))
+				name_col = Cfg.RARITY_COLORS[p.rarity] if p.rarity > 0 else Words.COMMON_TEXT
 			_:
 				var d := Cfg.potion(_offer().id)
 				col = Cfg.TIER_COLORS[int(d.get("tier", 0))]
@@ -372,7 +372,7 @@ class ShopTile extends Control:
 				pt.fixed_potion = Potion.make(_offer().id)
 				icon = pt
 				nm_text = String(d.get("name", ""))
-				name_col = INK_POTION
+				name_col = col
 		icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		var top := Control.new()
 		top.custom_minimum_size = Vector2(TILE_W, ICON_PX + 8)
@@ -381,6 +381,9 @@ class ShopTile extends Control:
 		top.add_child(icon)
 		v.add_child(top)
 		var nm := ShopOverlay._lbl(nm_text, NAME_PX, name_col)
+		# Names keep the exact rarity colour everywhere (user); a dark outline makes them read on the paper.
+		nm.add_theme_color_override("font_outline_color", INK)
+		nm.add_theme_constant_override("outline_size", 2)
 		nm.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		nm.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		nm.custom_minimum_size = Vector2(TILE_W, 0)

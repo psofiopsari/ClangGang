@@ -93,11 +93,11 @@ func _process(delta: float) -> void:
 	if index >= Game.shelf.size():
 		return
 	var s: Dictionary = Game.shelf[index]
-	var t := Words.colorize(_fitting_text(s.text, s.def.get("met", []).size()))
+	var t := Words.colorize(_fitting_text(s.text, s.def.get("met", [])))
 	# Head Start: the requirements already met, greyed out and struck through (the line is
 	# drawn by _strike_met, through the middle of the letters; the font's own sits too low).
 	_met_starts.clear()
-	var plain := Words.colorize(_fitting_text(s.text, s.def.get("met", []).size()))
+	var plain := Words.colorize(_fitting_text(s.text, s.def.get("met", [])))
 	var n := _plain_len(plain)
 	for c: Dictionary in s.def.get("met", []):
 		_met_starts.append(n + 1)
@@ -319,17 +319,19 @@ func _flare() -> float:
 ## middle"); else the shorter wording at Monogram's small size.
 var _fit_cache := {}
 
-func _fitting_text(full: String, extra_lines: int) -> String:
+func _fitting_text(full: String, met: Array) -> String:
 	# Biggest size first; a long requirement uses its shorter wording, then steps down
 	# to the next pixel-perfect size, so nothing is ever cut off.
-	var key := "%s|%d" % [full, extra_lines]
+	var key := "%s|%s" % [full, str(met)]
 	if not _fit_cache.has(key):
 		var font := _text.get_theme_font("normal_font")
 		var w := _text.size.x
 		var short := ShelfData.short_text(full)
 		var pick := [short, Ui.SMALL]
 		for fs: int in [Ui.fs(18), Ui.SMALL]:
-			var room := int(MAX_LINES * Ui.fs(18) / fs) - extra_lines
+			var room := int(MAX_LINES * Ui.fs(18) / fs)
+			for c: Dictionary in met:   # met requirements wrap too
+				room -= _lines_h(font, ShelfData.cond_text(c), w, fs)
 			var hit := false
 			for s: String in [full, short]:
 				if _lines_h(font, s, w, fs) <= room:
@@ -367,10 +369,12 @@ static func _plain_len(bb: String) -> int:
 func _strike_met() -> void:
 	if _met_starts.is_empty():
 		return
-	var font := get_theme_default_font()
+	var font := _text.get_theme_font("normal_font")
 	var fs := _text.get_theme_font_size("normal_font_size")
 	# Monogram's lower-case letters sit between the baseline and about 0.3 em above it.
 	var mid := font.get_ascent(fs) - fs * 0.125   # measured: the middle of the x-height
+	# The label centres its text vertically; line offsets leave that out.
+	var vofs := maxf(0.0, (_text.size.y - _text.get_content_height()) * 0.5)
 	var done := {}
 	for start in _met_starts:
 		var first := _text.get_character_line(start)
@@ -385,7 +389,7 @@ func _strike_met() -> void:
 				continue
 			done[line] = true
 			var w := _text.get_line_width(line)
-			var y := roundf(_text.get_line_offset(line) + mid)
+			var y := roundf(_text.get_line_offset(line) + mid + vofs)
 			var x := roundf((_text.size.x - w) * 0.5)
 			_text.draw_rect(Rect2(x, y, roundf(w), 2), Color("55505f"))
 

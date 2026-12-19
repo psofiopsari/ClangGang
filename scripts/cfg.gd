@@ -385,6 +385,8 @@ static func relic(id: StringName) -> Dictionary:
 static func relic_text(id: StringName) -> String:
 	var r := relic(id)
 	var body := _relic_body(id)
+	if body.ends_with("%.") or body.ends_with("%"):
+		body = body.trim_suffix(".")   # a stat line ("Triangle +3%") ends on its number (user)
 	if body != "" and r.has("trigger") and String(TRIGGER_NAMES.get(r.trigger, "")) != "":
 		return "%s: %s" % [TRIGGER_NAMES[r.trigger], body]
 	return body if body != "" else _old_relic_text(id)

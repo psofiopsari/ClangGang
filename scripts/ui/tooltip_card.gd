@@ -162,7 +162,7 @@ static func potion_spec(id: StringName, price: int = -1, controls: Array = []) -
 		[{"text": "One use. Takes one bench slot.", "color": SUB}]]
 	if price >= 0:
 		sections.append([{"row": ["Price", "%d gold" % price, Cfg.GOLD]}])
-	return {"title": String(d.get("name", id)), "color": col, "tag": "%s potion" % Cfg.TIER_NAMES[int(d.get("tier", 0))], "tag_color": col,
+	return {"title": "%s Potion" % String(d.get("name", id)), "color": col, "tag": Cfg.TIER_NAMES[int(d.get("tier", 0))], "tag_color": col,
 		"sections": sections, "controls": controls}
 
 
