@@ -501,7 +501,7 @@ static func _relic_body(id: StringName) -> String:
 		&"domino":
 			return "%s%% chance one random requirement of another slot is met." % _pts(DOMINO_CHANCE)
 		&"wishing_well":
-			return "wild shape chance +%s%% for the rest of the run." % String.num(WISHING_WELL_POINTS * 100.0, 2)
+			return "permanently gain wild shape +%s%%." % String.num(WISHING_WELL_POINTS * 100.0, 2)
 		&"hourglass":
 			return "epic chance +%s%% for the rest of the stage." % _pts(HOURGLASS_POINTS)
 		&"cauldron":
