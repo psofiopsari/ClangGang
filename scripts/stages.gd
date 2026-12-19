@@ -65,8 +65,11 @@ static func pool() -> Array:
 				conds.append(_ints(c))
 			if conds.size() == 2 and _kind(conds[0]) == _kind(conds[1]) or not fits(_pool_text(conds)):
 				continue
+			# "Exactly 3 X" reads almost like "3 X" (user, 2026-12-19: left out).
+			if conds.any(func(c: Dictionary) -> bool: return c.t == "exactly" and int(c.n) >= 3):
+				continue
 			_pool.append({"conds": conds, "odds": float(e.odds), "d": -log(float(e.odds)) / log(10.0),
-				"key": JSON.stringify(conds)})
+				"key": JSON.stringify(conds), "kinds": _rule_kinds(conds)})
 	return _pool
 
 
@@ -108,8 +111,14 @@ static func pristine_first() -> int:
 static func generate_run(rng: RandomNumberGenerator) -> Array:
 	var out: Array = []
 	if Cfg.MEASURED_RATING and not rates().is_empty():
+		_last_kinds.clear()
+		_run_keys.clear()
 		for st in range(1, COUNT + 1):
-			out.append(_generate_measured(st, rng))
+			var defs := _generate_measured(st, rng)
+			_last_kinds.clear()
+			for d: Dictionary in defs:
+				_last_kinds.append_array(_rule_kinds(d.conds))
+			out.append(defs)
 		return out
 	var prev_top := -INF
 	for st in range(1, COUNT + 1):
@@ -274,7 +283,8 @@ static func _generate_measured(stage: int, rng: RandomNumberGenerator) -> Array[
 			var pick := _pick_measured(stage, t, b, used_keys, used_types, rng)
 			for c: Dictionary in pick.conds:
 				used_keys.append(JSON.stringify(c))
-				used_types.append(c.t)
+			used_types.append_array(_rule_kinds(pick.conds))
+			_run_keys.append(str(pick.get("key", "")))
 			out.append({"conds": pick.conds, "pristine": pristine, "band": Vector2(pick.d, pick.d), "odds": pick.odds,
 				"fill": fill_chance(rates().get(pick.key, {}), stage)})
 	return out
@@ -318,29 +328,67 @@ static func _rated_for(stage: int) -> Array:
 	return _rated[stage]
 
 
+## VARIETY (user, 2026-12-19: late pyramids kept asking "4 X and ..."): a slot is picked by
+## KIND OF RULE first, then a slot of that kind, so a kind with thousands of combinations
+## ("exactly", counts) comes up no more often than one with a few (rainbow order, sandwich).
+## Within a stage no two slots share a kind of rule; across stages a kind used in the last
+## stage is avoided when another fits.
+static var _last_kinds: Array[String] = []
+static var _run_keys: Array[String] = []   # slots already dealt this run: never twice
+
+
+static func _rule_kinds(conds: Array) -> Array[String]:
+	var out: Array[String] = []
+	for c: Dictionary in conds:
+		out.append(c.t + (":" + str(c.kind) if c.has("kind") else ""))
+	return out
+
+
 static func _pick_measured(stage: int, target: float, b: Vector2, used_keys: Array[String], used_types: Array[String], rng: RandomNumberGenerator) -> Dictionary:
 	var widen := Cfg.FILL_TOLERANCE
 	while widen < 2.0:
-		# Best first: inside the old d-band and a new kind of rule, then inside the band, then a
-		# new kind, then any. Where many slots fill about 100% the band keeps them as hard as today.
-		var tiers: Array = [[], [], [], []]
+		# Best first: inside the old d-band, a kind new to this stage, a kind the last stage
+		# didn't use; then each of those given up in turn (last stage first, band last).
+		var tiers: Array = []
+		for i in 8:
+			tiers.append([])
 		for pair: Array in _rated_for(stage):
 			var e: Dictionary = pair[0]
 			if absf(float(pair[1]) - target) > widen:
 				continue
 			var clash := false
 			var new_type := true
+			var fresh := true
 			for c: Dictionary in e.conds:
 				if used_keys.has(JSON.stringify(c)):
 					clash = true
-				if used_types.has(c.t):
+			for k: String in e.kinds:
+				if used_types.has(k):
 					new_type = false
-			if clash:
+				if _last_kinds.has(k):
+					fresh = false
+			if clash or _run_keys.has(e.key):
 				continue
 			var in_band: bool = e.d >= b.x and e.d <= b.y
-			tiers[(0 if in_band else 2) + (0 if new_type else 1)].append(e)
+			tiers[(0 if in_band else 4) + (0 if new_type else 2) + (0 if fresh else 1)].append(e)
 		for from: Array in tiers:
 			if not from.is_empty():
-				return from[rng.randi_range(0, from.size() - 1)]
+				return _by_kind(from, rng)
 		widen += 0.05
 	return pool()[0]
+
+
+## A random kind of rule (by the kinds' combination, e.g. "exactly:shape + rarity_at"),
+## then a random slot of that kind.
+static func _by_kind(list: Array, rng: RandomNumberGenerator) -> Dictionary:
+	var groups := {}
+	for e: Dictionary in list:
+		var ks: Array = (e.kinds as Array).duplicate()
+		ks.sort()
+		var g := " + ".join(ks)
+		if not groups.has(g):
+			groups[g] = []
+		groups[g].append(e)
+	var keys := groups.keys()
+	var pick: Array = groups[keys[rng.randi_range(0, keys.size() - 1)]]
+	return pick[rng.randi_range(0, pick.size() - 1)]
