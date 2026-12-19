@@ -47,7 +47,7 @@ const DRAW := {
 	"rubber_duck": "duck", "toolbox": "toolbox", "receipt": "receipt", "chili_pepper": "chili",
 	"bullseye": "bullseye", "traffic_cone": "cone", "pineapple": "pineapple", "oven_mitt": "mitt",
 	"tuning_fork": "fork", "batteries": "battery", "wishing_well": "well", "crown_temple": "crown", "comet": "comet", "early_bird": "bird",
-	"top_hat": "top_hat", "belt": "belt", "old_boot": "old_boot",
+	"top_hat": "top_hat", "belt": "belt", "old_boot": "old_boot", "snowball": "snowball",
 }
 
 
@@ -436,3 +436,16 @@ func old_boot() -> void:
 	rect(13, 11, 4, 1, Color("d8c8a0"))
 	rect(13, 14, 4, 1, Color("d8c8a0"))
 	rect(20, 21, 4, 3, Color("a8763c"))
+
+
+func snowball() -> void:
+	# A packed snowball with a cold shadow and a sparkle.
+	circle(16, 17, 11, Color("dfe9f5"))
+	ellipse(18, 21, 8, 6, Color("b8c8de"))
+	circle(16, 17, 0, Color.WHITE)
+	circle(12, 12, 3.5, Color("ffffff"))
+	rect(9, 18, 2, 2, Color("b8c8de"))
+	rect(14, 24, 2, 1, Color("9aaccc"))
+	rect(22, 14, 2, 2, Color("b8c8de"))
+	rect(24, 5, 1, 5, Color("ffffff"))
+	rect(22, 7, 5, 1, Color("ffffff"))
