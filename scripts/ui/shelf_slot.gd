@@ -86,7 +86,7 @@ func _exit_tree() -> void:
 
 func _process(delta: float) -> void:
 	if _sky != null:
-		_sky.visible = Ui.art(BOX_ART) != null
+		_sky.visible = Ui.art(BOX_ART) != null and not Ui.PLAIN_BLACK
 		var m := _sky.material as ShaderMaterial
 		m.set_shader_parameter("rect_pos", _sky.get_global_rect().position)
 		m.set_shader_parameter("mode", Ui.bg_mode)

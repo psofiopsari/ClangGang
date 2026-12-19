@@ -185,6 +185,9 @@ func _build_background() -> void:
 	var g := Gradient.new()
 	g.set_color(0, Color("1d1a26"))
 	g.set_color(1, Color("07060a"))
+	if Ui.PLAIN_BLACK:
+		g.set_color(0, Color.BLACK)
+		g.set_color(1, Color.BLACK)
 	var tex := GradientTexture2D.new()
 	tex.gradient = g
 	tex.fill = GradientTexture2D.FILL_RADIAL
@@ -204,7 +207,8 @@ func _build_background() -> void:
 	mat.set_shader_parameter("size", SCREEN)
 	mat.set_shader_parameter("mode", _bg_mode())
 	Ui.bg_mode = _bg_mode()
-	bg.material = mat
+	if not Ui.PLAIN_BLACK:
+		bg.material = mat
 	add_child(bg)
 	_bg = bg
 
@@ -400,6 +404,7 @@ func _build_right() -> void:
 	_bg_btn.size = Vector2(240, 36)
 	_bg_btn.position = Vector2(x, RIGHT.end.y - 116)
 	_bg_btn.pressed.connect(_next_background)
+	_bg_btn.visible = not Ui.PLAIN_BLACK
 	add_child(_bg_btn)
 	_seed = _place(label("", 14, Cfg.MUTED), Vector2(x + OddsPanel.TABLE_W - 140, RIGHT.end.y - 50)) as Label   # right edge on the table's
 	_seed.size = Vector2(140, 20)
@@ -670,6 +675,8 @@ var _bg_btn: Button
 
 ## Testing: cycles the backgrounds (B or the button); remembered in settings.
 func _next_background() -> void:
+	if Ui.PLAIN_BLACK:
+		return
 	var m := (_bg_mode() + 1) % BG_NAMES.size()
 	var cf := ConfigFile.new()
 	cf.load(SETTINGS)

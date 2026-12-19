@@ -202,6 +202,7 @@ static func _greened(t: Texture2D) -> Texture2D:
 
 ## Which background is on (0 night, 1 swirl); main sets it, the pyramid windows follow it.
 static var bg_mode := 0
+const PLAIN_BLACK := true   # (user, 2026-12-19) backgrounds off, pure black until a background is chosen; false = the B-switched backgrounds
 
 
 ## A soft glow around a border's OUTSIDE, built from its own pixels so it follows the

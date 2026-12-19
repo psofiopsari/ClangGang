@@ -33,7 +33,7 @@ func _ready() -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	size = SCREEN
 	var bg := ColorRect.new()
-	bg.color = Cfg.BG
+	bg.color = Color.BLACK if Ui.PLAIN_BLACK else Cfg.BG
 	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
 	bg.size = SCREEN
 	bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
