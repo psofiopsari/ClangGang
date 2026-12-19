@@ -182,33 +182,19 @@ func _panel(r: Rect2, art := "") -> Panel:
 # --- Layout --------------------------------------------------------------
 
 func _build_background() -> void:
-	var g := Gradient.new()
-	g.set_color(0, Color("1d1a26"))
-	g.set_color(1, Color("07060a"))
-	if Ui.PLAIN_BLACK:
-		g.set_color(0, Color.BLACK)
-		g.set_color(1, Color.BLACK)
-	var tex := GradientTexture2D.new()
-	tex.gradient = g
-	tex.fill = GradientTexture2D.FILL_RADIAL
-	tex.fill_from = Vector2(0.5, 0.42)
-	tex.fill_to = Vector2(1.15, 1.1)
-	tex.width = 480
-	tex.height = 270
+	# The screen background: NightSky draws it at art size, shown here 3x (B switches the
+	# night sky, the rainbow swirl and daylight; remembered).
+	var sky := NightSky.new()
+	sky.mode = _bg_mode()
+	add_child(sky)
+	Ui.bg_mode = _bg_mode()
 	var bg := TextureRect.new()
-	bg.texture = tex
+	bg.texture = sky.get_texture()
 	bg.size = SCREEN
 	bg.stretch_mode = TextureRect.STRETCH_SCALE
-	bg.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+	bg.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	# The animated background (night sky or rainbow swirl, B switches; remembered).
-	var mat := ShaderMaterial.new()
-	mat.shader = load("res://shaders/background.gdshader")
-	mat.set_shader_parameter("size", SCREEN)
-	mat.set_shader_parameter("mode", _bg_mode())
-	Ui.bg_mode = _bg_mode()
-	if not Ui.PLAIN_BLACK:
-		bg.material = mat
+	bg.visible = not Ui.PLAIN_BLACK
 	add_child(bg)
 	_bg = bg
 
@@ -681,9 +667,9 @@ func _next_background() -> void:
 	var m := (_bg_mode() + 1) % BG_NAMES.size()
 	var cf := ConfigFile.new()
 	cf.load(SETTINGS)
-	cf.set_value("look", "background", m)
+	cf.set_value("look", "sky", m)
 	cf.save(SETTINGS)
-	(_bg.material as ShaderMaterial).set_shader_parameter("mode", m)
+	NightSky.current.mode = m
 	Ui.bg_mode = m
 	_toast.text = "Background: " + String(BG_NAMES[m]).to_lower()
 	_toast_t = 1.6
@@ -706,7 +692,7 @@ func _totem_tip() -> void:
 func _bg_mode() -> int:
 	var cf := ConfigFile.new()
 	cf.load(SETTINGS)
-	return int(cf.get_value("look", "background", 0))
+	return int(cf.get_value("look", "sky", 0))
 
 
 func _unhandled_input(e: InputEvent) -> void:

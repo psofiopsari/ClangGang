@@ -60,7 +60,7 @@ func _init(i: int, sz: Vector2) -> void:
 	_sky.position = r.position
 	_sky.size = r.size
 	var mat := ShaderMaterial.new()
-	mat.shader = load("res://shaders/background.gdshader")
+	mat.shader = load("res://shaders/sky_window.gdshader")
 	mat.set_shader_parameter("rect_size", r.size)
 	_sky.material = mat
 	_sky_mat = mat
@@ -90,10 +90,11 @@ func _process(delta: float) -> void:
 	if _sky != null:
 		_sky.visible = Ui.art(BOX_ART) != null
 		_sky.color = Color.BLACK
-		_sky.material = null if Ui.PLAIN_BLACK else _sky_mat
-		var m := _sky_mat
-		m.set_shader_parameter("rect_pos", _sky.get_global_rect().position)
-		m.set_shader_parameter("mode", Ui.bg_mode)
+		var see := not Ui.PLAIN_BLACK and NightSky.current != null
+		_sky.material = _sky_mat if see else null
+		if see:
+			_sky_mat.set_shader_parameter("sky", NightSky.current.get_texture())
+			_sky_mat.set_shader_parameter("rect_pos", _sky.get_global_rect().position)
 	if index >= Game.shelf.size():
 		return
 	var s: Dictionary = Game.shelf[index]
