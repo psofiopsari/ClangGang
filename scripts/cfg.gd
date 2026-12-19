@@ -108,7 +108,7 @@ const RELIC_TIER_WEIGHTS: Array[float] = [55.0, 39.0, 5.0, 1.0]   # per shop rel
 const RELIC_TIER_PRICES: Array[int] = [30, 45, 65, 100]
 # Trigger keywords: the card text starts with one, then a colon. Passive relics have none.
 const TRIGGER_NAMES := {&"forge": "On forge", &"strike": "On strike", &"sell": "On sell",
-	&"fill": "On fill", &"place": "On fill", &"recycle": "On recycle", &"gold": "On gold",
+	&"fill": "On fill", &"place": "On fill", &"recycle": "On recycle", &"gold": "On gold gain",
 	&"stage": "", &"active": "Active", &"passive": ""}
 
 # Relic numbers (placeholders). Names are the handoff's; the ids are the old relics'
