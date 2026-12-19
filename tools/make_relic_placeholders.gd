@@ -47,7 +47,7 @@ const DRAW := {
 	"rubber_duck": "duck", "toolbox": "toolbox", "receipt": "receipt", "chili_pepper": "chili",
 	"bullseye": "bullseye", "traffic_cone": "cone", "pineapple": "pineapple", "oven_mitt": "mitt",
 	"tuning_fork": "fork", "batteries": "battery", "wishing_well": "well", "crown_temple": "crown", "comet": "comet", "early_bird": "bird",
-	"top_hat": "top_hat", "belt": "belt", "old_boot": "old_boot", "snowball": "snowball", "wishbone": "wishbone", "cherries": "cherries",
+	"top_hat": "top_hat", "belt": "belt", "old_boot": "old_boot", "snowball": "snowball", "wishbone": "wishbone", "cherries": "cherries", "treasure_map": "treasure_map",
 }
 
 
@@ -473,3 +473,16 @@ func cherries() -> void:
 	circle(21, 26, 3.5, Color("a01824"))
 	rect(7, 20, 2, 2, Color("ff8a8a"))
 	rect(19, 21, 2, 2, Color("ff8a8a"))
+
+
+func treasure_map() -> void:
+	# A curled parchment map with a dotted path to a red X.
+	rect(5, 7, 22, 18, Color("e0c890"))
+	rect(5, 7, 22, 1, Color("f0dcaa"))
+	rect(3, 6, 3, 20, Color("c8a868"))
+	rect(26, 6, 3, 20, Color("c8a868"))
+	for p in [Vector2i(8, 21), Vector2i(10, 19), Vector2i(12, 17), Vector2i(15, 17), Vector2i(17, 15), Vector2i(19, 13)]:
+		rect(p.x, p.y, 1, 1, Color("6a4a2a"))
+	line(Vector2(20, 9), Vector2(24, 13), 1.6, Color("c8202c"))
+	line(Vector2(24, 9), Vector2(20, 13), 1.6, Color("c8202c"))
+	rect(9, 10, 4, 3, Color("7aa04a"))
