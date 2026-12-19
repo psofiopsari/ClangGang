@@ -24,8 +24,8 @@ const TITLE_PX := 48            # "THE SHOP" (the wave's approved numbers are fo
 const HINT_PX := 16
 # Shelf lines: the panel border's own two lines (user, 2026-12-18), 1 art px each.
 const LEDGE_TOP := Color("c28bb2")
-const LEDGE_BODY := Color("21231e")
-const LEDGE_UNDER := Color("21231e")
+const LEDGE_BODY := Color("4a2f45") if DARK else Color("21231e")
+const LEDGE_UNDER := Color("4a2f45") if DARK else Color("21231e")
 const LEDGE_H := [3, 3, 0]      # pink, dark (px)
 const POTION_NAME := Color("c98bff")
 const SECTION_GAP := 18
@@ -36,10 +36,15 @@ const PAPER_DOT := Color("aa9a7b")
 const DITHER_TOP := 0.05        # share of dark dots at the top ...
 const DITHER_BOTTOM := 0.35     # ... and at the bottom
 const PAPER_INSET := 12         # inside the border's pink and dark lines (4 art px)
-const INK := Color("21231e")    # plain text: the border's dark line next to the pink (user)
-const INK_MUTED := Color("21231e")
-const INK_GOLD := Color("21231e")
-const INK_BAD := Color("9a1f14")
+# DARK (user asked for a mockup, 2026-12-19): the panels' own dark background instead of the
+# paper, light text, and forge sparks flying behind the shelves. false = the beige paper.
+const DARK := true
+const DARK_BG := Color("100b16")   # the game's panel background
+const OUTLINE := Color("21231e")
+const INK := Color("e6e3da") if DARK else Color("21231e")    # plain text (paper: the border's dark line, user)
+const INK_MUTED := Color("8a8794") if DARK else Color("21231e")
+const INK_GOLD := Color("ffcf4a") if DARK else Color("21231e")
+const INK_BAD := Color("ff5a5a") if DARK else Color("9a1f14")
 const INK_POTION := Color("5a2590")
 
 var _cards: Dictionary = {}   # "relic:i" / "part:i" / "potion:i" -> ShopTile
@@ -67,6 +72,10 @@ func _init() -> void:
 	_panel.size = Vector2(PANEL_W, 0)
 	add_child(_panel)
 	_panel.draw.connect(_draw_paper)
+	if DARK:
+		var sparks := ForgeSparks.new()
+		sparks.inset = PAPER_INSET + 3
+		_panel.add_child(sparks)
 	_box = VBoxContainer.new()
 	_box.add_theme_constant_override("separation", 6)
 	_panel.add_child(_box)
@@ -93,16 +102,27 @@ static func ink(c: Color) -> Color:
 	return c.darkened(0.62) if c.get_luminance() > 0.35 else c.darkened(0.3)
 
 
-static func coin(px := 32) -> TextureRect:
+static func coin(font_px := 32) -> Control:
+	# The coin matches its DIGITS (user): Monogram digits are 7/16 of the font size tall, the
+	# coin art is 16 px with a 14 px coin, so a whole scale of font_px / 32 makes them the same
+	# height. It is placed so its middle sits on the digits' middle, in a box as tall as the label.
+	var s := maxi(1, roundi(font_px / 32.0))
+	var font: Font = load(Ui.PIXEL_FONT)
+	var box := Control.new()
+	box.custom_minimum_size = Vector2(16 * s, font.get_height(font_px))
+	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	box.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	var t := TextureRect.new()
 	t.texture = Ui.art("coin_icon_16")
-	t.custom_minimum_size = Vector2(px, px)
 	t.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	t.stretch_mode = TextureRect.STRETCH_SCALE
 	t.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	t.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	t.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	return t
+	t.size = Vector2(16, 16) * s
+	var mid := font.get_ascent(font_px) - font_px * 7.0 / 32.0
+	t.position = Vector2(0, roundf(mid - 8 * s))
+	box.add_child(t)
+	return box
 
 
 func _gap(px: int) -> void:
@@ -182,7 +202,7 @@ func _rebuild() -> void:
 	var fill := Control.new()
 	fill.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	bottom.add_child(fill)
-	# Reroll: new relics, parts and potions. Pricey on purpose (50, doubling each time this run).
+	# Reroll: new relics, parts and potions. Pricey on purpose (50, doubling each time; resets every shop).
 	var reroll := HBoxContainer.new()
 	reroll.add_theme_constant_override("separation", 8)
 	reroll.size_flags_vertical = Control.SIZE_SHRINK_END
@@ -236,6 +256,10 @@ func _draw_paper() -> void:
 	if _own_art:
 		return
 	var r := Rect2(Vector2.ZERO, _panel.size).grow(-PAPER_INSET)
+	if DARK:
+		_panel.draw_rect(Rect2(r.position + Vector2(3, 0), r.size - Vector2(6, 0)), DARK_BG)
+		_panel.draw_rect(Rect2(r.position + Vector2(0, 3), r.size - Vector2(0, 6)), DARK_BG)
+		return
 	# Two rects leave each corner's single art pixel to the frame's dark line.
 	_panel.draw_rect(Rect2(r.position + Vector2(3, 0), r.size - Vector2(6, 0)), PAPER)
 	_panel.draw_rect(Rect2(r.position + Vector2(0, 3), r.size - Vector2(0, 6)), PAPER)
@@ -382,8 +406,8 @@ class ShopTile extends Control:
 		v.add_child(top)
 		var nm := ShopOverlay._lbl(nm_text, NAME_PX, name_col)
 		# Names keep the exact rarity colour everywhere (user); a dark outline makes them read on the paper.
-		nm.add_theme_color_override("font_outline_color", INK)
-		nm.add_theme_constant_override("outline_size", 2)
+		nm.add_theme_color_override("font_outline_color", OUTLINE)
+		nm.add_theme_constant_override("outline_size", 0 if ShopOverlay.DARK else 2)
 		nm.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		nm.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		nm.custom_minimum_size = Vector2(TILE_W, 0)
@@ -449,8 +473,8 @@ class ShopTile extends Control:
 	func _draw() -> void:
 		var r := Rect2(Vector2.ZERO, size)
 		if _hover or has_focus():
-			draw_rect(r, Color(0, 0, 0, 0.06))
-			PartDraw._frame(self, r, ShopOverlay.ink(col), 2)
+			draw_rect(r, Color(1, 1, 1, 0.05) if ShopOverlay.DARK else Color(0, 0, 0, 0.06))
+			PartDraw._frame(self, r, col if ShopOverlay.DARK else ShopOverlay.ink(col), 2)
 
 	func _make_custom_tooltip(_t: String) -> Object:
 		var o := _offer()
