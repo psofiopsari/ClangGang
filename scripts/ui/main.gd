@@ -299,6 +299,7 @@ func _build_centre() -> void:
 	var carried := CarryIcons.new()
 	carried.position = Vector2(CENTRE.position.x + bw * 2, CENTRE.position.y + 70)
 	carried.size = Vector2(bw, 16)
+	carried.visible = false   # (user, 2026-12-19) not shown: the carry is already in LEFT
 	add_child(carried)
 	_time = blocks[3]
 	_shop_in = blocks[4]
