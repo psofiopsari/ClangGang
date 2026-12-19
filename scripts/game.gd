@@ -1570,9 +1570,9 @@ func potion_can_target(b: int, pos: int) -> bool:
 	var p: Part = anvil[pos]
 	var above: Part = anvil[pos - 1] if pos > 0 else null
 	if d.has("shape"):
-		return p.shape != int(d.shape)
+		return p.shape != int(d.shape) or p.is_double() and p.shape2 != int(d.shape)
 	if d.has("color"):
-		return p.color != int(d.color)
+		return p.color != int(d.color) or p.is_double() and p.color2 != int(d.color)
 	match po.id:
 		&"downgrade":
 			return p.rarity > Cfg.Rarity.COMMON
@@ -1660,10 +1660,14 @@ func use_potion(b: int, pos: int) -> bool:
 		var p: Part = anvil[pos]
 		var above: Part = anvil[pos - 1] if pos > 0 else null
 		if d.has("shape"):
-			p.shape = int(d.shape)   # on a double: the first shape only
+			p.shape = int(d.shape)   # on a double: both shapes (user)
+			if p.is_double():
+				p.shape2 = int(d.shape)
 			text = Cfg.SHAPE_NAMES[p.shape].capitalize()
 		elif d.has("color"):
-			p.color = int(d.color)   # on a double: the first colour only
+			p.color = int(d.color)   # on a double: both halves (user)
+			if p.is_double():
+				p.color2 = int(d.color)
 			text = Cfg.COLOR_NAMES[p.color].capitalize()
 		else:
 			match po.id:
