@@ -47,7 +47,7 @@ const DRAW := {
 	"rubber_duck": "duck", "toolbox": "toolbox", "receipt": "receipt", "chili_pepper": "chili",
 	"bullseye": "bullseye", "traffic_cone": "cone", "pineapple": "pineapple", "oven_mitt": "mitt",
 	"tuning_fork": "fork", "batteries": "battery", "wishing_well": "well", "crown_temple": "crown", "comet": "comet", "early_bird": "bird",
-	"top_hat": "top_hat", "belt": "belt", "old_boot": "old_boot", "snowball": "snowball", "rabbit_foot": "rabbit_foot",
+	"top_hat": "top_hat", "belt": "belt", "old_boot": "old_boot", "snowball": "snowball", "magpie": "magpie",
 }
 
 
@@ -451,14 +451,16 @@ func snowball() -> void:
 	rect(22, 7, 5, 1, Color("ffffff"))
 
 
-func rabbit_foot() -> void:
-	# A lucky rabbit's foot on a gold cap and chain ring.
-	ellipse(16, 18, 6, 9, Color("e8e2d6"))
-	ellipse(14, 24, 5, 4.5, Color("e8e2d6"))
-	ellipse(17, 20, 3, 6, Color("fffaf0"))
-	rect(10, 26, 3, 2, Color("e8a0a8"))
-	rect(14, 27, 3, 2, Color("e8a0a8"))
-	rect(11, 6, 10, 5, Color("e0b040"))
-	rect(11, 6, 10, 1, Color("f4d870"))
-	circle(16, 4, 2.5, Color("c09020"))
-	rect(16, 3, 1, 2, Color("00000000"))
+func magpie() -> void:
+	# A black and white magpie holding a gold ring.
+	ellipse(14, 17, 8, 6, Color("1e1c26"))
+	ellipse(14, 19, 5, 3.5, Color("f2f0ea"))
+	circle(22, 12, 4.5, Color("1e1c26"))
+	rect(23, 10, 2, 2, Color("ffffff"))
+	rect(26, 12, 4, 2, Color("3a3846"))
+	poly(PackedVector2Array([Vector2(7, 15), Vector2(1, 9), Vector2(3, 8), Vector2(9, 13)]), Color("2c3a7a"))
+	rect(9, 14, 8, 2, Color("2c3a7a"))
+	rect(11, 23, 2, 4, Color("3a3846"))
+	rect(16, 23, 2, 4, Color("3a3846"))
+	circle(28, 18, 3, Color("e0b040"))
+	circle(28, 18, 1.4, Color("00000000"))
