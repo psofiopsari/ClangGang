@@ -510,7 +510,7 @@ static func _relic_body(id: StringName) -> String:
 		&"beach_ball":
 			return "Rainbow parts count as every shape."
 		&"umbrella":
-			return "Unspent forges carry over to the next stage."
+			return "Unspent forges carry over to the next stage (up to %d)." % UMBRELLA_CAP
 		&"disco_ball":
 			return "Circles count as every shape."
 		&"anchor":

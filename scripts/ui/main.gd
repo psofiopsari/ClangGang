@@ -392,7 +392,7 @@ func _build_right() -> void:
 	_bg_btn.size = Vector2(240, 36)
 	_bg_btn.position = Vector2(x, RIGHT.end.y - 116)
 	_bg_btn.pressed.connect(_next_background)
-	_bg_btn.visible = not Ui.PLAIN_BLACK
+	_bg_btn.visible = SHOW_BG_BUTTON and not Ui.PLAIN_BLACK
 	add_child(_bg_btn)
 	_seed = _place(label("", 14, Cfg.MUTED), Vector2(x + OddsPanel.TABLE_W - 140, RIGHT.end.y - 50)) as Label   # right edge on the table's
 	_seed.size = Vector2(140, 20)
@@ -659,6 +659,7 @@ const SETTINGS := "user://settings.cfg"
 
 const BG_NAMES := ["Night sky", "Rainbow swirl", "Daylight"]
 var _bg_btn: Button
+const SHOW_BG_BUTTON := false   # (2026-12-20) the B key still cycles the background
 
 
 ## Testing: cycles the backgrounds (B or the button); remembered in settings.
