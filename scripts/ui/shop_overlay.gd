@@ -21,6 +21,7 @@ const ICON_PX := 96             # 32 px art at 3x
 const NAME_PX := 32             # Monogram at 2x
 const LABEL_PX := 32            # section labels
 const TITLE_PX := 48            # "THE SHOP" (the wave's approved numbers are for 48)
+const GOLD_PX := 64             # your gold: digits 28 px tall, the same as the 2x coin (user)
 const HINT_PX := 16
 # Shelf lines: the panel border's own two lines (user, 2026-12-18), 1 art px each.
 const LEDGE_TOP := Color("c28bb2")
@@ -150,11 +151,11 @@ func _rebuild() -> void:
 	var sp := Control.new()
 	sp.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	head.add_child(sp)
-	head.add_child(coin(TITLE_PX))   # the coin is the same size as its text (user)
+	head.add_child(coin(GOLD_PX))   # the coin is the same height as its digits (user)
 	var g2 := Control.new()
-	g2.custom_minimum_size = Vector2(12, 0)
+	g2.custom_minimum_size = Vector2(6, 0)
 	head.add_child(g2)
-	_gold = _lbl("", TITLE_PX, INK_GOLD)
+	_gold = _lbl("", GOLD_PX, INK_GOLD)
 	head.add_child(_gold)
 	_box.add_child(head)
 	_gap(SECTION_GAP)
@@ -226,9 +227,9 @@ func _rebuild() -> void:
 			Game.reroll_shop())
 	bottom.add_child(reroll)
 	var spacer := Control.new()
-	spacer.custom_minimum_size = Vector2(40, 0)
+	spacer.custom_minimum_size = Vector2(24, 0)
 	bottom.add_child(spacer)
-	var close := _lbl("CLOSE   (Esc)", LABEL_PX, INK)
+	var close := _lbl("CLOSE (Esc)", LABEL_PX, INK)
 	close.mouse_filter = Control.MOUSE_FILTER_STOP
 	close.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	close.size_flags_vertical = Control.SIZE_SHRINK_END
