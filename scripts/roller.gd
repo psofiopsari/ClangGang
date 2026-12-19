@@ -27,19 +27,30 @@ static func roll_part(rng: RandomNumberGenerator, mods: Dictionary) -> Part:
 	return p
 
 
+## The chances the forge uses for the part at position `i` (0 top, 1 middle, 2 bottom):
+## Bullseye floors the middle part; Top Hat / Belt / Old Boot roll a position's rarity twice
+## and keep the better (one pick from the best-of-two chances is the same thing).
+static func mods_for(mods: Dictionary, i: int) -> Dictionary:
+	var floor_mid := i == 1 and int(mods.get("mid_floor", -1)) > 0
+	var twice: bool = (mods.get("twice", []) as Array).has(i)
+	if not floor_mid and not twice:
+		return mods
+	var m: Dictionary = mods.duplicate()
+	if floor_mid:
+		m.rarity = Chances.floored(m.rarity, int(mods.mid_floor))
+	if twice:
+		m.rarity = Chances.best_of_two(m.rarity)
+	return m
+
+
 ## A whole totem. `forge_number` is the forge's count (1 = first), for Lucky Anvil (old).
 static func roll_totem(rng: RandomNumberGenerator, mods: Dictionary, forge_number: int) -> Array:
 	var w: Array = []
 	for i in 3:
-		if i == 1 and int(mods.get("mid_floor", -1)) > 0:
-			# Bullseye: the middle part rolls its floor or better.
-			var m: Dictionary = mods.duplicate()
-			m.rarity = Chances.floored(mods.rarity, int(mods.mid_floor))
-			var p := roll_part(rng, m)
-			p.floored = true
-			w.append(p)
-		else:
-			w.append(roll_part(rng, mods))
+		var p := roll_part(rng, mods_for(mods, i))
+		p.floored = i == 1 and int(mods.get("mid_floor", -1)) > 0
+		p.twice = (mods.get("twice", []) as Array).has(i)
+		w.append(p)
 	# Matchbox (Mirror Anvil): the bottom part copies the whole top part.
 	if mods.get("mirror", 0.0) > 0.0 and rng.randf() < mods.mirror:
 		w[2] = (w[0] as Part).copy()

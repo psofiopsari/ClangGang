@@ -217,6 +217,14 @@ const RELICS: Array[Dictionary] = [
 	{"id": &"wishing_well", "name": "Wishing Well", "tier": Tier.RARE, "stack": false, "trigger": &"gold", "odds": true},
 	{"id": &"hourglass", "name": "Hourglass", "tier": Tier.LEGENDARY, "stack": false, "trigger": &"forge", "odds": true},
 	{"id": &"cauldron", "name": "Cauldron", "tier": Tier.LEGENDARY, "stack": false, "trigger": &"sell"},
+	# Odds relics designed with the user (2026-12-19).
+	{"id": &"old_boot", "name": "Old Boot", "tier": Tier.COMMON, "stack": false, "trigger": &"forge", "odds": true},
+	{"id": &"top_hat", "name": "Top Hat", "tier": Tier.UNCOMMON, "stack": false, "trigger": &"forge", "odds": true},
+	{"id": &"belt", "name": "Belt", "tier": Tier.RARE, "stack": false, "trigger": &"forge", "odds": true},
+	{"id": &"wishbone", "name": "Wishbone", "tier": Tier.RARE, "stack": false, "trigger": &"forge", "odds": true},
+	{"id": &"snowball", "name": "Snowball", "tier": Tier.RARE, "stack": false, "trigger": &"forge", "odds": true},
+	{"id": &"cherries", "name": "Cherries", "tier": Tier.UNCOMMON, "stack": false, "trigger": &"passive", "odds": true},
+	{"id": &"treasure_map", "name": "Treasure Map", "tier": Tier.RARE, "stack": false, "trigger": &"passive", "odds": true},
 ]
 
 # Handoff 2 new relics' numbers (placeholders).
@@ -236,6 +244,13 @@ const PRICE_TAG_MULT := 5                   # Price Tag: a double part counts th
 const DOMINO_CHANCE := 0.01                 # Domino: per copy (added), on each fill
 const WISHING_WELL_POINTS := 0.0003         # Wishing Well: wild shape +0.03% per gold gain, for the run, uncapped
 const FUNNEL_STRIKES := 1                   # Funnel: free strikes per copy, per recycle
+# Odds relics (2026-12-19) numbers.
+const WISHBONE_RARITY := Rarity.RARE        # Wishbone: all three parts this rarity or better
+const WISHBONE_POINTS := 0.01               # Wishbone: legendary +1% each time, for the run
+const SNOWBALL_POINTS := 0.001              # Snowball: mythic +0.1% per forge with no mythic part
+const CHERRIES_POINTS := 0.01               # Cherries: double +1% per double part on the bench
+const TREASURE_MAP_POINTS := 0.0025         # Treasure Map: mythic +0.25% ...
+const TREASURE_MAP_STEP := 100              # ... for every this much gold you have
 # Relics that trigger other relics: which relics count as which kind.
 const FORGE_RELICS: Array[StringName] = [&"ink_bottle", &"bullseye", &"mirror_anvil", &"dirty_sock", &"ladybug", &"trophy", &"jackpot", &"four_leaf_clover"]
 const FILL_RELICS: Array[StringName] = [&"growing_anvil", &"hot_hand", &"perfect_pitch"]
@@ -468,6 +483,20 @@ static func _relic_body(id: StringName) -> String:
 			return "if all three parts match in colour, your on-fill relics trigger."
 		&"parcel":
 			return "At the start of each stage, gain a random part."
+		&"top_hat":
+			return "the top part rolls its rarity twice and keeps the better roll."
+		&"belt":
+			return "the middle part rolls its rarity twice and keeps the better roll."
+		&"old_boot":
+			return "the bottom part rolls its rarity twice and keeps the better roll."
+		&"wishbone":
+			return "if all three parts are %s or better, permanently gain Legendary +%s%%." % [RARITY_NAMES[WISHBONE_RARITY].capitalize(), _pts(WISHBONE_POINTS)]
+		&"snowball":
+			return "if no part is Mythic, Mythic +%s%%. Resets when one appears." % _pts(SNOWBALL_POINTS)
+		&"cherries":
+			return "Double shapes +%s%% for each double on your bench." % _pts(CHERRIES_POINTS)
+		&"treasure_map":
+			return "Mythic +%s%% for every %d gold you have." % [String.num(TREASURE_MAP_POINTS * 100.0, 2), TREASURE_MAP_STEP]
 		&"ladybug":
 			return "if all three parts are %ss, one random requirement is met." % SHAPE_NAMES[LADYBUG_SHAPE]
 		&"trophy":

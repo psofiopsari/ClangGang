@@ -28,6 +28,7 @@ static func base() -> Dictionary:
 		"truth": false,    # Triangle Truth: red triangles count as every shape
 		"beach": false,    # Beach Ball: rainbow parts count as every shape
 		"disco": false,    # Disco Ball: circles count as every shape
+		"twice": [],       # Old Boot / Belt / Top Hat: these positions (0 top .. 2 bottom) roll rarity twice, keep the better (forges only)
 	}
 
 
@@ -45,6 +46,7 @@ static func shop() -> Dictionary:
 		"truth": false,
 		"beach": false,
 		"disco": false,
+		"twice": [],
 	}
 
 
@@ -148,4 +150,16 @@ static func floored(shares: Array, floor_tier: int) -> Array[float]:
 		out.append(shares[j] if j >= floor_tier else 0.0)
 	if floor_tier < 0:
 		return out
+	return normalized(out)
+
+
+## Two rarity rolls, keeping the better one (Top Hat, Belt, Old Boot): the chance the
+## best of two is tier r = F(r)^2 - F(r-1)^2, F = the chance of r or lower.
+static func best_of_two(shares: Array) -> Array[float]:
+	var out: Array[float] = []
+	var below := 0.0
+	for j in shares.size():
+		var upto: float = below + shares[j]
+		out.append(upto * upto - below * below)
+		below = upto
 	return normalized(out)

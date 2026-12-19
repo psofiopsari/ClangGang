@@ -89,15 +89,17 @@ static func slot_odds(conds: Array, m: Dictionary, outcomes: Array = [], stop :=
 	var mid_conds := conds.filter(func(c: Dictionary) -> bool: return c.t != "mirror")
 	var gm := g if mid_conds.size() == conds.size() else _groups(outcomes, mid_conds, lucky)
 	var mid_floor := int(m.get("mid_floor", -1))
-	if mid_floor > 0:
-		var mm: Dictionary = m.duplicate()
-		mm.rarity = Chances.floored(m.rarity, mid_floor)
-		gm = _groups(part_outcomes(mm), mid_conds, lucky)
+	var twice: Array = m.get("twice", [])
+	if mid_floor > 0 or twice.has(1):
+		gm = _groups(part_outcomes(Roller.mods_for(m, 1)), mid_conds, lucky)
+	# Top Hat / Old Boot: the top or bottom part rolls from its own (best-of-two) chances.
+	var gt := g if not twice.has(0) else _groups(part_outcomes(Roller.mods_for(m, 0)), conds, lucky)
+	var gb := g if not twice.has(2) else _groups(part_outcomes(Roller.mods_for(m, 2)), conds, lucky)
 	var plain := 0.0
 	var boosted := 0.0
 	var rw: Array = m.rarity
 	var rare_w: float = rw[2] + rw[3] + rw[4] + rw[5]
-	var fast := not lucky and mid_floor <= 0 and _order_free(conds)
+	var fast := not lucky and mid_floor <= 0 and twice.is_empty() and _order_free(conds)
 	if fast:
 		plain = _order_free_odds(g, conds, stop)
 		if plain < 0.0:
@@ -106,10 +108,10 @@ static func slot_odds(conds: Array, m: Dictionary, outcomes: Array = [], stop :=
 	# middle loop (a mirror slot went from 84 s to a few seconds). Not with the Lucky Anvil,
 	# which can change a part's rarity only.
 	var pair_check := not lucky and conds.any(func(c: Dictionary) -> bool: return c.t in ["mirror", "sandwich"])
-	for a in ([] if fast else g):
+	for a in ([] if fast else gt):
 		if stop.is_valid() and stop.call():
 			return -1.0
-		for c in g:
+		for c in gb:
 			if pair_check and not _pair_ok(a[0], c[0], conds):
 				continue
 			for b in gm:
@@ -137,7 +139,7 @@ static func slot_odds(conds: Array, m: Dictionary, outcomes: Array = [], stop :=
 	if mirror > 0.0:
 		# Matchbox: sometimes the bottom part is a copy of the top part.
 		var copied := 0.0
-		for a in g:
+		for a in gt:
 			for b in gm:
 				if ShelfData.matches([a[0], b[0], a[0]], conds):
 					copied += a[1] * b[1]

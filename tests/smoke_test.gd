@@ -341,7 +341,7 @@ func _relics() -> void:
 		if Cfg.relic_text(r.id) == "":
 			_check("%s has a text" % r.name, false)
 	print("  relics: %d in the shop, %d disabled" % [Cfg.RELICS.size(), Cfg.RELICS_DISABLED.size()])
-	_check("59 relics", Cfg.RELICS.size() == 59)
+	_check("66 relics", Cfg.RELICS.size() == 66)
 	_check("renamed: Nyx, Piggy Bank", Cfg.relic(&"lucky_anvil").name == "Nyx" and Cfg.relic(&"coin_magnet").name == "Piggy Bank")
 	_check("apple text: 'Circle +3%%' (%s)" % Cfg.relic_text(&"apple"), Cfg.relic_text(&"apple") == "Circle +3%")
 	var b0: Dictionary = Roller.default_mods()
@@ -779,11 +779,11 @@ func _new_content() -> void:
 	var C := Cfg.Col
 	if G.shop_is_open:
 		G.close_shop()
-	_check("59 relics and 23 potions", Cfg.RELICS.size() == 59 and Cfg.POTIONS.size() == 23)
+	_check("66 relics and 23 potions", Cfg.RELICS.size() == 66 and Cfg.POTIONS.size() == 23)
 	var tiers := [0, 0, 0, 0]
 	for r in Cfg.RELICS:
 		tiers[r.tier] += 1
-	_check("relic tiers 13 / 18 / 18 / 10 (%s)" % str(tiers), tiers == [13, 18, 18, 10])
+	_check("relic tiers 14 / 20 / 22 / 10 (%s)" % str(tiers), tiers == [14, 20, 22, 10])
 	var ptiers := [0, 0, 0, 0]
 	for p in Cfg.POTIONS:
 		ptiers[p.tier] += 1
@@ -897,6 +897,42 @@ func _new_content() -> void:
 	G.strike(0)
 	G.bench[0] = Potion.make(&"refill")
 	_check("refill: free strikes back to full", G.use_potion(0, -1) and G.charges == G.strikes_given)
+	# Odds relics (2026-12-19): Top Hat / Belt / Old Boot, Wishbone, Snowball, Cherries, Treasure Map.
+	var b2 := Chances.best_of_two(Chances.base().rarity)
+	var r1: float = Chances.base().rarity[2] + Chances.base().rarity[3] + Chances.base().rarity[4] + Chances.base().rarity[5]
+	var r2: float = b2[2] + b2[3] + b2[4] + b2[5]
+	_check("best of two: rare or better %.4f -> %.4f" % [r1, r2], absf(r2 - (1.0 - (1.0 - r1) * (1.0 - r1))) < 1e-6)
+	G.new_run(79)
+	G.gain_relic(&"top_hat")
+	G.gain_relic(&"old_boot")
+	_check("top hat and old boot: top and bottom roll twice", G.mods().twice == [0, 2])
+	_forge()
+	_check("their parts are marked", (G.anvil[0] as Part).twice and not (G.anvil[1] as Part).twice and (G.anvil[2] as Part).twice)
+	G.gain_relic(&"wishbone")
+	var leg: float = G.mods().rarity[Cfg.Rarity.LEGENDARY]
+	_forge([Part.make(S.CIRCLE, C.RED, 2), Part.make(S.SQUARE, C.BLUE, 3), Part.make(S.TRIANGLE, C.GREEN, 2)])
+	_check("wishbone: three rare+ parts, legendary +1%", is_equal_approx(G.wish_pts, 0.01) and G.mods().rarity[Cfg.Rarity.LEGENDARY] > leg)
+	_forge([Part.make(S.CIRCLE, C.RED, 2), Part.make(S.SQUARE, C.BLUE, 1), Part.make(S.TRIANGLE, C.GREEN, 2)])
+	_check("wishbone: an uncommon part, no gain", is_equal_approx(G.wish_pts, 0.01))
+	G.gain_relic(&"snowball")
+	_forge([Part.make(S.CIRCLE, C.RED, 0), Part.make(S.SQUARE, C.BLUE, 0), Part.make(S.TRIANGLE, C.GREEN, 0)])
+	_forge([Part.make(S.CIRCLE, C.RED, 0), Part.make(S.SQUARE, C.BLUE, 0), Part.make(S.TRIANGLE, C.GREEN, 0)])
+	_check("snowball: two forges without a mythic, +0.2%", is_equal_approx(G.snow_pts, 0.002))
+	_forge([Part.make(S.CIRCLE, C.RED, 5), Part.make(S.SQUARE, C.BLUE, 0), Part.make(S.TRIANGLE, C.GREEN, 0)])
+	_check("snowball: a mythic resets it", G.snow_pts == 0.0)
+	G.gain_relic(&"cherries")
+	var dbl: float = G.mods().double
+	G.bench[0] = Part.make(S.CIRCLE, C.RED, 0, S.STAR, C.BLUE)
+	_check("cherries: a double on the bench, doubles +1%", is_equal_approx(G.mods().double, dbl + 0.01))
+	G.bench[0] = null
+	G.gain_relic(&"treasure_map")
+	G.gold = 250
+	_check("treasure map: 250 gold, mythic +0.5%", is_equal_approx(G.treasure_pts(), 0.005))
+	G.gold = 99
+	_check("treasure map: under 100 gold, nothing", G.treasure_pts() == 0.0)
+	var mm: Dictionary = G.mods()
+	mm.twice = [1]
+	_check("belt: slot odds see the middle roll", Odds.slot_odds([{"t": "rarity_at", "pos": 1, "min": 4}], mm) > Odds.slot_odds([{"t": "rarity_at", "pos": 1, "min": 4}], G.mods()))
 	# Beach Ball, Disco Ball, Anchor, Umbrella, Lollipop, Trophy, Spellbook.
 	G.new_run(79)
 	G.gain_relic(&"disco_ball")

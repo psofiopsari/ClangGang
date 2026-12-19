@@ -23,6 +23,7 @@ var gilded := false      # Gilded Edge lifted it
 var mirrored := false    # Matchbox (Mirror Anvil) copied it
 var floored := false     # Bullseye set its rarity floor (its odds use the floor)
 var yolk := false        # Twin Yolk gave it its second shape (its odds skip the double)
+var twice := false       # Old Boot / Belt / Top Hat: its rarity was rolled twice (its odds use the best of two)
 
 
 static func make(s: int, c: int, r: int, s2: int = -1, c2: int = -1) -> Part:

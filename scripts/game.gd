@@ -62,6 +62,9 @@ var midas := false             # Midas: the totem on the anvil sells for Cfg.MID
 var rng_mulligan := RandomNumberGenerator.new()   # Mulligan: its own seeded stream
 var hourglass_pts := 0.0       # Hourglass: epic chance it added this stage (resets each stage)
 var well_pts := 0.0            # Wishing Well: wild shape chance it added this run
+var wish_pts := 0.0            # Wishbone: legendary chance it added this run
+var snow_pts := 0.0            # Snowball: mythic chance it built up since the last mythic part
+var _live_odds := ""           # Cherries / Treasure Map: what their bonus is built from, to notice changes
 var _well_live := false        # off while new_run sets the starting gold
 
 ## Gold. Every increase is one gold gain (On gold: Wishing Well); spending is not.
@@ -126,6 +129,8 @@ func new_run(with_seed: int = -1) -> void:
 	_well_live = false
 	hourglass_pts = 0.0
 	well_pts = 0.0
+	wish_pts = 0.0
+	snow_pts = 0.0
 	stage = 1
 	stage_done = false
 	lost = false
@@ -173,6 +178,11 @@ func new_run(with_seed: int = -1) -> void:
 
 
 func _process(delta: float) -> void:
+	# Cherries / Treasure Map follow the bench and your gold: recount the odds when they move.
+	var live := "%d|%d" % [roundi(cherries_pts() * 1000.0), roundi(treasure_pts() * 10000.0)]
+	if live != _live_odds:
+		_live_odds = live
+		_queue_odds()
 	if is_won:
 		return
 	if timing:
@@ -221,6 +231,13 @@ func mods() -> Dictionary:
 	n = relic_count(&"comet")
 	if n > 0:
 		m.rarity = Chances.raise_tier(m.rarity, Cfg.Rarity.MYTHIC, Cfg.COMET_POINTS * n)[0]
+	# Wishbone (legendary) and Snowball, Treasure Map (mythic): built up during the run.
+	var legend := wish_pts
+	if legend > 0.0:
+		m.rarity = Chances.raise_tier(m.rarity, Cfg.Rarity.LEGENDARY, legend)[0]
+	var mythic := snow_pts + treasure_pts()
+	if mythic > 0.0:
+		m.rarity = Chances.raise_tier(m.rarity, Cfg.Rarity.MYTHIC, mythic)[0]
 	# Hourglass: epic, built up by this stage's forges.
 	if hourglass_pts > 0.0:
 		m.rarity = Chances.raise_tier(m.rarity, Cfg.Rarity.EPIC, hourglass_pts)[0]
@@ -249,6 +266,13 @@ func mods() -> Dictionary:
 		m.color = Chances.normalized(c)
 	# The double is its own roll: Walkie Talkie adds to it and takes from nothing.
 	m.double = minf(1.0, m.double + Cfg.TWIN_SEEDS_POINTS * relic_count(&"twin_seeds"))
+	m.double = minf(1.0, m.double + cherries_pts())
+	# Old Boot / Belt / Top Hat: a position rolls its rarity twice and keeps the better.
+	var twice: Array = []
+	for pair in [[0, &"top_hat"], [1, &"belt"], [2, &"old_boot"]]:
+		if has_relic(pair[1]):
+			twice.append(pair[0])
+	m.twice = twice
 	m.gilded = has_relic(&"gilded_edge")
 	m.mirror = Cfg.MIRROR_ANVIL_CHANCE if has_relic(&"mirror_anvil") else 0.0
 	m.mid_floor = Cfg.BULLSEYE_FLOOR if has_relic(&"bullseye") else -1
@@ -271,6 +295,8 @@ func mods_at(pos: int) -> Dictionary:
 	var p: Part = anvil[pos] if pos >= 0 and pos < anvil.size() else null
 	if p != null and p.floored:
 		m.rarity = Chances.floored(m.rarity, Cfg.BULLSEYE_FLOOR)
+	if p != null and p.twice:
+		m.rarity = Chances.best_of_two(m.rarity)
 	if p != null and p.yolk:
 		m.double = 1.0
 	return m
@@ -831,6 +857,22 @@ func _trigger(id: StringName, chain: Dictionary) -> void:
 				relic_fired.emit(id, "charges", "+%d" % (Cfg.FUNNEL_STRIKES * n))
 		&"wishing_well":
 			_wishing_well()
+		&"wishbone":
+			if _all_parts(func(p: Part) -> bool: return p.rarity >= Cfg.WISHBONE_RARITY):
+				wish_pts += Cfg.WISHBONE_POINTS
+				relic_fired.emit(id, "", "+%s%%" % Cfg._pts(Cfg.WISHBONE_POINTS))
+				_queue_odds()
+		&"snowball":
+			if not has_totem():
+				pass
+			elif anvil.any(func(p: Part) -> bool: return p != null and p.rarity == Cfg.Rarity.MYTHIC):
+				if snow_pts > 0.0:
+					snow_pts = 0.0
+					relic_fired.emit(id, "", "Reset")
+					_queue_odds()
+			else:
+				snow_pts += Cfg.SNOWBALL_POINTS
+				_queue_odds()
 	changed.emit()
 
 
@@ -2034,3 +2076,21 @@ func relic_gains(id: StringName) -> Array[String]:
 	if out.is_empty() and s.fires > 0:
 		out.append("Triggered %d time%s" % [s.fires, "" if s.fires == 1 else "s"])
 	return out
+
+
+## Cherries: double chance from the doubles waiting on the bench.
+func cherries_pts() -> float:
+	if not has_relic(&"cherries"):
+		return 0.0
+	var n := 0
+	for b in bench:
+		if b is Part and (b as Part).is_double():
+			n += 1
+	return Cfg.CHERRIES_POINTS * n
+
+
+## Treasure Map: mythic chance from the gold you hold.
+func treasure_pts() -> float:
+	if not has_relic(&"treasure_map"):
+		return 0.0
+	return Cfg.TREASURE_MAP_POINTS * (maxi(gold, 0) / Cfg.TREASURE_MAP_STEP)
