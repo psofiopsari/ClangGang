@@ -35,7 +35,7 @@ func _init(r: String = "preview", i: int = 0, px: int = 128, p: Part = null) -> 
 				pop(0.0))
 
 
-# --- Pop: a new part slams in (scale 0, overshoot, settle) with a white flash ---
+# --- Pop: a new part slams in (scale 0, overshoot, settle); no white box flash (user, 2026-12-19) ---
 const POP_GROW := 0.13       # 0 -> overshoot
 const POP_SETTLE := 0.2      # overshoot -> 1
 const POP_OVER := 1.22
@@ -131,8 +131,6 @@ func _draw() -> void:
 	if _pop_t >= 0.0 and _pop_t < POP_GROW:
 		r.position.y -= roundf(8.0 * (1.0 - _pop_t / POP_GROW))
 	PartDraw.draw_part(self, r, p, false, ps)
-	if _pop_t >= 0.0 and _pop_t < POP_FLASH:
-		draw_rect(r, Color(1, 1, 1, 0.45 * (1.0 - _pop_t / POP_FLASH)))
 	if p != null and role == "anvil" and size.x >= CHANCE_MIN_SIZE and ps > 0.0:
 		_draw_chance(r, Odds.notable_chance(p, Game.mods_at(index)))
 	# A potion held over the totem: every part it can be used on glows.
