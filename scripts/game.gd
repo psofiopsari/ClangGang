@@ -1629,7 +1629,7 @@ func potion_can_target(b: int, pos: int) -> bool:
 		&"mirror":
 			return above != null and not _same_part(p, above)
 		&"double":
-			return not p.is_double() and p.shape != Cfg.Shape.WILD
+			return not p.is_double()   # a Wild may become a double too (user, 2026-12-19)
 	return false
 
 
