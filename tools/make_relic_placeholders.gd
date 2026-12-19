@@ -47,7 +47,7 @@ const DRAW := {
 	"rubber_duck": "duck", "toolbox": "toolbox", "receipt": "receipt", "chili_pepper": "chili",
 	"bullseye": "bullseye", "traffic_cone": "cone", "pineapple": "pineapple", "oven_mitt": "mitt",
 	"tuning_fork": "fork", "batteries": "battery", "wishing_well": "well", "crown_temple": "crown", "comet": "comet", "early_bird": "bird",
-	"top_hat": "top_hat", "belt": "belt", "old_boot": "old_boot", "snowball": "snowball",
+	"top_hat": "top_hat", "belt": "belt", "old_boot": "old_boot", "snowball": "snowball", "rabbit_foot": "rabbit_foot",
 }
 
 
@@ -449,3 +449,16 @@ func snowball() -> void:
 	rect(22, 14, 2, 2, Color("b8c8de"))
 	rect(24, 5, 1, 5, Color("ffffff"))
 	rect(22, 7, 5, 1, Color("ffffff"))
+
+
+func rabbit_foot() -> void:
+	# A lucky rabbit's foot on a gold cap and chain ring.
+	ellipse(16, 18, 6, 9, Color("e8e2d6"))
+	ellipse(14, 24, 5, 4.5, Color("e8e2d6"))
+	ellipse(17, 20, 3, 6, Color("fffaf0"))
+	rect(10, 26, 3, 2, Color("e8a0a8"))
+	rect(14, 27, 3, 2, Color("e8a0a8"))
+	rect(11, 6, 10, 5, Color("e0b040"))
+	rect(11, 6, 10, 1, Color("f4d870"))
+	circle(16, 4, 2.5, Color("c09020"))
+	rect(16, 3, 1, 2, Color("00000000"))
