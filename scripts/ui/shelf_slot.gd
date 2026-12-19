@@ -14,6 +14,7 @@ var _fit_t := 10.0         # seconds since it started fitting (the pop)
 var _nudge_t := 10.0       # seconds since a held-back press (the hop)
 var _lift := 0.0           # eased 0..1 while it fits
 var _sky: ColorRect
+var _sky_mat: ShaderMaterial
 var _met_starts: Array[int] = []   # where each met requirement starts in the label's plain text
 
 const LIFT_PX := 6.0       # how far a fitting slot rises
@@ -62,6 +63,7 @@ func _init(i: int, sz: Vector2) -> void:
 	mat.shader = load("res://shaders/background.gdshader")
 	mat.set_shader_parameter("rect_size", r.size)
 	_sky.material = mat
+	_sky_mat = mat
 	add_child(_sky)
 	Game.placed.connect(_on_placed)
 	Game.fit_warned.connect(_on_fit_warned)
@@ -86,8 +88,10 @@ func _exit_tree() -> void:
 
 func _process(delta: float) -> void:
 	if _sky != null:
-		_sky.visible = Ui.art(BOX_ART) != null and not Ui.PLAIN_BLACK
-		var m := _sky.material as ShaderMaterial
+		_sky.visible = Ui.art(BOX_ART) != null
+		_sky.color = Color.BLACK
+		_sky.material = null if Ui.PLAIN_BLACK else _sky_mat
+		var m := _sky_mat
 		m.set_shader_parameter("rect_pos", _sky.get_global_rect().position)
 		m.set_shader_parameter("mode", Ui.bg_mode)
 	if index >= Game.shelf.size():
