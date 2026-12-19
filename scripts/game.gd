@@ -113,6 +113,9 @@ var _odds_task := -1
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	relic_fired.connect(_tally_relic)
+	struck.connect(func(pos: int) -> void:
+		if pos >= 0 and pos < anvil.size() and anvil[pos] != null and (anvil[pos] as Part).rarity == Cfg.Rarity.MYTHIC:
+			_snowball_reset())
 	new_run()
 
 
@@ -866,10 +869,7 @@ func _trigger(id: StringName, chain: Dictionary) -> void:
 			if not has_totem():
 				pass
 			elif anvil.any(func(p: Part) -> bool: return p != null and p.rarity == Cfg.Rarity.MYTHIC):
-				if snow_pts > 0.0:
-					snow_pts = 0.0
-					relic_fired.emit(id, "", "Reset")
-					_queue_odds()
+				_snowball_reset()
 			else:
 				snow_pts += Cfg.SNOWBALL_POINTS
 				_queue_odds()
@@ -2094,3 +2094,12 @@ func treasure_pts() -> float:
 	if not has_relic(&"treasure_map"):
 		return 0.0
 	return Cfg.TREASURE_MAP_POINTS * (maxi(gold, 0) / Cfg.TREASURE_MAP_STEP)
+
+
+## Snowball: a mythic part appeared (forged, struck or made by a potion), so it starts over.
+func _snowball_reset() -> void:
+	if not has_relic(&"snowball") or snow_pts <= 0.0:
+		return
+	snow_pts = 0.0
+	relic_fired.emit(&"snowball", "", "Reset")
+	_queue_odds()

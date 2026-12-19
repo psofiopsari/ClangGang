@@ -920,6 +920,10 @@ func _new_content() -> void:
 	_check("snowball: two forges without a mythic, +0.2%", is_equal_approx(G.snow_pts, 0.002))
 	_forge([Part.make(S.CIRCLE, C.RED, 5), Part.make(S.SQUARE, C.BLUE, 0), Part.make(S.TRIANGLE, C.GREEN, 0)])
 	_check("snowball: a mythic resets it", G.snow_pts == 0.0)
+	_forge([Part.make(S.CIRCLE, C.RED, 0), Part.make(S.SQUARE, C.BLUE, 0), Part.make(S.TRIANGLE, C.GREEN, 0)])
+	G.anvil[1] = Part.make(S.SQUARE, C.BLUE, 5)
+	G.struck.emit(1)
+	_check("snowball: a struck mythic resets it too", G.snow_pts == 0.0)
 	G.gain_relic(&"cherries")
 	var dbl: float = G.mods().double
 	G.bench[0] = Part.make(S.CIRCLE, C.RED, 0, S.STAR, C.BLUE)
