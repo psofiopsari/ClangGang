@@ -148,7 +148,7 @@ static func cond_text(c: Dictionary) -> String:
 		"sandwich":
 			return "top and bottom same shape, middle different"
 		"rising":
-			return "each part rarer than the one above"
+			return "each part rarer going down"
 		"same_shape":
 			return "all parts same shape"
 		"same_rarity":

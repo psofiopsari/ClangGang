@@ -320,23 +320,28 @@ func _flare() -> float:
 var _fit_cache := {}
 
 func _fitting_text(full: String, extra_lines: int) -> String:
+	# Biggest size first; a long requirement uses its shorter wording, then steps down
+	# to the next pixel-perfect size, so nothing is ever cut off.
 	var key := "%s|%d" % [full, extra_lines]
-	if _fit_cache.has(key):
-		return _fit_cache[key]
-	var font := get_theme_default_font()
-	var w := _text.size.x
-	var big := Ui.fs(18)
-	var room := MAX_LINES - extra_lines
-	var short := ShelfData.short_text(full)
-	var out := full
-	var fs := big
-	if _lines_h(font, full, w, big) > room:
-		out = short
-		if _lines_h(font, short, w, big) > room:
-			fs = Ui.SMALL
-	_text.add_theme_font_size_override("normal_font_size", fs)
-	_fit_cache[key] = out
-	return out
+	if not _fit_cache.has(key):
+		var font := _text.get_theme_font("normal_font")
+		var w := _text.size.x
+		var short := ShelfData.short_text(full)
+		var pick := [short, Ui.SMALL]
+		for fs: int in [Ui.fs(18), Ui.SMALL]:
+			var room := int(MAX_LINES * Ui.fs(18) / fs) - extra_lines
+			var hit := false
+			for s: String in [full, short]:
+				if _lines_h(font, s, w, fs) <= room:
+					pick = [s, fs]
+					hit = true
+					break
+			if hit:
+				break
+		_fit_cache[key] = pick
+	var got: Array = _fit_cache[key]
+	_text.add_theme_font_size_override("normal_font_size", got[1])
+	return got[0]
 
 
 const MAX_LINES := 4
@@ -344,17 +349,12 @@ const MAX_LINES := 4
 
 ## How many lines `s` wraps to.
 static func _lines_h(font: Font, s: String, w: float, fs: int) -> int:
-	# Greedy word wrap, like the label (the multiline measure wraps too early).
-	var lines := 1
-	var line := ""
-	for word in s.split(" ", false):
-		var tryit := word if line == "" else line + " " + word
-		if line != "" and font.get_string_size(tryit, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x > w:
-			lines += 1
-			line = word
-		else:
-			line = tryit
-	return lines
+	# Measured the way the label wraps (word-smart), so the count is exact.
+	var p := TextParagraph.new()
+	p.add_string(s, font, fs)
+	p.width = w
+	p.break_flags = TextServer.BREAK_MANDATORY | TextServer.BREAK_WORD_BOUND | TextServer.BREAK_ADAPTIVE
+	return p.get_line_count()
 
 
 ## Length of BBCode text once the tags are gone.

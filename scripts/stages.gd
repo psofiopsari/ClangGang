@@ -63,11 +63,18 @@ static func pool() -> Array:
 			var conds: Array = []
 			for c: Dictionary in e.conds:
 				conds.append(_ints(c))
-			if conds.size() == 2 and _kind(conds[0]) == _kind(conds[1]) or not fits(ShelfData.text_of({"conds": conds})):
+			if conds.size() == 2 and _kind(conds[0]) == _kind(conds[1]) or not fits(_pool_text(conds)):
 				continue
 			_pool.append({"conds": conds, "odds": float(e.odds), "d": -log(float(e.odds)) / log(10.0),
 				"key": JSON.stringify(conds)})
 	return _pool
+
+
+## The text the pool filter measures. It keeps the wording from before 2026-12-19
+## ("each part rarer than the one above"), so a shorter wording on screen never lets
+## new slots into the pool (no balance change).
+static func _pool_text(conds: Array) -> String:
+	return ShelfData.text_of({"conds": conds}).replace("each part rarer going down", "each part rarer than the one above").replace("Each part rarer going down", "Each part rarer than the one above")
 
 
 ## JSON numbers come back as floats; the rules want ints.
