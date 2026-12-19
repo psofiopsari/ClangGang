@@ -17,6 +17,7 @@ uniform vec3 sky_top_n = vec3(0.0275, 0.0353, 0.1176);
 uniform vec3 sky_mid_n = vec3(0.1255, 0.0627, 0.2353);
 uniform vec3 sky_bot_n = vec3(0.0784, 0.0941, 0.2824);
 uniform float sky_bands = 7.0;
+uniform float sky_dither = 0.5;        // share of each band that dithers into the next one (0 = hard edges)
 uniform float star_count = 230.0;       // stars on a 640 x 360 grid (scaled with the grid)
 uniform float star_cell = 30.0;         // one star at most per cell this many art px wide
 uniform float star_glow_share = 0.45;   // the brighter ones glow (a cross and a halo)
@@ -111,10 +112,21 @@ float clouds_at(vec2 ap) {
 	return fbm(vec2(x, y)) * 0.8 + fbm(vec2(x * 2.1 + 7.0, y * 2.1)) * 0.2;
 }
 
+float bayer4(vec2 p) {
+	int x = int(mod(p.x, 4.0));
+	int y = int(mod(p.y, 4.0));
+	int m[16] = int[](0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5);
+	return (float(m[y * 4 + x]) + 0.5) / 16.0;
+}
+
 vec3 night(vec2 ap) {
 	vec2 res = size / px;
-	// Sky: a vertical gradient in hard bands.
-	float yy = floor(clamp(ap.y / res.y, 0.0, 0.999) * sky_bands) / sky_bands;
+	// Sky: a vertical gradient in bands; the end of each band dithers into the next (4x4 Bayer).
+	float fy = clamp(ap.y / res.y, 0.0, 0.999) * sky_bands;
+	float band = floor(fy);
+	float edge = (fract(fy) - (1.0 - sky_dither)) / max(sky_dither, 0.001);
+	if (edge > bayer4(ap) && band < sky_bands - 1.0) band += 1.0;
+	float yy = band / sky_bands;
 	vec3 col = mix(mix(sky_top_n, sky_mid_n, clamp(yy * 2.0, 0.0, 1.0)), sky_bot_n, clamp(yy * 2.0 - 1.0, 0.0, 1.0));
 	// Stars: at most one per cell; look at the neighbours too, so a glow can spill over.
 	float chance = star_count * star_cell * star_cell / (640.0 * 360.0);
