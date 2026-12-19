@@ -77,6 +77,19 @@ func _singles() -> Array[Dictionary]:
 		for c in 5:
 			out.append({"t": "exact", "shape": s, "color": c})
 	out.append({"t": "doubles", "n": 2})
+	out.append({"t": "doubles", "n": 3})   # (user, 2026-12-19) straight slots: 3 doubles
+	# New kinds (user, 2026-12-19): more variety for late stages.
+	for t in ["falling", "color_sandwich", "rainbow_order"]:
+		out.append({"t": t})
+	for c in 4:
+		out.append({"t": "no_color", "value": c})
+	for s in 4:
+		out.append({"t": "no_shape", "value": s})
+	for n in range(1, 4):
+		for s in 4:
+			out.append({"t": "exactly", "kind": "shape", "value": s, "n": n})
+		for c in 4:
+			out.append({"t": "exactly", "kind": "color", "value": c, "n": n})
 	return out
 
 
@@ -84,10 +97,17 @@ func _singles() -> Array[Dictionary]:
 func _clash(a: Dictionary, b: Dictionary) -> bool:
 	if a.t == b.t and a.get("pos", -9) == b.get("pos", -9) and a.t != "count":
 		return true
-	if a.t == "count" and b.t == "count" and a.kind == b.kind:
+	if a.t in ["count", "exactly", "no_color", "no_shape"] and b.t in ["count", "exactly", "no_color", "no_shape"] and _cond_kind(a) == _cond_kind(b):
 		return true
 	if a.t in ["double", "doubles"] and b.t in ["double", "doubles"]:
 		return true
 	if a.t == "exact" and b.t == "exact":
 		return true
 	return false
+
+
+func _cond_kind(c: Dictionary) -> String:
+	match c.t:
+		"no_color": return "color"
+		"no_shape": return "shape"
+	return c.kind

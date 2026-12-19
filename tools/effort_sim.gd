@@ -40,6 +40,10 @@ func _init() -> void:
 			budget = int(a.substr(9))
 	var m := Roller.default_mods()
 	var outcomes := Odds.part_outcomes(m)
+	if "--new" in OS.get_cmdline_user_args():
+		_rate_new(1000 if budget == BUDGET else budget)
+		quit()
+		return
 	if "--relics" in OS.get_cmdline_user_args():
 		_rate_relics(1000 if budget == BUDGET else budget, "--limit" in OS.get_cmdline_user_args())
 		quit()
@@ -437,27 +441,7 @@ func _rate_relics(budget: int, _limit: bool) -> void:
 	for i in range(done * every, stop, every):
 		var e: Dictionary = pool[i]
 		var out := {"i": i, "d": snappedf(float(e.d), 0.001)}
-		for lo in LOADOUTS:
-			var picked := _pick_relics(e.conds, int(lo[1]), i)
-			_set_relics(picked)
-			var m: Dictionary = _mods()
-			coupon = Cfg.COUPON_OFF * _relics.count(&"spark_plug")
-			var outcomes := Odds.part_outcomes(m)
-			_setup(e.conds, outcomes)
-			var b := budget if g.size() <= SAMPLE_OVER else maxi(300, budget / 3)
-			potion_rate = 0.0
-			var plain := _play(b, true, true)
-			potion_rate = 1.0 / Cfg.SHOP_EVERY
-			var pot := _play(b, true, true)
-			var odds := Odds.slot_odds(e.conds, m, outcomes)
-			out[lo[0] + "_d"] = snappedf(-log(maxf(odds, 1e-18)) / log(10.0), 0.001)
-			out[lo[0]] = snappedf(plain.x, 0.01)
-			out[lo[0] + "_gold"] = snappedf(plain.y, 0.1)
-			out[lo[0] + "_pot"] = snappedf(pot.x, 0.01)
-			out[lo[0] + "_relics"] = ",".join(picked.map(func(x: StringName) -> String: return str(x)))
-		_set_relics([])
-		potion_rate = 0.0
-		coupon = 0
+		_rate_entry(e, i, budget, out)
 		f.store_line(JSON.stringify(out))
 		f.flush()
 		print("slot %d of %d done - %d s" % [i + 1, pool.size(), (Time.get_ticks_msec() - t0) / 1000])
@@ -567,3 +551,69 @@ func _mods() -> Dictionary:
 	m.beach = _relics.has(&"beach_ball")
 	m.disco = _relics.has(&"disco_ball")
 	return m
+
+
+## One slot through the three relic loadouts, without and with potions (fills `out`).
+func _rate_entry(e: Dictionary, i: int, budget: int, out: Dictionary) -> void:
+	for lo in LOADOUTS:
+		var picked := _pick_relics(e.conds, int(lo[1]), i)
+		_set_relics(picked)
+		var m: Dictionary = _mods()
+		coupon = Cfg.COUPON_OFF * _relics.count(&"spark_plug")
+		var outcomes := Odds.part_outcomes(m)
+		_setup(e.conds, outcomes)
+		var b := budget if g.size() <= SAMPLE_OVER else maxi(300, budget / 3)
+		potion_rate = 0.0
+		var plain := _play(b, true, true)
+		potion_rate = 1.0 / Cfg.SHOP_EVERY
+		var pot := _play(b, true, true)
+		var odds := Odds.slot_odds(e.conds, m, outcomes)
+		out[lo[0] + "_d"] = snappedf(-log(maxf(odds, 1e-18)) / log(10.0), 0.001)
+		out[lo[0]] = snappedf(plain.x, 0.01)
+		out[lo[0] + "_gold"] = snappedf(plain.y, 0.1)
+		out[lo[0] + "_pot"] = snappedf(pot.x, 0.01)
+		out[lo[0] + "_relics"] = ",".join(picked.map(func(x: StringName) -> String: return str(x)))
+	_set_relics([])
+	potion_rate = 0.0
+	coupon = 0
+
+
+## NEW-SLOTS MODE (--new, 2026-12-19): rates only the pool slots that have no measured rate
+## yet (not in data/slot_fill.json), like --relics, one JSON line per slot WITH ITS KEY in
+## docs/effort_new.jsonl (positions in the pool move when it is rebuilt; keys don't).
+## Resumes. --every=N rates every Nth new slot. Then tools/build_fill_rates.gd -- --merge.
+func _rate_new(budget: int) -> void:
+	var rated := Stages.rates()
+	var path := "res://docs/effort_new.jsonl"
+	var have := {}
+	if FileAccess.file_exists(path):
+		for l in FileAccess.get_file_as_string(path).split("\n", false):
+			have[(JSON.parse_string(l) as Dictionary).key] = true
+	var every := 1
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--every="):
+			every = maxi(1, int(a.substr(8)))
+	var todo: Array = []
+	var k := 0
+	for i in Stages.pool().size():
+		var e: Dictionary = Stages.pool()[i]
+		if rated.has(e.key):
+			continue
+		if k % every == 0 and not have.has(e.key):
+			todo.append(i)
+		k += 1
+	var f := FileAccess.open(path, FileAccess.READ_WRITE if FileAccess.file_exists(path) else FileAccess.WRITE)
+	f.seek_end()
+	print("Robot player, new slots: %d unrated in the pool, %d done, %d to go." % [k, have.size(), todo.size()])
+	var t0 := Time.get_ticks_msec()
+	var n := 0
+	for i in todo:
+		var e: Dictionary = Stages.pool()[i]
+		var out := {"key": e.key, "d": snappedf(float(e.d), 0.001)}
+		_rate_entry(e, i, budget, out)
+		f.store_line(JSON.stringify(out))
+		f.flush()
+		n += 1
+		print("new slot %d of %d done - %d s" % [n, todo.size(), (Time.get_ticks_msec() - t0) / 1000])
+	f.close()
+	print("New slots done.")

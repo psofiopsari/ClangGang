@@ -10,9 +10,18 @@ const BANDS := [0.0, 0.10, 0.25, 0.50, 0.75, 0.90, 0.99, 1.01]
 func _init() -> void:
 	var pool := Stages.pool()
 	var out := {}
-	for l in FileAccess.get_file_as_string("res://docs/effort_relics.jsonl").split("\n", false):
-		var o: Dictionary = JSON.parse_string(l)
-		out[pool[int(o.i)].key] = {"early": float(o.early_pot), "mid": float(o.mid_pot), "late": float(o.late_pot)}
+	# --merge (2026-12-19): keep data/slot_fill.json and add the new slots the robot rated
+	# (docs/effort_new.jsonl, by key). Without it the file is rebuilt from the relic run by
+	# pool POSITION, which is only right while the pool is the one that run used.
+	if "--merge" in OS.get_cmdline_user_args():
+		out = Stages.rates().duplicate()
+		for l in FileAccess.get_file_as_string("res://docs/effort_new.jsonl").split("\n", false):
+			var o: Dictionary = JSON.parse_string(l)
+			out[o.key] = {"early": float(o.early_pot), "mid": float(o.mid_pot), "late": float(o.late_pot)}
+	else:
+		push_error("Rebuilding from docs/effort_relics.jsonl by position: only right for the pool that run used. Use -- --merge after a pool rebuild.")
+		quit()
+		return
 	var f := FileAccess.open("res://data/slot_fill.json", FileAccess.WRITE)
 	f.store_string(JSON.stringify(out, "\t", true))
 	f.close()

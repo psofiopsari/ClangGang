@@ -159,6 +159,19 @@ static func cond_text(c: Dictionary) -> String:
 			return _a("%s %s" % [Cfg.COLOR_NAMES[c.color], Cfg.SHAPE_NAMES[c.shape]])
 		"doubles":
 			return "%d doubles" % c.n
+		"falling":
+			return "each part rarer going up"
+		"color_sandwich":
+			return "top and bottom same colour, middle different"
+		"rainbow_order":
+			return "3 colours in rainbow order going down"
+		"no_color":
+			return "no %s parts" % Cfg.COLOR_NAMES[c.value]
+		"no_shape":
+			return "no %ss" % Cfg.SHAPE_NAMES[c.value]
+		"exactly":
+			var noun: String = Cfg.SHAPE_NAMES[c.value] if c.kind == "shape" else Cfg.COLOR_NAMES[c.value] + " part"
+			return "exactly one %s" % noun if c.n == 1 else "exactly %d %ss" % [c.n, noun]
 	return "?"
 
 
@@ -240,6 +253,27 @@ static func cond_ok(w: Array, c: Dictionary) -> bool:
 				if p.is_double():
 					n += 1
 			return n >= c.n
+		"falling":
+			return w[0].rarity > w[1].rarity and w[1].rarity > w[2].rarity
+		"color_sandwich":
+			return _share_color(w[0], w[2]) and not _share_color(w[1], w[0]) and not _share_color(w[1], w[2])
+		"rainbow_order":
+			return _rainbow_order(w)
+		"no_color":
+			for p: Part in w:
+				if p.color_count(c.value) > 0:
+					return false
+			return true
+		"no_shape":
+			for p: Part in w:
+				if p.shape_count(c.value) > 0:
+					return false
+			return true
+		"exactly":
+			var n := 0
+			for p: Part in w:
+				n += p.shape_count(c.value) if c.kind == "shape" else p.color_count(c.value)
+			return n == c.n
 	return false
 
 
@@ -345,3 +379,20 @@ static func short_text(full: String) -> String:
 	s = RegEx.create_from_string(" part (in|on|at) ").sub(s, " $1 ", true)
 	s = s.strip_edges()
 	return s.substr(0, 1).to_upper() + s.substr(1)
+
+
+## Rainbow order going down (user, 2026-12-19): three colours, each later in the rainbow
+## (red, yellow, green, blue) than the one above. A rainbow part fits any place.
+const RAINBOW_ORDER: Array[int] = [Cfg.Col.RED, Cfg.Col.YELLOW, Cfg.Col.GREEN, Cfg.Col.BLUE]
+
+static func _rainbow_order(w: Array) -> bool:
+	for a in 4:
+		if w[0].color_count(RAINBOW_ORDER[a]) == 0:
+			continue
+		for b in range(a + 1, 4):
+			if w[1].color_count(RAINBOW_ORDER[b]) == 0:
+				continue
+			for c in range(b + 1, 4):
+				if w[2].color_count(RAINBOW_ORDER[c]) > 0:
+					return true
+	return false

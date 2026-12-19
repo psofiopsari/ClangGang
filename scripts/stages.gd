@@ -185,6 +185,10 @@ static func _kind(c: Dictionary) -> String:
 		"same_shape", "sandwich": return "shape"
 		"different_colors": return "color"
 		"doubles": return "double"
+		"falling": return "rarity"
+		"color_sandwich", "rainbow_order", "no_color": return "color"
+		"no_shape": return "shape"
+		"exactly": return c.kind
 		"count": return c.kind
 	return c.t
 
@@ -283,7 +287,11 @@ static var _rated: Dictionary = {}   # stage -> [[pool entry, fill chance], ...]
 ## measured rating (user 2026-12-18): the robot kept spare ones on the bench between fills, so its
 ## numbers made them look far easier than they are (stage 7 "2 triangles and 2 mythic parts",
 ## stage 8 "3 red parts and 2 doubles").
+## (user, 2026-12-19: "if they hit Pristine, tough luck") back in: EXCLUDE_RAREST false.
+const EXCLUDE_RAREST := false
 static func _collects_rarest(e: Dictionary) -> bool:
+	if not EXCLUDE_RAREST:
+		return false
 	var n := 0
 	for c: Dictionary in e.conds:
 		match c.t:

@@ -71,6 +71,13 @@ static func signature(p: Part, conds: Array, lucky: bool) -> String:
 				cs.sort()
 				k.append(cs)
 			"exact": k.append(ShelfData.has_exact(p, c.shape, c.color))
+			"falling": k.append(p.rarity)
+			"color_sandwich", "rainbow_order":
+				for col in 4:
+					k.append(p.color_count(col) > 0)
+			"no_color": k.append(p.color_count(c.value) > 0)
+			"no_shape": k.append(p.shape_count(c.value) > 0)
+			"exactly": k.append(p.shape_count(c.value) if c.kind == "shape" else p.color_count(c.value))
 	if lucky:
 		k.append(p.rarity >= Cfg.Rarity.RARE)
 	return str(k)
@@ -107,7 +114,7 @@ static func slot_odds(conds: Array, m: Dictionary, outcomes: Array = [], stop :=
 	# Top/bottom kinds (mirror, sandwich): skip top/bottom pairs that can never fit, before the
 	# middle loop (a mirror slot went from 84 s to a few seconds). Not with the Lucky Anvil,
 	# which can change a part's rarity only.
-	var pair_check := not lucky and conds.any(func(c: Dictionary) -> bool: return c.t in ["mirror", "sandwich"])
+	var pair_check := not lucky and conds.any(func(c: Dictionary) -> bool: return c.t in ["mirror", "sandwich", "color_sandwich"])
 	for a in ([] if fast else gt):
 		if stop.is_valid() and stop.call():
 			return -1.0
@@ -157,6 +164,8 @@ static func _pair_ok(top: Part, bottom: Part, conds: Array) -> bool:
 			return false
 		if c.t == "sandwich" and not ShelfData._share_shape(top, bottom):
 			return false
+		if c.t == "color_sandwich" and not ShelfData._share_color(top, bottom):
+			return false
 	return true
 
 
@@ -164,7 +173,7 @@ static func _pair_ok(top: Part, bottom: Part, conds: Array) -> bool:
 static func _order_free(conds: Array) -> bool:
 	for c: Dictionary in conds:
 		match c.t:
-			"same_color", "different_shapes", "count", "same_shape", "same_rarity", "different_colors", "exact", "doubles":
+			"same_color", "different_shapes", "count", "same_shape", "same_rarity", "different_colors", "exact", "doubles", "no_color", "no_shape", "exactly":
 				pass
 			"double":
 				if int(c.pos) >= 0:
