@@ -34,6 +34,9 @@ uniform float rim_mix = 0.5;
 uniform float shoot_every = 60.0;       // seconds between shooting stars
 uniform float shoot_time = 1.1;         // seconds one takes to cross
 uniform float shoot_tail = 14.0;        // tail length in art px
+uniform bool show_stars = true;          // layer switches (the sky gradient is always drawn)
+uniform bool show_clouds = true;
+uniform bool show_shooting_star = true;
 
 // Swirl
 uniform float swirl_strength = 0.16;    // how much colour shows through (keep it faint)
@@ -117,7 +120,7 @@ vec3 night(vec2 ap) {
 	float chance = star_count * star_cell * star_cell / (640.0 * 360.0);
 	vec2 cell = floor(ap / star_cell);
 	vec3 st = vec3(0.0);
-	for (int dx = -1; dx <= 1; dx++) {
+	for (int dx = -1; dx <= 1 && show_stars; dx++) {
 		for (int dy = -1; dy <= 1; dy++) {
 			vec2 c = cell + vec2(float(dx), float(dy));
 			if (hash(c) > chance) continue;
@@ -143,7 +146,7 @@ vec3 night(vec2 ap) {
 	col = clamp(col + st, 0.0, 1.0);
 	// Clouds: dark, drifting right; a dense core; a thin lighter rim along each top edge.
 	float n = clouds_at(ap);
-	if (n > cloud_edge) {
+	if (show_clouds && n > cloud_edge) {
 		col = mix(col, cloud_col, cloud_mix);
 		if (n > cloud_core_edge) col = mix(col, core_col, core_mix);
 		if (clouds_at(ap - vec2(0.0, 2.0)) <= cloud_edge) col = mix(col, rim_col, rim_mix);
@@ -151,7 +154,7 @@ vec3 night(vec2 ap) {
 	// A shooting star: top right to lower left, once every shoot_every seconds.
 	float idx = floor(TIME / shoot_every);
 	float ph = (TIME - idx * shoot_every) / shoot_time;
-	if (ph <= 1.0) {
+	if (show_shooting_star && ph <= 1.0) {
 		vec2 start = vec2(res.x * (0.55 + 0.35 * hash(vec2(idx, 3.1))), res.y * 0.33 * hash(vec2(idx, 9.7)));
 		vec2 dir = normalize(vec2(-1.0, 0.55));
 		vec2 head = start + dir * ph * res.x * 0.3;
