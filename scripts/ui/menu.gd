@@ -25,6 +25,8 @@ const WAVE_HEIGHT := 6.0
 const WAVE_STEP := 3.0
 const WAVE_PERIOD := 2.0
 const WAVE_LAG := 0.6
+const TITLE_SIZE := 128               # (user, 2026-12-19) twice the old 64
+const ANIM_SPEED := 0.7               # (user, 2026-12-19) the shapes play 30% slower
 
 var label: Label
 
@@ -33,11 +35,12 @@ func _ready() -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	size = SCREEN
 	var bg := ColorRect.new()
-	bg.color = Color.BLACK if Ui.PLAIN_BLACK else Cfg.BG
+	bg.color = Ui.PANEL_FILL   # (user, 2026-12-19) the panels' purple behind the drifting shapes
 	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
 	bg.size = SCREEN
 	bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(bg)
+	add_child(Drift.new())
 	var x0 := int(SCREEN.x / 2.0 - VISIBLE_CENTER * SCALE)   # centres the visible shapes, not the padded sheets
 	for s in SHAPES:
 		_add_shape(s[0], x0 + s[1] * SCALE)
@@ -50,15 +53,15 @@ func _add_title() -> void:
 	t.text = TITLE
 	t.mode = TextFx.Mode.WAVE
 	t.font_override = load(FONT)
-	t.font_size = TEXT_SIZE
+	t.font_size = TITLE_SIZE
 	t.color = COL_TITLE
 	t.align = HORIZONTAL_ALIGNMENT_CENTER
 	t.wave_height = WAVE_HEIGHT
 	t.wave_step = WAVE_STEP
 	t.wave_period = WAVE_PERIOD
 	t.wave_lag = WAVE_LAG
-	t.size = Vector2(800, TEXT_SIZE)
-	t.position = Vector2((SCREEN.x - 800) / 2.0, TITLE_Y)
+	t.size = Vector2(1600, TITLE_SIZE)
+	t.position = Vector2((SCREEN.x - 1600) / 2.0, TITLE_Y - TITLE_SIZE / 2.0)
 	add_child(t)
 
 
@@ -84,6 +87,7 @@ func _add_shape(id: String, x: int) -> void:
 	sp.scale = Vector2(SCALE, SCALE)
 	sp.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	sp.position = Vector2(x, FLOOR_Y - (rest_bottom + int(LIFT.get(id, 0))) * SCALE)   # bottoms line up on one floor
+	sp.speed_scale = ANIM_SPEED
 	add_child(sp)
 	sp.play("default")
 
@@ -108,3 +112,65 @@ func _add_start() -> void:
 func _on_label_input(ev: InputEvent) -> void:
 	if ev is InputEventMouseButton and ev.pressed and ev.button_index == MOUSE_BUTTON_LEFT:
 		get_tree().change_scene_to_file(START_SCENE)
+
+
+## The menu's background (user, 2026-12-19, picked from a mockup): the four shapes' 32 px
+## silhouettes in the border pink, faint, drifting and turning freely. Smooth rotation: each
+## silhouette is smoothed at 8x once, then drawn at 1/8 with mipmaps, so no jagged edges.
+class Drift extends Node2D:
+	const COUNT := 45
+	const OPACITY := 0.10
+	const SPEED := 15.0      # screen px per second (each shape 0.6x to 1.4x)
+	const SPIN := 1.5        # each shape turns 0.4 to 1.2 rad/s times this
+	const COLOR := Color("c28bb2")
+	const UP := 8
+	const MARGIN := 40.0
+	var _tex: Array[Texture2D] = []
+	var _items: Array[Dictionary] = []
+
+	func _ready() -> void:
+		texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+		for id in ["circle", "square", "triangle", "star"]:
+			_tex.append(_smooth(id))
+		for i in COUNT:
+			var a := randf() * TAU
+			_items.append({"k": randi() % 4, "p": Vector2(randf() * SCREEN.x, randf() * SCREEN.y),
+				"d": Vector2.from_angle(a), "v": randf_range(0.6, 1.4), "t": randf() * 9.0,
+				"w": randf_range(0.4, 1.0), "r": randf() * TAU,
+				"vr": (1.0 if randf() < 0.5 else -1.0) * randf_range(0.4, 1.2)})
+
+	func _smooth(id: String) -> Texture2D:
+		var src := Image.load_from_file(ProjectSettings.globalize_path("res://art/shapes/%s.png" % id))
+		src.convert(Image.FORMAT_RGBA8)
+		var img := Image.create(src.get_width() + 2, src.get_height() + 2, false, Image.FORMAT_RGBA8)
+		img.blit_rect(src, Rect2i(Vector2i.ZERO, src.get_size()), Vector2i.ONE)   # 1 px clear border
+		img.resize((src.get_width() + 2) * UP, (src.get_height() + 2) * UP, Image.INTERPOLATE_CUBIC)
+		for y in img.get_height():
+			for x in img.get_width():
+				var a := img.get_pixel(x, y).a
+				img.set_pixel(x, y, Color(COLOR, clampf((a - 0.42) * 6.0, 0.0, 1.0)))
+		img.generate_mipmaps()
+		return ImageTexture.create_from_image(img)
+
+	func _process(dt: float) -> void:
+		for s in _items:
+			var turn := randf_range(-0.3, 0.3) * dt
+			s.d = (s.d as Vector2).rotated(turn)
+			s.p += s.d * SPEED * s.v * dt
+			s.t += dt
+			s.r += s.vr * SPIN * dt
+			var p: Vector2 = s.p
+			if p.x < -MARGIN: p.x = SCREEN.x + MARGIN
+			elif p.x > SCREEN.x + MARGIN: p.x = -MARGIN
+			if p.y < -MARGIN: p.y = SCREEN.y + MARGIN
+			elif p.y > SCREEN.y + MARGIN: p.y = -MARGIN
+			s.p = p
+		queue_redraw()
+
+	func _draw() -> void:
+		for s in _items:
+			var tex := _tex[s.k]
+			var alpha := OPACITY * (0.65 + 0.35 * sin(s.t * s.w))
+			draw_set_transform(s.p, s.r, Vector2.ONE / UP)
+			draw_texture(tex, -tex.get_size() / 2.0, Color(1, 1, 1, alpha))
+		draw_set_transform(Vector2.ZERO)
