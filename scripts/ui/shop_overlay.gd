@@ -74,6 +74,7 @@ func _init() -> void:
 	_panel.draw.connect(_draw_paper)
 	if DARK:
 		var sparks := ForgeSparks.new()
+		sparks.margin = PAD
 		sparks.inset = PAPER_INSET + 3
 		_panel.add_child(sparks)
 	_box = VBoxContainer.new()
@@ -336,6 +337,7 @@ func _unhandled_key_input(e: InputEvent) -> void:
 ## A shelf's ledge: 3 px pixel blocks, light top edge, body, dark underside.
 class Ledge extends Control:
 	func _init() -> void:
+		add_to_group(&"shop_ledge")   # sparks bounce and skid on it
 		custom_minimum_size = Vector2(0, LEDGE_H[0] + LEDGE_H[1] + LEDGE_H[2])
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
 
