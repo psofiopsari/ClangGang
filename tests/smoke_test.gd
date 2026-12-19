@@ -139,6 +139,13 @@ func _run() -> void:
 	G.gold = 1000
 	G.close_shop()
 	_check("shop closed", not G.shop_is_open)
+	G.open_shop()
+	_check("reroll price resets each shop", G.reroll_price() == Cfg.REROLL_START)
+	G.close_shop()
+	G.relic_fired.emit(&"ink_bottle", "gold", "+10")
+	G.relic_fired.emit(&"ink_bottle", "gold", "+10")
+	_check("relic tooltip tally: Gained 20 gold", G.relic_gains(&"ink_bottle") == ["Gained 20 gold"])
+	G.relic_stats = {}
 	_relics()
 	_new_content()
 	_halls()

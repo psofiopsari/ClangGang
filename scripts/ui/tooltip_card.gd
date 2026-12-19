@@ -198,6 +198,9 @@ static func relic_spec(id: StringName, price: int = -1) -> Dictionary:
 	var now := counter_line(id)
 	if now != "":
 		more.append({"text": now, "color": Cfg.GOLD})
+	if Game.has_relic(id):
+		for g: String in Game.relic_gains(id):
+			more.append({"text": g, "color": Cfg.GOLD})
 	if id in [&"lucky_anvil", &"fine_metal"] and Game.has_relic(id) and Chances.common_maxed(Game.mods()):
 		more.append({"row": ["Maxed", "more copies do nothing", Cfg.BAD]})
 	if price >= 0:

@@ -76,7 +76,8 @@ var stage_start_forges := 0     # `forges` when this stage was dealt
 var stage_log: Array[Dictionary] = []   # per cleared stage: {stage, forges, target, bonus}
 var last_record: Dictionary = {}      # the finished run, as saved (see save_run)
 var since_shop := 0             # forges since the shop last opened
-var rerolls := 0               # shop rerolls this run: each one doubles the next one's price
+var rerolls := 0               # rerolls in this shop: each one doubles the next one's price
+var relic_stats := {}          # relic id -> {"gold", "saved", "strikes", "forges", "free", "fires"} this run (tooltips)
 var elapsed := 0.0
 var timing := false
 
@@ -108,6 +109,7 @@ var _odds_task := -1
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	relic_fired.connect(_tally_relic)
 	new_run()
 
 
@@ -146,6 +148,7 @@ func new_run(with_seed: int = -1) -> void:
 	last_record = {}
 	since_shop = 0
 	elapsed = 0.0
+	relic_stats = {}
 	rerolls = 0
 	timing = false
 	anvil = []
@@ -1795,6 +1798,7 @@ func _grow_bench() -> void:
 
 func open_shop() -> void:
 	shop_is_open = true
+	rerolls = 0   # the reroll price starts at 50 again in every shop (user)
 	since_shop = 0
 	lollipop_ready = has_relic(&"lollipop")
 	_stock_shop()
@@ -1977,3 +1981,52 @@ func load_runs() -> Array:
 ## move, so parts could be shuffled through the bench forever).
 func _shoebox_free() -> bool:
 	return has_relic(&"lucky_tin") and not shoebox_used
+
+
+## What each relic has done this run, read from its trigger pop-up, for its tooltip
+## ("Gained 80 gold"). Gold and the rest are counted from the pop-up's number.
+func _tally_relic(id: StringName, where: String, text: String) -> void:
+	if text == "Counts as every shape":
+		return   # drawn by the anvil each time it looks, not a trigger
+	if not relic_stats.has(id):
+		relic_stats[id] = {"gold": 0, "saved": 0, "strikes": 0, "forges": 0, "free": 0, "fires": 0}
+	var s: Dictionary = relic_stats[id]
+	var m := RegEx.create_from_string("([+-])(\\d+)").search(text)
+	var n := int(m.get_string(2)) if m != null else 0
+	if id == &"pocket_furnace" and m != null:
+		s.gold += n / 2   # the doubled sale: half of it is the relic's
+	elif where == "gold" and m != null:
+		s.gold += n
+	elif id == &"spark_plug" and m != null:
+		s.saved += n
+	elif where == "charges" and text.begins_with("+"):
+		s.strikes += n
+	elif where == "forges" and m != null:
+		s.forges += n
+	elif text == "Free":
+		s.free += 1
+	elif id == &"growing_anvil" or id == &"hot_hand":
+		pass   # a running number or a promise, not a gain
+	else:
+		s.fires += 1
+
+
+## The tooltip lines for what a relic has done so far ("" when nothing yet).
+func relic_gains(id: StringName) -> Array[String]:
+	var out: Array[String] = []
+	if not relic_stats.has(id):
+		return out
+	var s: Dictionary = relic_stats[id]
+	if s.gold > 0:
+		out.append("Gained %d gold" % s.gold)
+	if s.saved > 0:
+		out.append("Saved %d gold" % s.saved)
+	if s.strikes > 0:
+		out.append("Gained %d strike%s" % [s.strikes, "" if s.strikes == 1 else "s"])
+	if s.forges > 0:
+		out.append("Gained %d forge%s" % [s.forges, "" if s.forges == 1 else "s"])
+	if s.free > 0:
+		out.append("Free %d time%s" % [s.free, "" if s.free == 1 else "s"])
+	if out.is_empty() and s.fires > 0:
+		out.append("Triggered %d time%s" % [s.fires, "" if s.fires == 1 else "s"])
+	return out
