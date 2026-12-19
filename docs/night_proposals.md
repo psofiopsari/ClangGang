@@ -65,3 +65,23 @@ The robot can't rate these (it only measures parts), so each one has a pricing i
 ### Moon size
 - **Now:** 11 art px across, about 33 screen px.
 - **Options:** 9 px (27 on screen, a far small moon), **13 px (39 on screen, my pick: reads better behind the clouds)**, or 16 px (48 on screen, a big storybook moon). It's one number: `MOON_SIZE` in `scripts/ui/night_sky.gd`.
+
+## What I did tonight
+
+**Built and pushed:**
+- **Bellows** (Rare, On strike): "Legendary +1% and Mythic +0.25% for this forge." Each strike on the totem raises the next strikes; a new forge resets it. Its tooltip shows "Now: legendary +X%, mythic +Y%", and the Chances panel shows the boost while it's active. Placeholder art in the flat style. Numbers: `BELLOWS_LEGENDARY` / `BELLOWS_MYTHIC` in cfg.gd. (commit 1c664d4)
+- **Umbrella** text: "Unspent forges carry over to the next stage (up to 12)." (8c66fce)
+- **BG button** hidden; the B key still cycles the background. Switch: `SHOW_BG_BUTTON` in main.gd. (8c66fce)
+- **This doc** (b46c3e3).
+
+**Music tests** (not in the game, made from scratch in code, no samples):
+`C:\Users\Makis\Desktop\Clang Gang\music_tests\`
+- `1_anvil_rave.wav`: 145 BPM breakbeat, driven bass riff, offbeat chord stabs, a siren lead in the second half.
+- `2_ember_breaks.wav`: 138 BPM choppy break, long growling bass, rising stabs at the end.
+- `3_hammer_acid.wav`: 150 BPM, squelchy acid line, hard break, a small anvil ring on beat 4.
+- `4_menu_calm.wav`: 78 BPM, soft pads, slow music-box melody, light vinyl crackle.
+- All are about 25 s and lo-fi: 22 kHz, sample-and-hold, 7-9 bit. `make_music.gd` beside them remakes them; tempos and notes are at the top of each track function.
+
+**Robot:** rating the new slots (every 2nd unrated slot, 2,824 in total). See the status line below.
+
+**Not changed (your call):** Treasure Map stays at +0.25%; "FROM THE SHOP", the crayon/Rainbow question and moon size are recommendations above; rules 9-14 are proposals only.
