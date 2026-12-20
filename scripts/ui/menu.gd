@@ -107,7 +107,7 @@ func _add_shape(id: String, x: int) -> void:
 
 func _add_start() -> void:
 	label = Label.new()
-	label.text = "Start Game"
+	label.text = "Continue" if _run_going() else "Start Game"
 	label.add_theme_font_override("font", load(FONT))
 	label.add_theme_font_size_override("font_size", TEXT_SIZE)
 	label.add_theme_color_override("font_color", COL_NORMAL)
@@ -124,7 +124,13 @@ func _add_start() -> void:
 
 func _on_label_input(ev: InputEvent) -> void:
 	if ev is InputEventMouseButton and ev.pressed and ev.button_index == MOUSE_BUTTON_LEFT:
+		Game.in_menu = false
 		get_tree().change_scene_to_file(START_SCENE)
+
+
+## A run is under way (Esc from the game): the menu offers Continue and New Game.
+func _run_going() -> bool:
+	return Game.forges > 0 and not Game.is_won and not Game.lost
 
 
 # --- Settings (user, 2026-12-20): plain text under Start Game. Click a line to change it. ---
@@ -154,7 +160,15 @@ func _text_button(text: String, y: float, on_click: Callable) -> Label:
 
 func _add_settings() -> void:
 	Settings.load_once()
-	_menu_items = [label, _text_button("Settings", FLOOR_Y + 190, func() -> void: _show_settings(true))]
+	_menu_items = [label]
+	var y0 := FLOOR_Y + 190.0
+	if _run_going():
+		_menu_items.append(_text_button("New Game", y0, func() -> void:
+			Game.new_run()
+			Game.in_menu = false
+			get_tree().change_scene_to_file(START_SCENE)))
+		y0 += 80.0
+	_menu_items.append(_text_button("Settings", y0, func() -> void: _show_settings(true)))
 	var y := FLOOR_Y + 30.0
 	var fx := _text_button("", y, func() -> void: pass)
 	var sp := _text_button("", y + 80, func() -> void: pass)
@@ -246,3 +260,14 @@ class Drift extends Node2D:
 			draw_set_transform(s.p, s.r, Vector2.ONE / UP)
 			draw_texture(tex, -tex.get_size() / 2.0, Color(1, 1, 1, alpha))
 		draw_set_transform(Vector2.ZERO)
+
+
+## Esc: out of the settings, else back into the run that is waiting.
+func _unhandled_key_input(e: InputEvent) -> void:
+	if not (e is InputEventKey and e.pressed and not e.echo and (e as InputEventKey).keycode == KEY_ESCAPE):
+		return
+	if not _settings_items.is_empty() and _settings_items[0].visible:
+		_show_settings(false)
+	elif _run_going():
+		Game.in_menu = false
+		get_tree().change_scene_to_file(START_SCENE)

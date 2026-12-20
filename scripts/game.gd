@@ -101,6 +101,7 @@ var shop_is_open := false
 var shop_relics: Array[Dictionary] = []   # {id, price, sold}
 var shop_parts: Array[Dictionary] = []    # {part, price, sold}
 var is_won := false
+var in_menu := false           # the start screen is up (Esc in a run): the clock stops (user, 2026-12-20)
 var fitting: Array[int] = []
 
 ## Slot chances: worked out on a background thread when relics change them, cached
@@ -190,7 +191,7 @@ func _process(delta: float) -> void:
 		_queue_odds()
 	if is_won:
 		return
-	if timing:
+	if timing and not in_menu:
 		elapsed += delta
 	if cooldown_left > 0.0:
 		cooldown_left = maxf(0.0, cooldown_left - delta)

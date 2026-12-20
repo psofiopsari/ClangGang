@@ -709,6 +709,12 @@ func _bg_mode() -> int:
 func _unhandled_input(e: InputEvent) -> void:
 	if e is InputEventKey and e.pressed and not e.echo:
 		match e.keycode:
+			KEY_ESCAPE:
+				# Back to the start screen (settings, a new game); the run waits (user, 2026-12-20).
+				if not Game.shop_is_open and not _fluke.visible and not _hall.visible and not _help.visible:
+					Game.in_menu = true
+					get_viewport().set_input_as_handled()
+					get_tree().change_scene_to_file("res://scenes/menu.tscn")
 			KEY_H:
 				if not _fluke.visible:
 					_hall.visible = not _hall.visible
