@@ -74,6 +74,7 @@ const SHOP_PRICE_MIN := 6
 const TOTEM_TIP := "Your totem: three parts, top, middle, bottom"   # shown once, on the first forge ever
 const TOTEM_TIP_TIME := 4.0
 const SHOP_PRICE_BOOST := 1.5       # (Handoff 2, placeholder) every shop price x1.5: relics, parts, potions
+const RELIC_PRICE_UP := 1.15        # (user, 2026-12-20) relics only: +15% on top (playtest; no relic limit)
 const SHOP_VALUE_MAX := 60           # a shop part sells for at most 60, so it costs at most 240
 const SHOP_RARITY_WEIGHTS: Array[float] = [30.0, 30.0, 22.0, 11.5, 6.0, 0.5]
 const SHOP_STAR_CHANCE := 0.15
@@ -378,7 +379,8 @@ static func boosted(base: int) -> int:
 
 
 static func relic_price(r: Dictionary) -> int:
-	return int(r.price) if r.has("price") else RELIC_TIER_PRICES[int(r.get("tier", 0))]
+	var base: int = int(r.price) if r.has("price") else RELIC_TIER_PRICES[int(r.get("tier", 0))]
+	return roundi(base * RELIC_PRICE_UP)
 
 
 ## "Common - Stacks - On forge"
