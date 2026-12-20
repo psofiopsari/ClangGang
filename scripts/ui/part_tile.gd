@@ -29,10 +29,17 @@ func _init(r: String = "preview", i: int = 0, px: int = 128, p: Part = null) -> 
 		_hover_t = 0.0)
 	mouse_exited.connect(func() -> void: _hover = false)
 	if r == "anvil":
-		Game.forged.connect(func(_w: Array) -> void: pop(index * POP_STAGGER))
+		Game.forged.connect(func(_w: Array) -> void: arrive(index))
 		Game.struck.connect(func(pos: int) -> void:
 			if pos == index:
-				pop(0.0))
+				arrive(0))
+		_reel = ReelView.new()
+		_reel.tile = self
+		_reel.clip_contents = true
+		_reel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		add_child(_reel)
+		_reel.size = size
+		resized.connect(func() -> void: _reel.size = size)
 
 
 # --- Pop: a new part slams in (scale 0, overshoot, settle); no white box flash (user, 2026-12-19) ---
@@ -48,6 +55,53 @@ var _pop_t := 10.0
 
 func pop(delay: float) -> void:
 	_pop_t = -delay
+
+
+# --- Roll effects (Settings, user 2026-12-20): Pop, Reel (a slot machine column that stops top
+# part first) and Flicker (shuffles, then locks). The spinning parts are rolled from the real
+# chances; the result was already decided when you forged. Speed Off / 1x / 2x.
+const REEL_TIME := 0.45      # the top part's spin; each lower part spins REEL_STAGGER longer
+const REEL_STAGGER := 0.18
+const FLICKER_TIME := 0.5
+const FLICKER_STAGGER := 0.15
+const LAND_TIME := 0.15      # the little bounce when a reel stops
+const DECOYS := 10
+var _roll_t := 10.0
+var _roll_d := 0.0
+var _land_t := 10.0
+var _decoys: Array[Part] = []
+var _flick := 0
+var _flick_acc := 0.0
+var _reel: ReelView = null
+var _rng := RandomNumberGenerator.new()
+
+
+## A new part arrives here (`order`: 0 for the top part or a strike, then 1, 2).
+func arrive(order: int) -> void:
+	Settings.load_once()
+	_roll_t = 10.0
+	if Settings.speed == 0:
+		_pop_t = 10.0
+		return
+	if Settings.effect == Settings.Effect.POP:
+		pop(order * POP_STAGGER)
+		return
+	_pop_t = 10.0
+	_decoys.clear()
+	var m := Game.mods_at(index)
+	for i in DECOYS:
+		_decoys.append(Roller.roll_part(_rng, m))
+	_roll_t = 0.0
+	_flick = 0
+	_flick_acc = 0.0
+	if Settings.effect == Settings.Effect.REEL:
+		_roll_d = REEL_TIME + order * REEL_STAGGER
+	else:
+		_roll_d = FLICKER_TIME + order * FLICKER_STAGGER
+
+
+func _rolling() -> bool:
+	return _roll_t < _roll_d
 
 
 ## The shapes' scale right now (1 when no pop is running).
@@ -101,6 +155,23 @@ func _process(delta: float) -> void:
 		_pop_t += delta
 	if _hover_t < HOVER_SHAKE:
 		_hover_t += delta
+	var rate := maxf(1.0, Settings.rate())
+	if _pop_t < 10.0:
+		_pop_t += delta * (rate - 1.0)   # 2x: the pop runs twice as fast
+	if _rolling():
+		_roll_t += delta * rate
+		if Settings.effect == Settings.Effect.FLICKER:
+			_flick_acc += delta * rate
+			var step := 0.035 + 0.12 * (_roll_t / _roll_d)   # slows down before it locks
+			if _flick_acc >= step:
+				_flick_acc = 0.0
+				_flick = (_flick + 1) % _decoys.size()
+		if not _rolling():
+			_land_t = 0.0 if Settings.effect == Settings.Effect.REEL else 10.0
+	elif _land_t < LAND_TIME:
+		_land_t += delta * rate
+	if _reel != null:
+		_reel.queue_redraw()
 	queue_redraw()  # rainbow and legendary parts animate
 
 
@@ -127,6 +198,12 @@ func _draw() -> void:
 	if po != null:
 		PartDraw.draw_potion(self, r, po.id)
 		return
+	if _rolling():
+		if Settings.effect == Settings.Effect.FLICKER and not _decoys.is_empty():
+			PartDraw.draw_part(self, r, _decoys[_flick])
+		return   # the reel draws itself (ReelView, clipped to the tile)
+	if _land_t < LAND_TIME:
+		r.position.y += roundf(sin(_land_t / LAND_TIME * PI) * 8.0)
 	var ps := _pop_scale()
 	if _pop_t >= 0.0 and _pop_t < POP_GROW:
 		r.position.y -= roundf(8.0 * (1.0 - _pop_t / POP_GROW))
@@ -310,3 +387,22 @@ static func _potion_control(po: Potion) -> Array:
 		&"slot":
 			return ["Drag", "Onto a shelf slot"]
 	return ["Drag", "Onto a part on the anvil"]
+
+
+## The Reel effect: a column of parts sliding down through the tile, slowing to a stop.
+class ReelView extends Control:
+	var tile: PartTile
+
+	func _draw() -> void:
+		if tile == null or not tile._rolling() or tile._decoys.is_empty():
+			return
+		var h := tile.size.y
+		# Distance travelled: fast at first, easing to a stop (in tiles).
+		var k := clampf(tile._roll_t / tile._roll_d, 0.0, 1.0)
+		var dist := tile._roll_d * 14.0 * (k - k * k * k / 3.0)
+		var whole := int(floor(dist))
+		var frac := dist - whole
+		for j in [-1, 0]:
+			var p: Part = tile._decoys[posmod(whole - j, tile._decoys.size())]
+			var y := roundf((frac + j) * h)
+			PartDraw.draw_part(self, Rect2(Vector2(0, y), tile.size), p)

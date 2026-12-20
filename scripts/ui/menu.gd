@@ -58,6 +58,7 @@ func _ready() -> void:
 		_add_shape(s[0], x0 + s[1] * SCALE)
 	_add_title()
 	_add_start()
+	_add_settings()
 
 
 func _add_title() -> void:
@@ -124,6 +125,65 @@ func _add_start() -> void:
 func _on_label_input(ev: InputEvent) -> void:
 	if ev is InputEventMouseButton and ev.pressed and ev.button_index == MOUSE_BUTTON_LEFT:
 		get_tree().change_scene_to_file(START_SCENE)
+
+
+# --- Settings (user, 2026-12-20): plain text under Start Game. Click a line to change it. ---
+var _menu_items: Array[Label] = []
+var _settings_items: Array[Label] = []
+
+
+func _text_button(text: String, y: float, on_click: Callable) -> Label:
+	var l := Label.new()
+	l.text = text
+	l.add_theme_font_override("font", load(FONT))
+	l.add_theme_font_size_override("font_size", TEXT_SIZE)
+	l.add_theme_color_override("font_color", COL_NORMAL)
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	l.size = Vector2(900, 80)
+	l.position = Vector2((SCREEN.x - 900) / 2.0, y)
+	l.mouse_filter = Control.MOUSE_FILTER_STOP
+	l.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	l.mouse_entered.connect(func() -> void: l.add_theme_color_override("font_color", COL_HOVER))
+	l.mouse_exited.connect(func() -> void: l.add_theme_color_override("font_color", COL_NORMAL))
+	l.gui_input.connect(func(ev: InputEvent) -> void:
+		if ev is InputEventMouseButton and ev.pressed and ev.button_index == MOUSE_BUTTON_LEFT:
+			on_click.call())
+	add_child(l)
+	return l
+
+
+func _add_settings() -> void:
+	Settings.load_once()
+	_menu_items = [label, _text_button("Settings", FLOOR_Y + 190, func() -> void: _show_settings(true))]
+	var y := FLOOR_Y + 30.0
+	var fx := _text_button("", y, func() -> void: pass)
+	var sp := _text_button("", y + 80, func() -> void: pass)
+	var back := _text_button("Back", y + 200, func() -> void: _show_settings(false))
+	fx.gui_input.connect(func(ev: InputEvent) -> void:
+		if ev is InputEventMouseButton and ev.pressed and ev.button_index == MOUSE_BUTTON_LEFT:
+			Settings.effect = ((int(Settings.effect) + 1) % Settings.EFFECT_NAMES.size()) as Settings.Effect
+			Settings.save()
+			_settings_text())
+	sp.gui_input.connect(func(ev: InputEvent) -> void:
+		if ev is InputEventMouseButton and ev.pressed and ev.button_index == MOUSE_BUTTON_LEFT:
+			Settings.speed = (Settings.speed + 1) % Settings.SPEED_NAMES.size()
+			Settings.save()
+			_settings_text())
+	_settings_items = [fx, sp, back]
+	_settings_text()
+	_show_settings(false)
+
+
+func _settings_text() -> void:
+	_settings_items[0].text = "Roll effect: %s" % Settings.EFFECT_NAMES[int(Settings.effect)]
+	_settings_items[1].text = "Roll speed: %s" % Settings.SPEED_NAMES[Settings.speed]
+
+
+func _show_settings(on: bool) -> void:
+	for l in _menu_items:
+		l.visible = not on
+	for l in _settings_items:
+		l.visible = on
 
 
 ## The menu's background (user, 2026-12-19, picked from a mockup): the four shapes' 32 px
