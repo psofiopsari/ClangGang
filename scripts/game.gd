@@ -407,8 +407,13 @@ func totem_price() -> int:
 	var v := 0
 	for p: Part in anvil:
 		if p != null:
-			v += p.value() * (Cfg.PRICE_TAG_MULT if p.is_double() and has_relic(&"price_tag") else 1)
+			v += part_sell_value(p)
 	return v
+
+
+## What this part adds to a totem sale (Price Tag: doubles count PRICE_TAG_MULT times).
+func part_sell_value(p: Part) -> int:
+	return p.value() * (Cfg.PRICE_TAG_MULT if p.is_double() and has_relic(&"price_tag") else 1)
 
 
 ## What the next forge costs: free right after placing a totem on the shelf.

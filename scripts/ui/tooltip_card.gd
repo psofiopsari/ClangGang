@@ -145,7 +145,8 @@ static func part_spec(p: Part, controls: Array = []) -> Dictionary:
 	var shapes: Array = []
 	if p.is_double():
 		shapes.append({"text": "%s + %s" % [p.shape_text(0).capitalize(), p.shape_text(1).capitalize()]})
-	var value: Array = [{"row": ["Sell value", "%d gold" % p.value(), Cfg.GOLD]},
+	var value: Array = [{"row": ["Sell value", "%d gold" % Game.part_sell_value(p), Cfg.GOLD]},
+		{"text": "Price Tag: %d times as much." % Cfg.PRICE_TAG_MULT, "color": Cfg.GOLD} if Game.part_sell_value(p) != p.value() else {},
 		{"text": "The rarer the part, the more it sells for." + ("" if is_equal_approx(p.rare_chance(), Odds.notable_chance(p, m)) else " Relics don't change its price."), "color": SUB}]
 	# The drop chance of a part this good (what the tile shows), then the exact combination.
 	var chance: Array = [{"row": ["Drop chance", Odds.pct(Odds.notable_chance(p, m)), rc]}]
