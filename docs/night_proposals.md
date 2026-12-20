@@ -85,3 +85,5 @@ The robot can't rate these (it only measures parts), so each one has a pricing i
 **Robot:** rating the new slots (every 2nd unrated slot, 2,824 in total). See the status line below.
 
 **Not changed (your call):** Treasure Map stays at +0.25%; "FROM THE SHOP", the crayon/Rainbow question and moon size are recommendations above; rules 9-14 are proposals only.
+
+**Robot: finished at 8:00.** It rated 2,824 new slots in 8 hours. Merged: 4,533 slots now have a rating, up from 1,709. The new rules (rarer going up/down, colour sandwich, rainbow order, no X, exactly 1-2, 3 doubles) now appear in late stages: 79 of 192 slots across stages 7-10 in 8 test runs. Game test passed.
