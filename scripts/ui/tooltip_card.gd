@@ -30,9 +30,10 @@ static func build(spec: Dictionary) -> Control:
 func _fill(spec: Dictionary) -> void:
 	custom_minimum_size = Vector2(WIDTH, 0)
 	add_theme_constant_override("separation", 4)
-	add_child(_text(spec.get("title", ""), TITLE, spec.get("color", Cfg.TEXT)))
+	# The title and its tag are all in the rarity colour, no keyword colours, not dimmed (user, 2026-12-20).
+	add_child(_plain(spec.get("title", ""), TITLE, spec.get("color", Cfg.TEXT)))
 	if spec.has("tag"):
-		add_child(_text(String(spec.tag).to_upper(), SMALL, spec.get("tag_color", SUB), true))
+		add_child(_plain(String(spec.tag).to_upper(), SMALL, spec.get("tag_color", SUB)))
 	for section: Array in spec.get("sections", []):
 		if section.is_empty():
 			continue
@@ -79,6 +80,13 @@ func _text(t: String, px: int, col: Color, minor := false) -> RichTextLabel:
 	l.add_theme_font_size_override("normal_font_size", px)
 	if minor:
 		l.modulate = DIM
+	return l
+
+
+## One colour only (titles and tags): keyword colours left out.
+func _plain(t: String, px: int, col: Color) -> RichTextLabel:
+	var l := _text(t, px, col)
+	l.text = t.replace("[", "[lb]")
 	return l
 
 

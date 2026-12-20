@@ -359,6 +359,9 @@ class ShopTile extends Control:
 	var _price: Label
 	var _hover := false
 	var _born := 0.0
+	var _icon: Control
+	var _icon_x := 0.0
+	var _hover_t := 10.0      # time since the pointer came over it (the anvil's hover shake)
 
 	func _init(k: StringName, i: int) -> void:
 		kind = k
@@ -405,6 +408,8 @@ class ShopTile extends Control:
 		top.custom_minimum_size = Vector2(TILE_W, ICON_PX + 8)
 		top.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		icon.position = Vector2((TILE_W - ICON_PX) / 2, 8)
+		_icon = icon
+		_icon_x = icon.position.x
 		top.add_child(icon)
 		v.add_child(top)
 		var nm := ShopOverlay._lbl(nm_text, NAME_PX, name_col)
@@ -427,7 +432,9 @@ class ShopTile extends Control:
 		pad.custom_minimum_size = Vector2(0, 6)
 		pad.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		v.add_child(pad)
-		mouse_entered.connect(func() -> void: _hover = true)
+		mouse_entered.connect(func() -> void:
+			_hover = true
+			_hover_t = 0.0)
 		mouse_exited.connect(func() -> void: _hover = false)
 		v.resized.connect(func() -> void: custom_minimum_size.y = v.size.y)
 
@@ -470,14 +477,15 @@ class ShopTile extends Control:
 			_buy()
 			accept_event()
 
-	func _process(_d: float) -> void:
+	func _process(d: float) -> void:
+		# Hovered: no frame (user, 2026-12-20), the art shakes one art pixel each way, like the anvil.
+		if _hover_t < 0.3:
+			_hover_t += d
+		var steps := [1, -1, 1, -1, 0, 0]   # 50 ms each
+		var k: int = steps[mini(int(_hover_t / 0.05), steps.size() - 1)] if _hover_t < 0.3 else 0
+		if _icon != null:
+			_icon.position.x = _icon_x + k * Ui.ART_SCALE
 		queue_redraw()
-
-	func _draw() -> void:
-		var r := Rect2(Vector2.ZERO, size)
-		if _hover or has_focus():
-			draw_rect(r, Color(1, 1, 1, 0.05) if ShopOverlay.DARK else Color(0, 0, 0, 0.06))
-			PartDraw._frame(self, r, col if ShopOverlay.DARK else ShopOverlay.ink(col), 2)
 
 	func _make_custom_tooltip(_t: String) -> Object:
 		var o := _offer()
