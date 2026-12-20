@@ -26,7 +26,8 @@ const WAVE_STEP := 3.0
 const WAVE_PERIOD := 2.0
 const WAVE_LAG := 0.6
 const TITLE_SIZE := 128               # (user, 2026-12-19) twice the old 64
-const ANIM_SPEED := 0.7               # (user, 2026-12-19) the shapes play 30% slower
+const ANIM_SPEED := 0.85              # (user, 2026-12-20) the shapes play 15% slower (was 30%)
+const MENU_SKY := true                 # (user, 2026-12-20) the night sky behind the menu; false = purple + drifting shapes
 
 var label: Label
 
@@ -34,13 +35,24 @@ var label: Label
 func _ready() -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	size = SCREEN
-	var bg := ColorRect.new()
-	bg.color = Ui.PANEL_FILL   # (user, 2026-12-19) the panels' purple behind the drifting shapes
-	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
-	bg.size = SCREEN
-	bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(bg)
-	add_child(Drift.new())
+	if MENU_SKY:
+		var sky := NightSky.new()
+		add_child(sky)
+		var view := TextureRect.new()
+		view.texture = sky.get_texture()
+		view.size = SCREEN
+		view.stretch_mode = TextureRect.STRETCH_SCALE
+		view.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		view.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		add_child(view)
+	else:
+		var bg := ColorRect.new()
+		bg.color = Ui.PANEL_FILL   # (user, 2026-12-19) the panels' purple behind the drifting shapes
+		bg.set_anchors_preset(Control.PRESET_FULL_RECT)
+		bg.size = SCREEN
+		bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		add_child(bg)
+		add_child(Drift.new())
 	var x0 := int(SCREEN.x / 2.0 - VISIBLE_CENTER * SCALE)   # centres the visible shapes, not the padded sheets
 	for s in SHAPES:
 		_add_shape(s[0], x0 + s[1] * SCALE)
