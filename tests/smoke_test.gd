@@ -783,7 +783,7 @@ func _new_content() -> void:
 	var tiers := [0, 0, 0, 0]
 	for r in Cfg.RELICS:
 		tiers[r.tier] += 1
-	_check("relic tiers 14 / 20 / 23 / 10 (%s)" % str(tiers), tiers == [14, 20, 23, 10])
+	_check("relic tiers 14 / 19 / 24 / 10 (%s)" % str(tiers), tiers == [14, 19, 24, 10])
 	var ptiers := [0, 0, 0, 0]
 	for p in Cfg.POTIONS:
 		ptiers[p.tier] += 1

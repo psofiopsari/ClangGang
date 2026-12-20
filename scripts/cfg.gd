@@ -166,7 +166,7 @@ const RELICS: Array[Dictionary] = [
 	{"id": &"sticky_note", "name": "Sticky Note", "tier": Tier.COMMON, "stack": true, "trigger": &"passive", "odds": true, "shape_up": Shape.SQUARE},
 	{"id": &"pizza_slice", "name": "Pizza Slice", "tier": Tier.COMMON, "stack": true, "trigger": &"passive", "odds": true, "shape_up": Shape.TRIANGLE},
 	{"id": &"steady_hands", "name": "Free Sample", "tier": Tier.UNCOMMON, "stack": false, "trigger": &"strike"},
-	{"id": &"double_down", "name": "Twin Yolk", "tier": Tier.UNCOMMON, "stack": false, "trigger": &"passive"},
+	{"id": &"double_down", "name": "Twin Yolk", "tier": Tier.RARE, "stack": false, "trigger": &"passive"},
 	{"id": &"pocket_furnace", "name": "Gold Tooth", "tier": Tier.UNCOMMON, "stack": true, "trigger": &"passive"},
 	{"id": &"twin_seeds", "name": "Walkie Talkie", "tier": Tier.UNCOMMON, "stack": true, "trigger": &"passive", "odds": true},
 	{"id": &"rainbow_dust", "name": "Chameleon", "tier": Tier.UNCOMMON, "stack": true, "trigger": &"passive", "odds": true},
