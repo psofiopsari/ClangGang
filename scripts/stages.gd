@@ -68,6 +68,9 @@ static func pool() -> Array:
 			# "Exactly 3 X" reads almost like "3 X" (user, 2026-12-19: left out).
 			if conds.any(func(c: Dictionary) -> bool: return c.t == "exactly" and int(c.n) >= 3):
 				continue
+			# "Rainbow order" (user, 2026-12-20): too complicated and subjective, removed.
+			if conds.any(func(c: Dictionary) -> bool: return c.t == "rainbow_order"):
+				continue
 			_pool.append({"conds": conds, "odds": float(e.odds), "d": -log(float(e.odds)) / log(10.0),
 				"key": JSON.stringify(conds), "kinds": _rule_kinds(conds)})
 	return _pool

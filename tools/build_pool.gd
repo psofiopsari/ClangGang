@@ -79,7 +79,7 @@ func _singles() -> Array[Dictionary]:
 	out.append({"t": "doubles", "n": 2})
 	out.append({"t": "doubles", "n": 3})   # (user, 2026-12-19) straight slots: 3 doubles
 	# New kinds (user, 2026-12-19): more variety for late stages.
-	for t in ["falling", "color_sandwich", "rainbow_order"]:
+	for t in ["falling", "color_sandwich"]:   # rainbow_order removed (user, 2026-12-20)
 		out.append({"t": t})
 	for c in 4:
 		out.append({"t": "no_color", "value": c})
