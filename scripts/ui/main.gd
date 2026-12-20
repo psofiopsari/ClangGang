@@ -11,6 +11,8 @@ const CENTRE := Rect2(720, 12, 480, 1056)
 const RIGHT := Rect2(1224, 12, 672, 1056)
 
 var _gold: Label
+var _stats_bar: Panel
+var _stats_glow: Control
 var _forges: Label
 var _stage_forges: Label
 var _time: Label
@@ -262,6 +264,12 @@ func _build_centre() -> void:
 	# Stats bar: five blocks, number over caption.
 	var bar := _panel(Rect2(CENTRE.position, Vector2(CENTRE.size.x, 96)), "top_of_anvil_160x32")
 	bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_stats_bar = bar
+	# 5 or fewer forges left: the bar's border glows red, pulsing (user, 2026-12-20).
+	_stats_glow = StatsGlow.new()
+	_stats_glow.size = bar.size
+	_stats_glow.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	bar.add_child(_stats_glow)
 	var blocks: Array[Label] = []
 	var captions := ["GOLD", "FORGES", "LEFT", "TIME", "SHOP"]
 	var bw := CENTRE.size.x / float(captions.size())
@@ -363,7 +371,7 @@ func _build_right() -> void:
 	_relic_row = HFlowContainer.new()
 	_relic_row.position = Vector2(x, RIGHT.position.y + 412)
 	_relic_row.size = Vector2(OddsPanel.TABLE_W, 60)
-	_relic_row.add_theme_constant_override("h_separation", 10)
+	_relic_row.add_theme_constant_override("h_separation", RELIC_GAP)
 	add_child(_relic_row)
 	# The Hall of Fame (flukes and the album), also on H.
 	var hall_btn := Button.new()
@@ -438,6 +446,7 @@ func _on_changed() -> void:
 	_forges.text = str(Game.forges)
 	_stage_forges.text = "%d / %d" % [left, Game.forge_limit()]
 	_stage_forges.add_theme_color_override("font_color", Cfg.BAD if left <= 0 else (Cfg.GOLD if left <= Stages.LOW_FORGES else Cfg.TEXT))
+	_stats_glow.visible = left <= Stages.LOW_FORGES
 	_shop_in.text = "Open" if Game.shop_is_open else str(Game.forges_to_shop())
 	_seed.text = "Run #%d" % Game.seed_value
 	_filled.text = "%d / %d filled" % [Game.filled_count(), Game.shelf.size()]
@@ -857,3 +866,25 @@ func _pristine_border(panel: Panel, art: String) -> Control:
 		tr.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		holder.add_child(tr)
 	return holder
+
+
+## Six relics a row (user, 2026-12-20): 6 x 96 px + 5 gaps of 5 px = 601, exactly the chance
+## table's width, so the row starts and ends with the table.
+const RELIC_GAP := 5
+
+
+## The stats bar's danger glow: red lines just inside and outside its border, pulsing.
+class StatsGlow extends Control:
+	func _process(_d: float) -> void:
+		if visible:
+			queue_redraw()
+
+	func _draw() -> void:
+		var k := 0.55 + 0.45 * sin(Time.get_ticks_msec() / 1000.0 * TAU * 0.8)
+		var red := Color(1.0, 0.18, 0.15)
+		for i in 6:
+			var a := k * 0.5 * pow(1.0 - i / 6.0, 2.0)
+			var o := float(i * 2)
+			draw_rect(Rect2(Vector2(-o, -o), size + Vector2(o, o) * 2.0), Color(red, a), false, 2.0)
+		# Tint the border itself.
+		draw_rect(Rect2(Vector2.ONE * 3, size - Vector2.ONE * 6), Color(red, 0.55 * k), false, 3.0)
