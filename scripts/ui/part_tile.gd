@@ -66,6 +66,8 @@ const FLICKER_TIME := 0.5
 const FLICKER_STAGGER := 0.15
 const LAND_TIME := 0.15      # the little bounce when a reel stops
 const DECOYS := 10
+const REEL_GAP := 40.0        # empty space between parts on the reel
+const REEL_SLOTS_PER_S := 6.0 # how many parts pass per second of spin
 var _roll_t := 10.0
 var _roll_d := 0.0
 var _land_t := 10.0
@@ -396,13 +398,18 @@ class ReelView extends Control:
 	func _draw() -> void:
 		if tile == null or not tile._rolling() or tile._decoys.is_empty():
 			return
-		var h := tile.size.y
-		# Distance travelled: fast at first, easing to a stop (in tiles).
+		# A strip of parts with a gap between them, so two shapes never touch. It scrolls down a
+		# whole number of slots and ends with the REAL part exactly in place (no jump at the end).
+		var pitch := tile.size.y + REEL_GAP
+		var slots := maxi(2, roundi(tile._roll_d * REEL_SLOTS_PER_S))
 		var k := clampf(tile._roll_t / tile._roll_d, 0.0, 1.0)
-		var dist := tile._roll_d * 14.0 * (k - k * k * k / 3.0)
-		var whole := int(floor(dist))
-		var frac := dist - whole
-		for j in [-1, 0]:
-			var p: Part = tile._decoys[posmod(whole - j, tile._decoys.size())]
-			var y := roundf((frac + j) * h)
+		var pos := float(slots) * (1.0 - (1.0 - k) * (1.0 - k))   # fast, easing to a stop
+		var base := int(floor(pos))
+		for i in [base, base + 1]:
+			if i > slots:
+				continue
+			var p: Part = tile.part() if i == slots else tile._decoys[i % tile._decoys.size()]
+			var y := roundf((pos - i) * pitch)
+			if y <= -tile.size.y or y >= tile.size.y:
+				continue
 			PartDraw.draw_part(self, Rect2(Vector2(0, y), tile.size), p)
