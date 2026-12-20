@@ -189,7 +189,7 @@ func _rebuild() -> void:
 	var bh := HBoxContainer.new()
 	bh.add_theme_constant_override("separation", 24)
 	bh.add_child(_lbl("BENCH", LABEL_PX, INK_MUTED))
-	var hint := _lbl("drag a part to the bin to recycle it", HINT_PX, INK_MUTED)
+	var hint := _lbl("drag a part to the bin to recycle it", NAME_PX, Color(INK_MUTED, 0.45))   # relic-name size, faded (user)
 	hint.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	bh.add_child(hint)
 	_box.add_child(bh)

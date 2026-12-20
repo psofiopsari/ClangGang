@@ -347,6 +347,7 @@ func _get_drag_data(_at: Vector2) -> Variant:
 	pic.position = -size * 0.5
 	pic.modulate = Color(1, 1, 1, 0.85)
 	holder.add_child(pic)
+	holder.z_index = 100   # above the shop and other overlays (z 10)
 	set_drag_preview(holder)
 	return {"src": role, "i": index, "potion": po != null}
 
