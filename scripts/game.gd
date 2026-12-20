@@ -1683,6 +1683,8 @@ func potion_can_slot(b: int, i: int) -> bool:
 			return not def.get("wished", false) and not (def.conds as Array).is_empty()
 		&"mulligan":
 			return not def.get("mulled", false)
+		&"smudge":
+			return def.get("pristine", false)
 	return false
 
 
@@ -1798,6 +1800,12 @@ func use_potion_slot(b: int, i: int) -> bool:
 		&"mulligan":
 			mulligan(i)
 			text = "New slot"
+		&"smudge":
+			shelf[i].def.pristine = false
+			pyramids[stage - 1][i].pristine = false
+			refresh_odds()
+			_anvil_changed()
+			text = "Not pristine"
 	potion_used.emit(po.id, "slot:%d" % i, text)
 	Sfx.potion_use()
 	changed.emit()

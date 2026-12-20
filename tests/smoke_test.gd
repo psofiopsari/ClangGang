@@ -779,7 +779,7 @@ func _new_content() -> void:
 	var C := Cfg.Col
 	if G.shop_is_open:
 		G.close_shop()
-	_check("67 relics and 23 potions", Cfg.RELICS.size() == 67 and Cfg.POTIONS.size() == 23)
+	_check("67 relics and 24 potions", Cfg.RELICS.size() == 67 and Cfg.POTIONS.size() == 24)
 	var tiers := [0, 0, 0, 0]
 	for r in Cfg.RELICS:
 		tiers[r.tier] += 1
@@ -787,7 +787,7 @@ func _new_content() -> void:
 	var ptiers := [0, 0, 0, 0]
 	for p in Cfg.POTIONS:
 		ptiers[p.tier] += 1
-	_check("potion tiers 13 / 3 / 4 / 3 (%s)" % str(ptiers), ptiers == [13, 3, 4, 3])
+	_check("potion tiers 13 / 3 / 4 / 4 (%s)" % str(ptiers), ptiers == [13, 3, 4, 4])
 	for r in Cfg.RELICS:
 		if Cfg.relic_text(r.id) == "":
 			_check("relic %s has text" % r.id, false)
@@ -863,6 +863,13 @@ func _new_content() -> void:
 	_check("mulligan replaces the slot", G.use_potion_slot(0, 3) and JSON.stringify(G.shelf[3].def.conds) != old and G.shelf[3].def.mulled)
 	G.bench[0] = Potion.make(&"mulligan")
 	_check("a slot can only be shuffled once", not G.potion_can_slot(0, 3))
+	# Smudge: a Pristine slot no longer needs a pristine totem; only on Pristine slots.
+	G.new_run(79)
+	G.shelf[2].def.pristine = false
+	G.bench[0] = Potion.make(&"smudge")
+	_check("smudge only on a pristine slot", not G.potion_can_slot(0, 2))
+	G.shelf[2].def.pristine = true
+	_check("smudge removes pristine", G.use_potion_slot(0, 2) and not G.shelf[2].def.pristine)
 	# Potions on parts, pristine and Soap.
 	G.new_run(78)
 	_forge([Part.make(S.CIRCLE, C.RED, 1), Part.make(S.SQUARE, C.BLUE, 0), Part.make(S.TRIANGLE, C.GREEN, 5)])

@@ -292,6 +292,7 @@ const POTIONS: Array[Dictionary] = [
 	{"id": &"double", "name": "Double", "tier": Tier.LEGENDARY, "target": &"part"},
 	{"id": &"wish", "name": "Wish", "tier": Tier.LEGENDARY, "target": &"slot"},
 	{"id": &"mulligan", "name": "Mulligan", "tier": Tier.LEGENDARY, "target": &"slot"},
+	{"id": &"smudge", "name": "Smudge", "tier": Tier.LEGENDARY, "target": &"slot"},   # (user idea, 2026-12-20; name placeholder)
 ]
 const SHOP_POTIONS := 2         # (Handoff 2, 8c: was 1)
 const POTION_RECYCLE := 5        # (flag) a potion in the bin recycles for this flat amount
@@ -346,6 +347,8 @@ static func potion_text(id: StringName) -> String:
 			return "Drag onto a slot: one random unmet requirement is met."
 		&"mulligan":
 			return "Drag onto a slot: it is replaced by a new slot of the same difficulty."
+		&"smudge":
+			return "Drag onto a Pristine slot: it no longer needs a pristine totem."
 	return ""
 
 # The old relics, out of the shop (Handoff 2). Their code still works: move one back into
