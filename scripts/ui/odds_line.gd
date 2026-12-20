@@ -9,6 +9,7 @@ const FAINT := 0.5
 
 var _key := ""
 var _shown := 0.0     # seconds since the totem last changed
+var _odds_text := ""
 
 
 func _init() -> void:
@@ -25,6 +26,9 @@ func _process(delta: float) -> void:
 		_shown = 0.0
 		_refresh()
 	_shown += delta
+	# The odds can change without the totem changing (relics, Toaster, buying): follow them live.
+	if Game.has_totem() and Game.one_in(Game.totem_odds()) != _odds_text:
+		_refresh()
 	if not Game.has_totem():
 		modulate.a = 0.0
 		return
@@ -40,6 +44,7 @@ func _refresh() -> void:
 		text = ""
 		return
 	var p := Game.totem_odds()
+	_odds_text = Game.one_in(p)
 	text = "One in %s" % Game.one_in(p) if 1.0 / p >= 1.5 else "An everyday totem"
 	var special := p < Cfg.ODDS_LINE_SPECIAL
 	add_theme_color_override("font_color", Cfg.GOLD if special else Cfg.MUTED)

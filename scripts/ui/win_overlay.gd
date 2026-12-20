@@ -23,7 +23,7 @@ func _init() -> void:
 	dim.size = size
 	add_child(dim)
 	_card = Panel.new()
-	_card.size = Vector2(760, 900)
+	_card.size = Vector2(960, 900)   # wide enough for the title and the first-win line (user, 2026-12-20)
 	_card.position = (size - _card.size) * 0.5
 	_card.pivot_offset = _card.size * 0.5
 	_card.add_theme_stylebox_override("panel", Ui.frame_style(30))

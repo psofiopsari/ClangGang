@@ -1958,6 +1958,8 @@ func gain_relic(id: StringName) -> void:
 		colour_lock_wanted.emit()
 	Sfx.relic_gain()
 	_grow_bench()
+	if id == &"lollipop" and shop_is_open:
+		lollipop_ready = true   # works at once: the next buy in this shop is free (user, 2026-12-20)
 	if id == &"third_hand":
 		charges = mini(charges + Cfg.THIRD_HAND_CHARGES, max_charges())
 	if id == &"haggler":
