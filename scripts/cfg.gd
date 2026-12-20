@@ -225,8 +225,8 @@ const RELICS: Array[Dictionary] = [
 	{"id": &"snowball", "name": "Snowball", "tier": Tier.RARE, "stack": false, "trigger": &"forge", "odds": true},
 	{"id": &"cherries", "name": "Cherries", "tier": Tier.UNCOMMON, "stack": false, "trigger": &"passive", "odds": true},
 	{"id": &"treasure_map", "name": "Treasure Map", "tier": Tier.RARE, "stack": false, "trigger": &"passive", "odds": true},
-	# Bellows (user, 2026-12-19): strikes heat the forge for the totem on the anvil.
-	{"id": &"bellows", "name": "Bellows", "tier": Tier.RARE, "stack": false, "trigger": &"strike", "odds": true},
+	# Toaster (user, 2026-12-19): strikes heat the forge for the totem on the anvil.
+	{"id": &"toaster", "name": "Toaster", "tier": Tier.RARE, "stack": false, "trigger": &"strike", "odds": true},
 ]
 
 # Handoff 2 new relics' numbers (placeholders).
@@ -250,8 +250,8 @@ const FUNNEL_STRIKES := 1                   # Funnel: free strikes per copy, per
 const WISHBONE_RARITY := Rarity.RARE        # Wishbone: all three parts this rarity or better
 const WISHBONE_POINTS := 0.01               # Wishbone: legendary +1% each time, for the run
 const SNOWBALL_POINTS := 0.001              # Snowball: mythic +0.1% per forge with no mythic part
-const BELLOWS_LEGENDARY := 0.01           # Bellows: legendary +1% per strike on this totem
-const BELLOWS_MYTHIC := 0.0025            # Bellows: mythic +0.25% per strike on this totem
+const TOASTER_LEGENDARY := 0.01           # Toaster: legendary +1% per strike on this totem
+const TOASTER_MYTHIC := 0.0025            # Toaster: mythic +0.25% per strike on this totem
 const CHERRIES_POINTS := 0.01               # Cherries: double +1% per double part on the bench
 const TREASURE_MAP_POINTS := 0.0025         # Treasure Map: mythic +0.25% ...
 const TREASURE_MAP_STEP := 100              # ... for every this much gold you have
@@ -495,8 +495,8 @@ static func _relic_body(id: StringName) -> String:
 			return "the bottom part rolls its rarity twice and keeps the better roll."
 		&"wishbone":
 			return "if all three parts are %s or better, permanently gain Legendary +%s%%." % [RARITY_NAMES[WISHBONE_RARITY].capitalize(), _pts(WISHBONE_POINTS)]
-		&"bellows":
-			return "Legendary +%s%% and Mythic +%s%% for this forge." % [String.num(BELLOWS_LEGENDARY * 100.0, 2), String.num(BELLOWS_MYTHIC * 100.0, 2)]
+		&"toaster":
+			return "Legendary +%s%% and Mythic +%s%% for this forge." % [String.num(TOASTER_LEGENDARY * 100.0, 2), String.num(TOASTER_MYTHIC * 100.0, 2)]
 		&"snowball":
 			return "if no part is Mythic, Mythic +%s%%. Resets when one appears." % _pts(SNOWBALL_POINTS)
 		&"cherries":

@@ -47,7 +47,7 @@ const DRAW := {
 	"rubber_duck": "duck", "toolbox": "toolbox", "receipt": "receipt", "chili_pepper": "chili",
 	"bullseye": "bullseye", "traffic_cone": "cone", "pineapple": "pineapple", "oven_mitt": "mitt",
 	"tuning_fork": "fork", "batteries": "battery", "wishing_well": "well", "crown_temple": "crown", "comet": "comet", "early_bird": "bird",
-	"top_hat": "top_hat", "belt": "belt", "old_boot": "old_boot", "snowball": "snowball", "wishbone": "wishbone", "cherries": "cherries", "treasure_map": "treasure_map", "bellows": "bellows",
+	"top_hat": "top_hat", "belt": "belt", "old_boot": "old_boot", "snowball": "snowball", "wishbone": "wishbone", "cherries": "cherries", "treasure_map": "treasure_map", "toaster": "toaster",
 }
 
 
@@ -488,20 +488,27 @@ func treasure_map() -> void:
 	rect(9, 10, 4, 3, Color("7aa04a"))
 
 
-func bellows() -> void:
-	# A leather bellows: wooden boards, a pleated leather middle, a brass nozzle, a puff of air.
-	poly(PackedVector2Array([Vector2(6, 10), Vector2(20, 12), Vector2(20, 22), Vector2(6, 25)]), Color("6e4526"))
-	poly(PackedVector2Array([Vector2(8, 13), Vector2(19, 14), Vector2(19, 20), Vector2(8, 22)]), Color("a0673a"))
-	for k in 3:
-		rect(10 + k * 3, 14, 1, 8, Color("7a4a28"))
-	rect(5, 8, 15, 2, Color("8b5a2b"))
-	rect(5, 24, 15, 2, Color("8b5a2b"))
-	rect(2, 7, 4, 2, Color("8b5a2b"))
-	rect(2, 25, 4, 2, Color("8b5a2b"))
-	poly(PackedVector2Array([Vector2(20, 14), Vector2(27, 16), Vector2(27, 18), Vector2(20, 20)]), Color("d6a640"))
-	rect(21, 15, 4, 1, Color("f4d27a"))
-	rect(28, 15, 1, 1, Color("ffb050"))
-	rect(29, 13, 1, 1, Color("ff8030"))
-	rect(29, 19, 1, 1, Color("ffb050"))
-	rect(30, 17, 1, 1, Color("ff8030"))
-	rect(7, 9, 6, 1, Color("b07a40"))
+func toaster() -> void:
+	# A chrome toaster: rounded body, two slots with golden toast popping up, a lever, glowing coils.
+	rect(9, 4, 6, 9, Color("d8a050"))
+	rect(17, 5, 6, 8, Color("d8a050"))
+	rect(10, 5, 4, 1, Color("f0c878"))
+	rect(18, 6, 4, 1, Color("f0c878"))
+	rect(9, 4, 6, 1, Color("a86e30"))
+	rect(17, 5, 6, 1, Color("a86e30"))
+	rect(5, 11, 22, 15, Color("b8c4d0"))
+	rect(6, 10, 20, 1, Color("b8c4d0"))
+	rect(6, 26, 20, 1, Color("8a96a4"))
+	rect(5, 22, 22, 4, Color("8a96a4"))
+	rect(8, 11, 8, 2, Color("3a3f48"))
+	rect(16, 11, 8, 2, Color("3a3f48"))
+	rect(9, 11, 6, 1, Color("ff7a30"))
+	rect(17, 11, 6, 1, Color("ff7a30"))
+	rect(7, 15, 2, 6, Color("eef4fa"))
+	rect(10, 15, 1, 4, Color("eef4fa"))
+	rect(27, 15, 2, 3, Color("4a4f58"))
+	rect(26, 17, 1, 1, Color("4a4f58"))
+	rect(13, 19, 6, 2, Color("ff9a3a"))
+	rect(14, 19, 4, 1, Color("ffd070"))
+	rect(6, 27, 3, 2, Color("4a4f58"))
+	rect(23, 27, 3, 2, Color("4a4f58"))

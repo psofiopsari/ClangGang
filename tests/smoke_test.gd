@@ -924,17 +924,17 @@ func _new_content() -> void:
 	G.anvil[1] = Part.make(S.SQUARE, C.BLUE, 5)
 	G.struck.emit(1)
 	_check("snowball: a struck mythic resets it too", G.snow_pts == 0.0)
-	# Bellows (2026-12-19): each strike on this totem heats the next ones; a forge resets it.
-	G.gain_relic(&"bellows")
+	# Toaster (2026-12-19): each strike on this totem heats the next ones; a forge resets it.
+	G.gain_relic(&"toaster")
 	_forge([Part.make(S.CIRCLE, C.RED, 0), Part.make(S.SQUARE, C.BLUE, 0), Part.make(S.TRIANGLE, C.GREEN, 0)])
 	var myth0: float = G.mods().rarity[Cfg.Rarity.MYTHIC]
 	G.charges = 5
 	G.strike(0)
 	G.strike(1)
-	_check("bellows: two strikes, two steps hotter", G.bellows_n == 2 and G.mods().rarity[Cfg.Rarity.MYTHIC] > myth0)
+	_check("toaster: two strikes, two steps hotter", G.toaster_n == 2 and G.mods().rarity[Cfg.Rarity.MYTHIC] > myth0)
 	_forge()
-	_check("bellows: a new forge resets it", G.bellows_n == 0)
-	G.relics.erase(&"bellows")
+	_check("toaster: a new forge resets it", G.toaster_n == 0)
+	G.relics.erase(&"toaster")
 	G.gain_relic(&"cherries")
 	var dbl: float = G.mods().double
 	G.bench[0] = Part.make(S.CIRCLE, C.RED, 0, S.STAR, C.BLUE)

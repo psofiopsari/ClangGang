@@ -64,7 +64,7 @@ var hourglass_pts := 0.0       # Hourglass: epic chance it added this stage (res
 var well_pts := 0.0            # Wishing Well: wild shape chance it added this run
 var wish_pts := 0.0            # Wishbone: legendary chance it added this run
 var snow_pts := 0.0            # Snowball: mythic chance it built up since the last mythic part
-var bellows_n := 0             # Bellows: strikes on the totem on the anvil (reset by each forge)
+var toaster_n := 0             # Toaster: strikes on the totem on the anvil (reset by each forge)
 var _live_odds := ""           # Cherries / Treasure Map: what their bonus is built from, to notice changes
 var _well_live := false        # off while new_run sets the starting gold
 
@@ -135,7 +135,7 @@ func new_run(with_seed: int = -1) -> void:
 	well_pts = 0.0
 	wish_pts = 0.0
 	snow_pts = 0.0
-	bellows_n = 0
+	toaster_n = 0
 	stage = 1
 	stage_done = false
 	lost = false
@@ -240,12 +240,12 @@ func mods() -> Dictionary:
 	var legend := wish_pts
 	if legend > 0.0:
 		m.rarity = Chances.raise_tier(m.rarity, Cfg.Rarity.LEGENDARY, legend)[0]
-	# Bellows: strikes on this totem heat it (only strikes roll after the first one).
-	if bellows_n > 0 and has_relic(&"bellows"):
-		m.rarity = Chances.raise_tier(m.rarity, Cfg.Rarity.LEGENDARY, Cfg.BELLOWS_LEGENDARY * bellows_n)[0]
+	# Toaster: strikes on this totem heat it (only strikes roll after the first one).
+	if toaster_n > 0 and has_relic(&"toaster"):
+		m.rarity = Chances.raise_tier(m.rarity, Cfg.Rarity.LEGENDARY, Cfg.TOASTER_LEGENDARY * toaster_n)[0]
 	var mythic := snow_pts + treasure_pts()
-	if bellows_n > 0 and has_relic(&"bellows"):
-		mythic += Cfg.BELLOWS_MYTHIC * bellows_n
+	if toaster_n > 0 and has_relic(&"toaster"):
+		mythic += Cfg.TOASTER_MYTHIC * toaster_n
 	if mythic > 0.0:
 		m.rarity = Chances.raise_tier(m.rarity, Cfg.Rarity.MYTHIC, mythic)[0]
 	# Hourglass: epic, built up by this stage's forges.
@@ -501,7 +501,7 @@ func forge(forced: Array = []) -> bool:
 	forges += 1
 	timing = true
 	cooldown_left = forge_cooldown()
-	bellows_n = 0   # Bellows: a new totem, a cold forge
+	toaster_n = 0   # Toaster: a new totem, a cold forge
 	if forced.is_empty():
 		anvil = Roller.roll_totem(rng_forge, mods(), forges)
 	else:
@@ -841,8 +841,8 @@ func _trigger(id: StringName, chain: Dictionary) -> void:
 			var slot := _give_potion(random_potion(rng_relic))
 			if slot >= 0:
 				relic_fired.emit(id, "bench:%d" % slot, "")
-		&"bellows":
-			bellows_n += 1
+		&"toaster":
+			toaster_n += 1
 			relic_fired.emit(id, "", "Hotter")
 			_queue_odds()
 		&"bowling_pin":
