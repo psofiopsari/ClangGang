@@ -843,6 +843,17 @@ func _trigger(id: StringName, chain: Dictionary) -> void:
 				var i := meet_requirement(true)
 				if i >= 0:
 					relic_fired.emit(id, "slot:%d" % i, "Met")
+		&"sourdough":
+			# Every part on the bench goes up a rarity (mythic stays; potions and an empty bench: nothing).
+			var up := false
+			for slot in bench.size():
+				var p = bench[slot]
+				if p is Part and (p as Part).rarity < Cfg.Rarity.MYTHIC:
+					p.rarity = mini(p.rarity + Cfg.SOURDOUGH_STEPS, Cfg.Rarity.MYTHIC)
+					up = true
+					relic_fired.emit(id, "bench:%d" % slot, Cfg.RARITY_NAMES[p.rarity].capitalize())
+			if up:
+				bench_changed.emit()
 		&"spellbook":
 			var slot := _give_potion(random_potion(rng_relic))
 			if slot >= 0:
@@ -1213,6 +1224,11 @@ func _check_win() -> void:
 func next_stage() -> void:
 	if not stage_done:
 		return
+	# "On stage end" relics (Handoff 3): after the stage-cleared screen's Continue, before the next
+	# stage is dealt and before its start-of-stage relics.
+	var chain := {}
+	for id in owned_with(&"stage_end"):
+		_trigger(id, chain)
 	stage_done = false
 	stage += 1
 	_deal_stage()

@@ -341,7 +341,7 @@ func _relics() -> void:
 		if Cfg.relic_text(r.id) == "":
 			_check("%s has a text" % r.name, false)
 	print("  relics: %d in the shop, %d disabled" % [Cfg.RELICS.size(), Cfg.RELICS_DISABLED.size()])
-	_check("67 relics", Cfg.RELICS.size() == 67)
+	_check("68 relics", Cfg.RELICS.size() == 68)
 	_check("renamed: Nyx, Piggy Bank", Cfg.relic(&"lucky_anvil").name == "Nyx" and Cfg.relic(&"coin_magnet").name == "Piggy Bank")
 	_check("apple text: 'Circle +3%%' (%s)" % Cfg.relic_text(&"apple"), Cfg.relic_text(&"apple") == "Circle +3%")
 	var b0: Dictionary = Roller.default_mods()
@@ -779,11 +779,11 @@ func _new_content() -> void:
 	var C := Cfg.Col
 	if G.shop_is_open:
 		G.close_shop()
-	_check("67 relics and 24 potions", Cfg.RELICS.size() == 67 and Cfg.POTIONS.size() == 24)
+	_check("68 relics and 24 potions", Cfg.RELICS.size() == 68 and Cfg.POTIONS.size() == 24)
 	var tiers := [0, 0, 0, 0]
 	for r in Cfg.RELICS:
 		tiers[r.tier] += 1
-	_check("relic tiers 14 / 19 / 24 / 10 (%s)" % str(tiers), tiers == [14, 19, 24, 10])
+	_check("relic tiers 14 / 19 / 25 / 10 (%s)" % str(tiers), tiers == [14, 19, 25, 10])
 	var ptiers := [0, 0, 0, 0]
 	for p in Cfg.POTIONS:
 		ptiers[p.tier] += 1
@@ -863,6 +863,22 @@ func _new_content() -> void:
 	_check("mulligan replaces the slot", G.use_potion_slot(0, 3) and JSON.stringify(G.shelf[3].def.conds) != old and G.shelf[3].def.mulled)
 	G.bench[0] = Potion.make(&"mulligan")
 	_check("a slot can only be shuffled once", not G.potion_can_slot(0, 3))
+	# Sourdough (Handoff 3): on stage end every bench part goes up one rarity; mythic stays,
+	# potions untouched; it fires before the next stage is dealt.
+	G.new_run(80)
+	G.gain_relic(&"sourdough")
+	_check("sourdough card", Cfg.relic_text(&"sourdough") == "On stage end: every part on your bench goes up one rarity.")
+	G.bench[0] = Part.make(S.CIRCLE, C.RED, Cfg.Rarity.RARE)
+	G.bench[1] = Potion.make(&"smudge")
+	var st: int = G.stage
+	G.debug_clear_stage()
+	_check("sourdough waits for Continue", (G.bench[0] as Part).rarity == Cfg.Rarity.RARE)
+	G.next_stage()
+	_check("sourdough: rare -> epic, potion kept", G.stage == st + 1 and (G.bench[0] as Part).rarity == Cfg.Rarity.EPIC and G.bench[1] is Potion)
+	G.bench[0] = Part.make(S.SQUARE, C.BLUE, Cfg.Rarity.MYTHIC)
+	G.debug_clear_stage()
+	G.next_stage()
+	_check("sourdough: mythic stays mythic", (G.bench[0] as Part).rarity == Cfg.Rarity.MYTHIC)
 	# Smudge: a Pristine slot no longer needs a pristine totem; only on Pristine slots.
 	G.new_run(79)
 	G.shelf[2].def.pristine = false

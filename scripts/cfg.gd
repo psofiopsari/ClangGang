@@ -110,7 +110,8 @@ const RELIC_TIER_PRICES: Array[int] = [30, 45, 65, 100]
 # Trigger keywords: the card text starts with one, then a colon. Passive relics have none.
 const TRIGGER_NAMES := {&"forge": "On forge", &"strike": "On strike", &"sell": "On sell",
 	&"fill": "On fill", &"place": "On fill", &"recycle": "On recycle", &"gold": "On gold gain",
-	&"stage": "", &"active": "Active", &"passive": ""}
+	&"stage": "", &"active": "Active", &"passive": "",
+	&"stage_end": "On stage end"}
 
 # Relic numbers (placeholders). Names are the handoff's; the ids are the old relics'
 # (renamed in place, so saved runs still read): see RELICS below.
@@ -228,6 +229,8 @@ const RELICS: Array[Dictionary] = [
 	{"id": &"treasure_map", "name": "Treasure Map", "tier": Tier.RARE, "stack": false, "trigger": &"passive", "odds": true},
 	# Toaster (user, 2026-12-19): strikes heat the forge for the totem on the anvil.
 	{"id": &"toaster", "name": "Toaster", "tier": Tier.RARE, "stack": false, "trigger": &"strike", "odds": true},
+	# Handoff 3 (2026-12-21).
+	{"id": &"sourdough", "name": "Sourdough", "tier": Tier.RARE, "stack": false, "trigger": &"stage_end"},
 ]
 
 # Handoff 2 new relics' numbers (placeholders).
@@ -256,6 +259,7 @@ const TOASTER_MYTHIC := 0.0025            # Toaster: mythic +0.25% per strike on
 const CHERRIES_POINTS := 0.01               # Cherries: double +1% per double part on the bench
 const TREASURE_MAP_POINTS := 0.0025         # Treasure Map: mythic +0.25% ...
 const TREASURE_MAP_STEP := 100              # ... for every this much gold you have
+const SOURDOUGH_STEPS := 1                  # Sourdough: rarities up per bench part, each stage end (mythic stays)
 # Relics that trigger other relics: which relics count as which kind.
 const FORGE_RELICS: Array[StringName] = [&"ink_bottle", &"bullseye", &"mirror_anvil", &"dirty_sock", &"ladybug", &"trophy", &"jackpot", &"four_leaf_clover"]
 const FILL_RELICS: Array[StringName] = [&"growing_anvil", &"hot_hand", &"perfect_pitch"]
@@ -500,6 +504,8 @@ static func _relic_body(id: StringName) -> String:
 			return "the bottom part rolls its rarity twice and keeps the better roll."
 		&"wishbone":
 			return "if all three parts are %s or better, permanently gain Legendary +%s%%." % [RARITY_NAMES[WISHBONE_RARITY].capitalize(), _pts(WISHBONE_POINTS)]
+		&"sourdough":
+			return "every part on your bench goes up %s." % ("one rarity" if SOURDOUGH_STEPS == 1 else "%d rarities" % SOURDOUGH_STEPS)
 		&"toaster":
 			return "Legendary +%s%% and Mythic +%s%% for this forge." % [String.num(TOASTER_LEGENDARY * 100.0, 2), String.num(TOASTER_MYTHIC * 100.0, 2)]
 		&"snowball":
