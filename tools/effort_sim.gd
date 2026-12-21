@@ -585,9 +585,21 @@ func _rate_entry(e: Dictionary, i: int, budget: int, out: Dictionary) -> void:
 func _rate_new(budget: int) -> void:
 	var rated := Stages.rates()
 	var path := "res://docs/effort_new.jsonl"
+	# --shard=K/N (2026-12-21): run N robots side by side; shard K rates every Nth slot of the
+	# to-do list into its own file (docs/effort_new_sK.jsonl); append them to effort_new.jsonl after.
+	var shard := 0
+	var shards := 1
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--shard="):
+			shard = int(a.substr(8).get_slice("/", 0))
+			shards = maxi(1, int(a.substr(8).get_slice("/", 1)))
+	var out_path := path if shards == 1 else "res://docs/effort_new_s%d.jsonl" % shard
 	var have := {}
 	if FileAccess.file_exists(path):
 		for l in FileAccess.get_file_as_string(path).split("\n", false):
+			have[(JSON.parse_string(l) as Dictionary).key] = true
+	if out_path != path and FileAccess.file_exists(out_path):
+		for l in FileAccess.get_file_as_string(out_path).split("\n", false):
 			have[(JSON.parse_string(l) as Dictionary).key] = true
 	var every := 1
 	for a in OS.get_cmdline_user_args():
@@ -599,10 +611,14 @@ func _rate_new(budget: int) -> void:
 		var e: Dictionary = Stages.pool()[i]
 		if rated.has(e.key):
 			continue
+		if "--rarity-kinds" in OS.get_cmdline_user_args() and not (e.conds as Array).any(func(c: Dictionary) -> bool: return c.t in ["rarity_mix", "rarity_max_at", "rarity_max"] or (c.t == "exactly" and c.kind == "rarity")):
+			continue   # (2026-12-21) only the new rarity kinds
 		if k % every == 0 and not have.has(e.key):
 			todo.append(i)
 		k += 1
-	var f := FileAccess.open(path, FileAccess.READ_WRITE if FileAccess.file_exists(path) else FileAccess.WRITE)
+	if shards > 1:
+		todo = todo.filter(func(i: int) -> bool: return todo.find(i) % shards == shard)
+	var f := FileAccess.open(out_path, FileAccess.READ_WRITE if FileAccess.file_exists(out_path) else FileAccess.WRITE)
 	f.seek_end()
 	print("Robot player, new slots: %d unrated in the pool, %d done, %d to go." % [k, have.size(), todo.size()])
 	var t0 := Time.get_ticks_msec()

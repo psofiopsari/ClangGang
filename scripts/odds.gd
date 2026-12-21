@@ -77,7 +77,10 @@ static func signature(p: Part, conds: Array, lucky: bool) -> String:
 					k.append(p.color_count(col) > 0)
 			"no_color": k.append(p.color_count(c.value) > 0)
 			"no_shape": k.append(p.shape_count(c.value) > 0)
-			"exactly": k.append(p.shape_count(c.value) if c.kind == "shape" else p.color_count(c.value))
+			"exactly": k.append(p.rarity == int(c.value) if c.kind == "rarity" else p.shape_count(c.value) if c.kind == "shape" else p.color_count(c.value))
+			"rarity_max_at": k.append(p.rarity <= int(c.max))
+			"rarity_max": k.append(p.rarity <= int(c.value))
+			"rarity_mix": k.append(p.rarity)
 	if lucky:
 		k.append(p.rarity >= Cfg.Rarity.RARE)
 	return str(k)
@@ -173,7 +176,7 @@ static func _pair_ok(top: Part, bottom: Part, conds: Array) -> bool:
 static func _order_free(conds: Array) -> bool:
 	for c: Dictionary in conds:
 		match c.t:
-			"same_color", "different_shapes", "count", "same_shape", "same_rarity", "different_colors", "exact", "doubles", "no_color", "no_shape", "exactly":
+			"same_color", "different_shapes", "count", "same_shape", "same_rarity", "different_colors", "exact", "doubles", "no_color", "no_shape", "exactly", "rarity_mix", "rarity_max":
 				pass
 			"double":
 				if int(c.pos) >= 0:

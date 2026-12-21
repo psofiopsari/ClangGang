@@ -18,6 +18,11 @@ extends RefCounted
 ##   different_colors {}              one colour per part, all different (rainbow = any)
 ##   exact      {shape, color}        one part is that shape in that colour, anywhere
 ##   doubles    {n}                   at least n doubles
+## Rarity kinds (user, 2026-12-21: every variation):
+##   exactly    {kind "rarity", value, n} exactly n parts of exactly that rarity (better does not count)
+##   rarity_mix {needs}               parts of these rarities or better, one part each (needs sorted high first)
+##   rarity_max_at {pos, max}         the part at pos is at most that rarity
+##   rarity_max {value}               no part better than that rarity
 ## Text is built from the conditions unless a slot gives "text".
 ## Future: deal a different shelf per run by building another list here.
 
@@ -72,7 +77,7 @@ static func text_of(slot: Dictionary) -> String:
 	var order: Array[int] = []
 	var rest: Array[String] = []
 	for c: Dictionary in slot.conds:
-		if c.t in ["shape_at", "color_at", "rarity_at"] or (c.t == "double" and c.pos >= 0):
+		if c.t in ["shape_at", "color_at", "rarity_at", "rarity_max_at"] or (c.t == "double" and c.pos >= 0):
 			if not at.has(c.pos):
 				at[c.pos] = {}
 				order.append(c.pos)
@@ -93,6 +98,8 @@ static func _at_text(pos: int, d: Dictionary) -> String:
 	var words: Array[String] = []
 	if d.has("rarity_at"):
 		words.append(rarity_word(d.rarity_at.min))
+	if d.has("rarity_max_at"):
+		words.append(rarity_max_word(d.rarity_max_at.max))
 	if d.has("color_at"):
 		words.append(Cfg.COLOR_NAMES[d.color_at.color])
 	if d.has("double"):
@@ -104,6 +111,26 @@ static func _at_text(pos: int, d: Dictionary) -> String:
 	if d.has("double") and d.has("shape_at"):
 		words.append("with a %s" % Cfg.SHAPE_NAMES[d.shape_at.shape])
 	return "%s %s" % [_a(" ".join(words)), where(pos)]
+
+
+## "common", or "rare-or-lower": that rarity or worse.
+static func rarity_max_word(r: int) -> String:
+	return Cfg.RARITY_NAMES[r] if r <= Cfg.Rarity.COMMON else Cfg.RARITY_NAMES[r] + "-or-lower"
+
+
+## "a mythic and 2 epic+ parts": a rarity_mix, high first.
+static func mix_text(needs: Array) -> String:
+	var groups: Array = []   # [rarity, count]
+	for r in needs:
+		if not groups.is_empty() and groups[-1][0] == int(r):
+			groups[-1][1] += 1
+		else:
+			groups.append([int(r), 1])
+	var bits: Array[String] = []
+	for g: Array in groups:
+		bits.append(("a" if rarity_word(g[0]).substr(0, 1) not in ["a", "e", "i", "o", "u"] else "an") + " " + rarity_word(g[0]) if g[1] == 1 else "%d %s" % [g[1], rarity_word(g[0])])
+	var joined := " and ".join(bits) if bits.size() < 3 else "%s, %s and %s" % [bits[0], bits[1], bits[2]]
+	return joined + (" parts" if groups[-1][1] > 1 else " part")
 
 
 ## "rare+" (rare or better); legendary has nothing above it.
@@ -132,6 +159,12 @@ static func cond_text(c: Dictionary) -> String:
 			return "%s %s" % [_a(Cfg.COLOR_NAMES[c.color] + " part"), where(c.pos)]
 		"rarity_at":
 			return "%s %s" % [_a(rarity_word(c.min) + " part"), where(c.pos)]
+		"rarity_max_at":
+			return "%s %s" % [_a(rarity_max_word(c.max) + " part"), where(c.pos)]
+		"rarity_mix":
+			return mix_text(c.needs)
+		"rarity_max":
+			return "only common parts" if int(c.value) <= Cfg.Rarity.COMMON else "no part above %s" % Cfg.RARITY_NAMES[c.value]
 		"count":
 			match c.kind:
 				"shape": return _a(Cfg.SHAPE_NAMES[c.value]) if c.n == 1 else "%d %ss" % [c.n, Cfg.SHAPE_NAMES[c.value]]
@@ -170,6 +203,8 @@ static func cond_text(c: Dictionary) -> String:
 		"no_shape":
 			return "no %ss" % Cfg.SHAPE_NAMES[c.value]
 		"exactly":
+			if c.kind == "rarity":
+				return "exactly one %s part" % Cfg.RARITY_NAMES[c.value] if c.n == 1 else "exactly %d %s parts" % [c.n, Cfg.RARITY_NAMES[c.value]]
 			var noun: String = Cfg.SHAPE_NAMES[c.value] if c.kind == "shape" else Cfg.COLOR_NAMES[c.value] + " part"
 			return "exactly one %s" % noun if c.n == 1 else "exactly %d %ss" % [c.n, noun]
 	return "?"
@@ -197,6 +232,26 @@ static func cond_ok(w: Array, c: Dictionary) -> bool:
 		"rarity_at":
 			var p: Part = w[c.pos]
 			return p != null and p.rarity >= c.min
+		"rarity_max_at":
+			var p: Part = w[c.pos]
+			return p != null and p.rarity <= c.max
+		"rarity_max":
+			for p: Part in w:
+				if p == null or p.rarity > c.value:
+					return false
+			return true
+		"rarity_mix":
+			var have: Array[int] = []
+			for p: Part in w:
+				if p == null:
+					return false
+				have.append(p.rarity)
+			have.sort()
+			have.reverse()
+			for k in (c.needs as Array).size():
+				if have[k] < int(c.needs[k]):
+					return false
+			return true
 		"count":
 			var n := 0
 			for p: Part in w:
@@ -272,7 +327,7 @@ static func cond_ok(w: Array, c: Dictionary) -> bool:
 		"exactly":
 			var n := 0
 			for p: Part in w:
-				n += p.shape_count(c.value) if c.kind == "shape" else p.color_count(c.value)
+				n += (1 if p.rarity == int(c.value) else 0) if c.kind == "rarity" else p.shape_count(c.value) if c.kind == "shape" else p.color_count(c.value)
 			return n == c.n
 	return false
 

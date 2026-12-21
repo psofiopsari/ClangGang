@@ -66,7 +66,14 @@ static func pool() -> Array:
 			if conds.size() == 2 and _kind(conds[0]) == _kind(conds[1]) or not fits(_pool_text(conds)):
 				continue
 			# "Exactly 3 X" reads almost like "3 X" (user, 2026-12-19: left out).
-			if conds.any(func(c: Dictionary) -> bool: return c.t == "exactly" and int(c.n) >= 3):
+			if conds.any(func(c: Dictionary) -> bool: return c.t == "exactly" and c.kind != "rarity" and int(c.n) >= 3):
+				continue
+			# A rarity ceiling at a spot pairs only with "rare+ on top" among the rarity rules.
+			if conds.size() == 2 and conds.any(func(c: Dictionary) -> bool: return c.t == "rarity_max_at") \
+					and conds.any(func(c: Dictionary) -> bool: return c.t != "rarity_max_at" and _kind(c) == "rarity" and c.t != "rarity_at"):
+				continue
+			# A rarity mix only alone (2026-12-21): "2 stars and an epic+ and 2 uncommon+ parts" reads badly.
+			if conds.size() > 1 and conds.any(func(c: Dictionary) -> bool: return c.t == "rarity_mix"):
 				continue
 			# "Rainbow order" (user, 2026-12-20): too complicated and subjective, removed.
 			if conds.any(func(c: Dictionary) -> bool: return c.t == "rainbow_order"):
@@ -87,7 +94,10 @@ static func _pool_text(conds: Array) -> String:
 static func _ints(c: Dictionary) -> Dictionary:
 	var out := {}
 	for k in c:
-		out[k] = int(c[k]) if c[k] is float else c[k]
+		if c[k] is Array:
+			out[k] = (c[k] as Array).map(func(x: Variant) -> Variant: return int(x) if x is float else x)
+		else:
+			out[k] = int(c[k]) if c[k] is float else c[k]
 	return out
 
 
@@ -198,6 +208,8 @@ static func _kind(c: Dictionary) -> String:
 		"different_colors": return "color"
 		"doubles": return "double"
 		"falling": return "rarity"
+		"rarity_mix", "rarity_max": return "rarity"
+		"rarity_max_at": return "rarity_low"   # pairs with "rare+ on top": "rare+ on top and a common part at the bottom"
 		"color_sandwich", "rainbow_order", "no_color": return "color"
 		"no_shape": return "shape"
 		"exactly": return c.kind
