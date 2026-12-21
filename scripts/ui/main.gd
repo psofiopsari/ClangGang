@@ -25,7 +25,7 @@ var _toast_t := 0.0
 var _stage_title: Label
 var _filled: Label
 var _pristine_tag: Label
-var _pristine_icon: TextureRect
+var _pristine_icon: PristineBadge
 var _anvil_tiles: Array[PartTile] = []
 var _bench: BenchRow
 var _bench_tip: Label
@@ -307,13 +307,10 @@ func _build_centre() -> void:
 	_pristine_tag = _place(label("", 15, Ui.PRISTINE), Vector2(CENTRE.position.x + 200, top + 20)) as Label   # caps centred on the icon
 	_pristine_tag.size = Vector2(CENTRE.size.x - 222, 24)
 	_pristine_tag.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	# The user's Pristine icon at 1x (true size), just left of the word.
-	_pristine_icon = TextureRect.new()
-	_pristine_icon.texture = Ui.art("pristine_icon_16")
-	_pristine_icon.size = Vector2(16, 16)
-	_pristine_icon.stretch_mode = TextureRect.STRETCH_SCALE
-	_pristine_icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_pristine_icon.position = Vector2(CENTRE.end.x - 22 - 96 - 22, top + 26)
+	# The user's Pristine icon at 2x (32 px, like on the slots), no word, a small glow; hover
+	# explains Pristine (user, 2026-12-21).
+	_pristine_icon = PristineBadge.new()
+	_pristine_icon.position = Vector2(CENTRE.end.x - 22 - 32, top + 18)
 	_pristine_icon.visible = false
 	add_child(_pristine_icon)
 	var tile := 96
@@ -459,8 +456,8 @@ func _on_changed() -> void:
 		_pristine_tag.add_theme_color_override("font_color", Cfg.BAD)
 	elif Game.has_totem():
 		if ShelfData.pristine(Game.anvil):
-			_pristine_icon.visible = _pristine_icon.texture != null
-			_pristine_tag.text = "PRISTINE" if _pristine_icon.visible else "◆ PRISTINE"
+			_pristine_icon.visible = Ui.art("pristine_icon_16") != null
+			_pristine_tag.text = "" if _pristine_icon.visible else "◆ PRISTINE"
 			_pristine_tag.add_theme_color_override("font_color", Ui.PRISTINE)
 	if Game.wild_card_armed:
 		_hint.text = "Wild Card: click a part on the anvil to make it the wild shape."
@@ -894,3 +891,32 @@ class StatsGlow extends Control:
 			draw_rect(Rect2(Vector2(-o, -o), size + Vector2(o, o) * 2.0), Color(red, a), false, 2.0)
 		# Tint the border itself.
 		draw_rect(Rect2(Vector2.ONE * 3, size - Vector2.ONE * 6), Color(red, 0.55 * k), false, 3.0)
+
+
+## The anvil's Pristine icon: the user's 16 px art at 2x with a small soft glow; hovering it
+## explains Pristine (user, 2026-12-21).
+class PristineBadge extends Control:
+	const GLOW_REACH := 3
+
+	func _init() -> void:
+		size = Vector2(32, 32)
+		mouse_filter = Control.MOUSE_FILTER_STOP
+		tooltip_text = " "
+		visible = false
+
+	func _draw() -> void:
+		var pulse := 0.5 + 0.5 * sin(Time.get_ticks_msec() / 1000.0 * 2.0)
+		var gl := Ui.glow_of("pristine_icon_16", Ui.PRISTINE, GLOW_REACH)
+		if gl != null:
+			draw_texture_rect(gl, Rect2(Vector2.ONE * -GLOW_REACH * 2, gl.get_size() * 2), false, Color(1, 1, 1, 0.35 + 0.15 * pulse))
+		Ui.draw_art(self, "pristine_icon_16", Vector2.ZERO, 2)
+
+	func _make_custom_tooltip(_t: String) -> Object:
+		return TooltipCard.build({"title": "Pristine", "color": Ui.PRISTINE, "sections": [[
+			{"text": "Every part of this totem came straight from the forge or a strike.", "color": Cfg.TEXT},
+			{"text": "A part that was on the bench, bought in the shop, or a potion used on the totem breaks it.", "color": TooltipCard.SUB},
+			{"text": "Only a pristine totem can fill a Pristine slot.", "color": TooltipCard.SUB}]]})
+
+	func _process(_d: float) -> void:
+		if visible:
+			queue_redraw()

@@ -254,12 +254,13 @@ func _draw() -> void:
 	if _pristine():
 		var pc := Ui.PRISTINE if not done else Color(Ui.PRISTINE, 0.45)
 		# The user's Pristine icon at 1x (true size), sitting on the top edge; else the old pill.
-		# At 2x (32 px), centred on the box's top line (art row 2) as before, with a 2 px
-		# outline in the panel's background colour (user, 2026-12-15; the anvil keeps 16 px).
+		# At 2x (32 px), its middle ON the box's top line (art row 2 = screen y 6..9 at 3x), so
+		# the line cuts it in half (user, 2026-12-21; was 6 px high); a 2 px outline in the panel's
+		# background colour.
 		var ring := Ui.outline_of("pristine_icon_16", PRISTINE_RING)
 		if ring != null:
-			draw_texture_rect(ring, Rect2(Vector2(roundf(size.x * 0.5) - 18, -16), ring.get_size() * 2), false)
-		if not Ui.draw_art(self, "pristine_icon_16", Vector2(roundf(size.x * 0.5) - 16, -14), 2):
+			draw_texture_rect(ring, Rect2(Vector2(roundf(size.x * 0.5) - 18, -10), ring.get_size() * 2), false)
+		if not Ui.draw_art(self, "pristine_icon_16", Vector2(roundf(size.x * 0.5) - 16, -8), 2):
 			Ui.pill(self, Vector2(size.x * 0.5, 1), "◆ PRISTINE", 12, Color("0b1a20"), pc)
 
 	# The chance: big, coloured by difficulty, with "1 in N" under it.
