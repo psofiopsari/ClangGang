@@ -231,6 +231,7 @@ const RELICS: Array[Dictionary] = [
 	{"id": &"toaster", "name": "Toaster", "tier": Tier.RARE, "stack": false, "trigger": &"strike", "odds": true},
 	# Handoff 3 (2026-12-21).
 	{"id": &"sourdough", "name": "Sourdough", "tier": Tier.RARE, "stack": false, "trigger": &"stage_end"},
+	{"id": &"small_hammer", "name": "Small Hammer", "tier": Tier.RARE, "stack": false, "trigger": &"passive"},
 ]
 
 # Handoff 2 new relics' numbers (placeholders).
@@ -260,6 +261,7 @@ const CHERRIES_POINTS := 0.01               # Cherries: double +1% per double pa
 const TREASURE_MAP_POINTS := 0.0025         # Treasure Map: mythic +0.25% ...
 const TREASURE_MAP_STEP := 100              # ... for every this much gold you have
 const SOURDOUGH_STEPS := 1                  # Sourdough: rarities up per bench part, each stage end (mythic stays)
+const SMALL_HAMMER_FREE_PARTS := 1         # Small Hammer: bench parts per totem that don't break pristine (user, 2026-12-21)
 # Relics that trigger other relics: which relics count as which kind.
 const FORGE_RELICS: Array[StringName] = [&"ink_bottle", &"bullseye", &"mirror_anvil", &"dirty_sock", &"ladybug", &"trophy", &"jackpot", &"four_leaf_clover"]
 const FILL_RELICS: Array[StringName] = [&"growing_anvil", &"hot_hand", &"perfect_pitch"]
@@ -504,6 +506,8 @@ static func _relic_body(id: StringName) -> String:
 			return "the bottom part rolls its rarity twice and keeps the better roll."
 		&"wishbone":
 			return "if all three parts are %s or better, permanently gain Legendary +%s%%." % [RARITY_NAMES[WISHBONE_RARITY].capitalize(), _pts(WISHBONE_POINTS)]
+		&"small_hammer":
+			return "The first bench part you put on each totem doesn't break pristine." if SMALL_HAMMER_FREE_PARTS == 1 else "The first %d bench parts you put on each totem don't break pristine." % SMALL_HAMMER_FREE_PARTS
 		&"sourdough":
 			return "every part on your bench goes up %s." % ("one rarity" if SOURDOUGH_STEPS == 1 else "%d rarities" % SOURDOUGH_STEPS)
 		&"toaster":

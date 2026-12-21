@@ -341,7 +341,7 @@ func _relics() -> void:
 		if Cfg.relic_text(r.id) == "":
 			_check("%s has a text" % r.name, false)
 	print("  relics: %d in the shop, %d disabled" % [Cfg.RELICS.size(), Cfg.RELICS_DISABLED.size()])
-	_check("68 relics", Cfg.RELICS.size() == 68)
+	_check("69 relics", Cfg.RELICS.size() == 69)
 	_check("renamed: Nyx, Piggy Bank", Cfg.relic(&"lucky_anvil").name == "Nyx" and Cfg.relic(&"coin_magnet").name == "Piggy Bank")
 	_check("apple text: 'Circle +3%%' (%s)" % Cfg.relic_text(&"apple"), Cfg.relic_text(&"apple") == "Circle +3%")
 	var b0: Dictionary = Roller.default_mods()
@@ -779,11 +779,11 @@ func _new_content() -> void:
 	var C := Cfg.Col
 	if G.shop_is_open:
 		G.close_shop()
-	_check("68 relics and 24 potions", Cfg.RELICS.size() == 68 and Cfg.POTIONS.size() == 24)
+	_check("69 relics and 24 potions", Cfg.RELICS.size() == 69 and Cfg.POTIONS.size() == 24)
 	var tiers := [0, 0, 0, 0]
 	for r in Cfg.RELICS:
 		tiers[r.tier] += 1
-	_check("relic tiers 14 / 19 / 25 / 10 (%s)" % str(tiers), tiers == [14, 19, 25, 10])
+	_check("relic tiers 14 / 19 / 26 / 10 (%s)" % str(tiers), tiers == [14, 19, 26, 10])
 	var ptiers := [0, 0, 0, 0]
 	for p in Cfg.POTIONS:
 		ptiers[p.tier] += 1
@@ -879,6 +879,16 @@ func _new_content() -> void:
 	G.debug_clear_stage()
 	G.next_stage()
 	_check("sourdough: mythic stays mythic", (G.bench[0] as Part).rarity == Cfg.Rarity.MYTHIC)
+	# Small Hammer: the first bench part put on each totem doesn't break pristine; the second does.
+	G.new_run(81)
+	G.gain_relic(&"small_hammer")
+	_forge([Part.make(S.CIRCLE, C.RED, 0), Part.make(S.SQUARE, C.BLUE, 0), Part.make(S.TRIANGLE, C.GREEN, 0)])
+	G.gold = 999
+	var hb := Part.make(S.STAR, C.YELLOW, 2)
+	hb.benched = true
+	G.bench[0] = hb
+	_check("small hammer: first bench part keeps the totem pristine", G.bench_to_anvil(0, 1) and ShelfData.pristine(G.anvil))
+	_check("small hammer: the second bench part breaks it", G.bench_to_anvil(0, 2) and not ShelfData.pristine(G.anvil))
 	# Smudge: a Pristine slot no longer needs a pristine totem; only on Pristine slots.
 	G.new_run(79)
 	G.shelf[2].def.pristine = false
