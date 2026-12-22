@@ -45,8 +45,8 @@ func _init(i: int, sz: Vector2) -> void:
 	_text.scroll_active = false
 	_text.autowrap_mode = TextServer.AUTOWRAP_OFF   # wrapped by ShelfData.point_lines
 	_text.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-	_text.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	_text.position = Vector2(12, 12)
+	_text.vertical_alignment = VERTICAL_ALIGNMENT_TOP
+	_text.position = Vector2(TEXT_X, 12)
 	_text.size = Vector2(sz.x - 24, TEXT_H)
 	_text.add_theme_font_size_override("normal_font_size", Ui.fs(18))
 	_text.add_theme_constant_override("line_separation", -4)
@@ -335,6 +335,10 @@ func _points_text(def: Dictionary) -> String:
 	for i in all.size():
 		if String(all[i]).begins_with("-"):
 			_dash_lines.append(i)
+	# Two requirements: every slot's first line sits at the same height (a full 5 lines start
+	# higher). One alone sits in the middle of the room above the window (user, 2026-12-22).
+	var lines := ceili(all.size() * int(got[2]) / float(Ui.fs(18)))
+	_text.position.y = 12.0 if lines > 4 else 23.0 + (11.0 * (4 - lines) if _dash_lines.size() == 1 else 0.0)
 	# The dash is drawn by _draw_dashes; the text only leaves its room.
 	var t := Words.colorize("\n".join((got[0] as Array).map(_undash)))
 	for line: String in _met_lines:
@@ -347,6 +351,7 @@ static func _undash(line: String) -> String:
 
 
 const MAX_LINES := 5
+const TEXT_X := 6.0               # so the letters start exactly at the window's pink edge (x 30)
 const MET_GREY := Color("55505f")
 const DASH := Vector2(9, 2)       # as thick as the letters' lines (2 px)
 const BORDER_END := 9.0           # where the box's left pink line ends
@@ -356,10 +361,8 @@ const BORDER_END := 9.0           # where the box's left pink line ends
 func _line_mid(line: int) -> float:
 	var font := _text.get_theme_font("normal_font")
 	var fs := _text.get_theme_font_size("normal_font_size")
-	# Monogram's lower-case letters sit between the baseline and about 0.3 em above it; the
-	# label centres its text vertically, which the line offsets leave out.
-	var vofs := maxf(0.0, (_text.size.y - _text.get_content_height()) * 0.5)
-	return roundf(_text.get_line_offset(line) + font.get_ascent(fs) - fs * 0.125 + vofs)
+	# Monogram's lower-case letters sit between the baseline and about 0.3 em above it.
+	return roundf(_text.get_line_offset(line) + font.get_ascent(fs) - fs * 0.125)
 
 
 func _letter_w() -> float:
