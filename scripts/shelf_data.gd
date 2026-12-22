@@ -451,3 +451,83 @@ static func _rainbow_order(w: Array) -> bool:
 				if w[2].color_count(RAINBOW_ORDER[c]) > 0:
 					return true
 	return false
+
+
+# --- Points (user, 2026-12-22): each requirement is its own short bullet point on the slot --
+
+## A slot's points, one per requirement. Requirements on the same part share one point
+## ("Top: rare+ red star"). Hovering the slot still shows the full sentence.
+static func points_of(conds: Array) -> Array[String]:
+	var at := {}
+	var out: Array[String] = []
+	for c: Dictionary in conds:
+		if c.t in ["shape_at", "color_at", "rarity_at", "rarity_max_at"] or (c.t == "double" and c.pos >= 0):
+			var pos := int(c.pos)
+			if not at.has(pos):
+				at[pos] = {}
+				out.append("@%d" % pos)
+			at[pos][c.t] = c
+		else:
+			out.append(_point(c))
+	for i in out.size():
+		if out[i].begins_with("@"):
+			var pos := int(out[i].substr(1))
+			out[i] = _at_point(pos, at[pos])
+	if out.is_empty():
+		out.append("Any totem")
+	return out
+
+
+static func _at_point(pos: int, d: Dictionary) -> String:
+	var words: Array[String] = []
+	if d.has("rarity_at"):
+		words.append(rarity_word(d.rarity_at.min))
+	if d.has("rarity_max_at"):
+		var r := int(d.rarity_max_at.max)
+		words.append(Cfg.RARITY_NAMES[r] if r <= Cfg.Rarity.COMMON else "%s or lower" % Cfg.RARITY_NAMES[r])
+	if d.has("color_at"):
+		words.append(Cfg.COLOR_NAMES[d.color_at.color])
+	if d.has("double"):
+		words.append("double")
+		if d.has("shape_at"):
+			words.append("with a %s" % Cfg.SHAPE_NAMES[d.shape_at.shape])
+	elif d.has("shape_at"):
+		words.append(Cfg.SHAPE_NAMES[d.shape_at.shape])
+	return "%s: %s" % [["Top", "Middle", "Bottom"][pos], " ".join(words)]
+
+
+## One requirement as a point: its usual wording, shorter where that reads well.
+static func _point(c: Dictionary) -> String:
+	match c.t:
+		"mirror":
+			return "Top & bottom same shape and colour"
+		"sandwich":
+			return "Top & bottom same shape, not middle"
+		"color_sandwich":
+			return "Top & bottom same colour, not middle"
+		"rising":
+			return "Rarer going down"
+		"falling":
+			return "Rarer going up"
+		"rarity_mix":
+			# Three different rarities: one of each ("Epic+, rare+ and uncommon+ parts").
+			var n: Array = c.needs
+			if n.size() == 3 and n[0] != n[1] and n[1] != n[2]:
+				var m := "%s, %s and %s parts" % [rarity_word(int(n[0])), rarity_word(int(n[1])), rarity_word(int(n[2]))]
+				return m.substr(0, 1).to_upper() + m.substr(1)
+	var s := cond_text(c)
+	return s.substr(0, 1).to_upper() + s.substr(1)
+
+
+## Points as text lines of at most `width` letters: "-" starts a point, and wrapped lines indented under it.
+static func point_lines(points: Array, width: int) -> Array[String]:
+	var out: Array[String] = []
+	for p: String in points:
+		var line := "-"
+		for word in p.split(" ", false):
+			if line.strip_edges() not in ["-", ""] and line.length() + 1 + word.length() > width:
+				out.append(line)
+				line = " "
+			line += " " + word
+		out.append(line)
+	return out

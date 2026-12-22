@@ -4,8 +4,8 @@ extends RefCounted
 ## Roll effect: how a forged or struck part arrives on the anvil. Speed: Off (no animation), 1x, 2x.
 
 const FILE := "user://settings.cfg"
-enum Effect { POP, REEL, FLICKER }
-const EFFECT_NAMES := ["Pop", "Reel", "Flicker"]
+enum Effect { POP, REEL }
+const EFFECT_NAMES := ["Pop", "Reel"]
 const SPEED_NAMES := ["Off", "1x", "2x"]
 
 static var effect := Effect.POP
@@ -21,7 +21,8 @@ static func load_once() -> void:
 	_loaded = true
 	var cf := ConfigFile.new()
 	if cf.load(FILE) == OK:
-		effect = clampi(int(cf.get_value("anim", "effect", Effect.POP)), 0, EFFECT_NAMES.size() - 1) as Effect
+		var e := int(cf.get_value("anim", "effect", Effect.POP))
+		effect = (e if e >= 0 and e < EFFECT_NAMES.size() else Effect.POP) as Effect   # a removed effect: Pop
 		speed = clampi(int(cf.get_value("anim", "speed", 1)), 0, SPEED_NAMES.size() - 1)
 		music = clampi(int(cf.get_value("sound", "music", music)), 0, Cfg.VOLUME_DB.size() - 1)
 		sfx = clampi(int(cf.get_value("sound", "sfx", sfx)), 0, Cfg.VOLUME_DB.size() - 1)

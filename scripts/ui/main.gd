@@ -310,10 +310,10 @@ func _build_centre() -> void:
 	_pristine_tag = _place(label("", 15, Ui.PRISTINE), Vector2(CENTRE.position.x + 200, top + 20)) as Label   # caps centred on the icon
 	_pristine_tag.size = Vector2(CENTRE.size.x - 222, 24)
 	_pristine_tag.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	# The user's Pristine icon at 2x (32 px, like on the slots), no word, a small glow; hover
+	# The user's Pristine icon, no word, a small glow; hover
 	# explains Pristine (user, 2026-12-21).
 	_pristine_icon = PristineBadge.new()
-	_pristine_icon.position = Vector2(CENTRE.end.x - 22 - 32, top + 18)
+	_pristine_icon.position = Vector2(CENTRE.end.x - 22 - 27, top + 20)
 	_pristine_icon.visible = false
 	add_child(_pristine_icon)
 	var tile := 96
@@ -459,7 +459,7 @@ func _on_changed() -> void:
 		_pristine_tag.add_theme_color_override("font_color", Cfg.BAD)
 	elif Game.has_totem():
 		if ShelfData.pristine(Game.anvil):
-			_pristine_icon.visible = Ui.art("pristine_icon_16") != null
+			_pristine_icon.visible = Ui.art(PristineBadge.ART) != null
 			_pristine_tag.text = "" if _pristine_icon.visible else "◆ PRISTINE"
 			_pristine_tag.add_theme_color_override("font_color", Ui.PRISTINE)
 	if Game.wild_card_armed:
@@ -888,23 +888,24 @@ class StatsGlow extends Control:
 			modulate.a = 0.55 + 0.45 * sin(Time.get_ticks_msec() / 1000.0 * TAU * 0.8)
 
 
-## The anvil's Pristine icon: the user's 16 px art at 2x with a small soft glow; hovering it
-## explains Pristine (user, 2026-12-21).
+## The anvil's Pristine icon: the user's art, already at screen size (its pixels are 3 px, like the
+## borders), with a small glow in the same 3 px pixels; hovering it explains Pristine (user, 2026-12-22).
 class PristineBadge extends Control:
-	const GLOW_REACH := 3
+	const ART := "pristine_anvil_27x27"
+	const GLOW_REACH := 6
 
 	func _init() -> void:
-		size = Vector2(32, 32)
+		size = Vector2(27, 27)
 		mouse_filter = Control.MOUSE_FILTER_STOP
 		tooltip_text = " "
 		visible = false
 
 	func _draw() -> void:
 		var pulse := 0.5 + 0.5 * sin(Time.get_ticks_msec() / 1000.0 * 2.0)
-		var gl := Ui.glow_of("pristine_icon_16", Ui.PRISTINE, GLOW_REACH)
+		var gl := Ui.glow_of(ART, Ui.PRISTINE, GLOW_REACH, 3)
 		if gl != null:
-			draw_texture_rect(gl, Rect2(Vector2.ONE * -GLOW_REACH * 2, gl.get_size() * 2), false, Color(1, 1, 1, 0.35 + 0.15 * pulse))
-		Ui.draw_art(self, "pristine_icon_16", Vector2.ZERO, 2)
+			draw_texture_rect(gl, Rect2(Vector2.ONE * -GLOW_REACH, gl.get_size()), false, Color(1, 1, 1, 0.35 + 0.15 * pulse))
+		Ui.draw_art(self, ART, Vector2.ZERO, 1)
 
 	func _make_custom_tooltip(_t: String) -> Object:
 		return TooltipCard.build({"title": "Pristine", "color": Ui.PRISTINE, "sections": [[

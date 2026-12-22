@@ -15,7 +15,9 @@ var _nudge_t := 10.0       # seconds since a held-back press (the hop)
 var _lift := 0.0           # eased 0..1 while it fits
 var _sky: ColorRect
 var _sky_mat: ShaderMaterial
-var _met_starts: Array[int] = []   # where each met requirement starts in the label's plain text
+var _met_lines: Array[String] = []   # the text lines of requirements already met (struck through)
+var _met_from := 0                 # the line they start on
+var _dash_lines: Array[int] = []    # the text lines that start a point
 
 const LIFT_PX := 6.0       # how far a fitting slot rises
 const LIFT_SCALE := 0.035  # and how much it grows
@@ -28,7 +30,6 @@ const TEXT_H := 117   # 5 lines, ending above the box art's window (screen y 129
 const WELL_Y := 117
 const WELL_H := 117
 const BOX_ART := "pyramid_box_a_68x104"
-const PRISTINE_RING := Color("100b16")   # the panel's background behind the boxes
 const WINDOW := Rect2(33, 132, 138, 138)   # the art's see-through window (art 11..56, 44..89)
 
 
@@ -42,8 +43,8 @@ func _init(i: int, sz: Vector2) -> void:
 	_text = RichTextLabel.new()
 	_text.bbcode_enabled = true
 	_text.scroll_active = false
-	_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_text.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_text.autowrap_mode = TextServer.AUTOWRAP_OFF   # wrapped by ShelfData.point_lines
+	_text.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	_text.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_text.position = Vector2(12, 12)
 	_text.size = Vector2(sz.x - 24, TEXT_H)
@@ -51,6 +52,7 @@ func _init(i: int, sz: Vector2) -> void:
 	_text.add_theme_constant_override("line_separation", -4)
 	_text.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_text)
+	_text.draw.connect(_draw_dashes)
 	_text.draw.connect(_strike_met)
 	# The window in the user's box shows the moving background (drawn behind the box art).
 	_sky = ColorRect.new()
@@ -98,18 +100,7 @@ func _process(delta: float) -> void:
 	if index >= Game.shelf.size():
 		return
 	var s: Dictionary = Game.shelf[index]
-	var t := Words.colorize(_fitting_text(s.text, s.def.get("met", [])))
-	# Head Start: the requirements already met, greyed out and struck through (the line is
-	# drawn by _strike_met, through the middle of the letters; the font's own sits too low).
-	_met_starts.clear()
-	var plain := Words.colorize(_fitting_text(s.text, s.def.get("met", [])))
-	var n := _plain_len(plain)
-	for c: Dictionary in s.def.get("met", []):
-		_met_starts.append(n + 1)
-		var ct := ShelfData.cond_text(c)
-		t += "\n[color=#55505f]%s[/color]" % ct
-		n += 1 + ct.length()
-	_text.text = t
+	_text.text = _points_text(s.def)
 	_text.queue_redraw()
 	_text.add_theme_color_override("default_color", Cfg.TEXT)
 	_text.modulate.a = 0.55 if s.totem != null else 1.0
@@ -253,14 +244,10 @@ func _draw() -> void:
 	# (user, 2026-12-16) no coin or gold number in the slot: the tooltip shows the pay.
 	if _pristine():
 		var pc := Ui.PRISTINE if not done else Color(Ui.PRISTINE, 0.45)
-		# The user's Pristine icon at 1x (true size), sitting on the top edge; else the old pill.
-		# At 2x (32 px), its middle ON the box's top line (art row 2 = screen y 6..9 at 3x), so
-		# the line cuts it in half (user, 2026-12-21; was 6 px high); a 2 px outline in the panel's
-		# background colour.
-		var ring := Ui.outline_of("pristine_icon_16", PRISTINE_RING)
-		if ring != null:
-			draw_texture_rect(ring, Rect2(Vector2(roundf(size.x * 0.5) - 18, -10), ring.get_size() * 2), false)
-		if not Ui.draw_art(self, "pristine_icon_16", Vector2(roundf(size.x * 0.5) - 16, -8), 2):
+		# The user's slot icon at its true size (user, 2026-12-22): its widest pink row (rows 15-17)
+		# lies exactly on the box's 3 px top line (y 6..8), so the line runs into its two points.
+		# The dark edge that parts it from the line is in the art.
+		if not Ui.draw_art(self, "pristine_slot_33x30", Vector2(floorf((size.x - 33) * 0.5), -9), 1):
 			Ui.pill(self, Vector2(size.x * 0.5, 1), "◆ PRISTINE", 12, Color("0b1a20"), pc)
 
 	# The chance: big, coloured by difficulty, with "1 in N" under it.
@@ -320,84 +307,81 @@ func _flare() -> float:
 	return maxf(a, b)
 
 
-## The slot text must never be cut off (a hidden "in the middle" changes the rule).
-## Full text if it fits; else a shorter wording ("Star on top, a legendary+ in the
-## middle"); else the shorter wording at Monogram's small size.
-var _fit_cache := {}
+## The requirements as points, each with a dash (user, 2026-12-22). They must never be cut off: normal
+## size if they fit the room above the window, else Monogram's small size.
+## Head Start: requirements already met come last, greyed out and struck through (_strike_met).
+var _points_cache := {}
 
-func _fitting_text(full: String, met: Array) -> String:
-	# Biggest size first; a long requirement uses its shorter wording, then steps down
-	# to the next pixel-perfect size, so nothing is ever cut off.
-	var key := "%s|%s" % [full, str(met)]
-	if not _fit_cache.has(key):
+func _points_text(def: Dictionary) -> String:
+	var met: Array = def.get("met", [])
+	var key := str(def.conds) + str(met)
+	if not _points_cache.has(key):
 		var font := _text.get_theme_font("normal_font")
-		var w := _text.size.x
-		var short := ShelfData.short_text(full)
-		var pick := [short, Ui.SMALL]
 		for fs: int in [Ui.fs(18), Ui.SMALL]:
-			var room := int(MAX_LINES * Ui.fs(18) / fs)
-			for c: Dictionary in met:   # met requirements wrap too
-				room -= _lines_h(font, ShelfData.cond_text(c), w, fs)
-			var hit := false
-			for s: String in [full, short]:
-				if _lines_h(font, s, w, fs) <= room:
-					pick = [s, fs]
-					hit = true
-					break
-			if hit:
+			var width := int(_text.size.x / font.get_string_size("a", HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x)
+			var todo := ShelfData.point_lines(ShelfData.points_of(def.conds), width)
+			var done: Array[String] = []
+			for c: Dictionary in met:
+				done.append_array(ShelfData.point_lines(ShelfData.points_of([c]), width))
+			_points_cache[key] = [todo, done, fs]
+			if (todo.size() + done.size()) * fs <= MAX_LINES * Ui.fs(18):
 				break
-		_fit_cache[key] = pick
-	var got: Array = _fit_cache[key]
-	_text.add_theme_font_size_override("normal_font_size", got[1])
-	return got[0]
+	var got: Array = _points_cache[key]
+	_text.add_theme_font_size_override("normal_font_size", got[2])
+	_met_lines = got[1]
+	_met_from = (got[0] as Array).size()
+	_dash_lines.clear()
+	var all: Array = got[0] + _met_lines
+	for i in all.size():
+		if String(all[i]).begins_with("-"):
+			_dash_lines.append(i)
+	# The dash is drawn by _draw_dashes; the text only leaves its room.
+	var t := Words.colorize("\n".join((got[0] as Array).map(_undash)))
+	for line: String in _met_lines:
+		t += "\n[color=#%s]%s[/color]" % [MET_GREY.to_html(false), _undash(line)]
+	return t
+
+
+static func _undash(line: String) -> String:
+	return " " + line.substr(1)
 
 
 const MAX_LINES := 5
+const MET_GREY := Color("55505f")
+const DASH := Vector2(9, 2)       # as thick as the letters' lines (2 px)
+const BORDER_END := 9.0           # where the box's left pink line ends
 
 
-## How many lines `s` wraps to.
-static func _lines_h(font: Font, s: String, w: float, fs: int) -> int:
-	# Measured the way the label wraps (word-smart), so the count is exact.
-	var p := TextParagraph.new()
-	p.add_string(s, font, fs)
-	p.width = w
-	p.break_flags = TextServer.BREAK_MANDATORY | TextServer.BREAK_WORD_BOUND | TextServer.BREAK_ADAPTIVE
-	return p.get_line_count()
-
-
-## Length of BBCode text once the tags are gone.
-static func _plain_len(bb: String) -> int:
-	var re := RegEx.create_from_string("\\[[^\\]]*\\]")
-	return re.sub(bb, "", true).length()
-
-
-## A grey line exactly through the middle of each met requirement's letters.
-func _strike_met() -> void:
-	if _met_starts.is_empty():
-		return
+## The y of the middle of a text line's lower-case letters.
+func _line_mid(line: int) -> float:
 	var font := _text.get_theme_font("normal_font")
 	var fs := _text.get_theme_font_size("normal_font_size")
-	# Monogram's lower-case letters sit between the baseline and about 0.3 em above it.
-	var mid := font.get_ascent(fs) - fs * 0.125   # measured: the middle of the x-height
-	# The label centres its text vertically; line offsets leave that out.
+	# Monogram's lower-case letters sit between the baseline and about 0.3 em above it; the
+	# label centres its text vertically, which the line offsets leave out.
 	var vofs := maxf(0.0, (_text.size.y - _text.get_content_height()) * 0.5)
-	var done := {}
-	for start in _met_starts:
-		var first := _text.get_character_line(start)
-		if first < 0:
-			continue
-		var last := _text.get_line_count() - 1
-		var nxt := _met_starts.find(start) + 1
-		if nxt < _met_starts.size():
-			last = _text.get_character_line(_met_starts[nxt]) - 1
-		for line in range(first, last + 1):
-			if done.has(line):
-				continue
-			done[line] = true
-			var w := _text.get_line_width(line)
-			var y := roundf(_text.get_line_offset(line) + mid + vofs)
-			var x := roundf((_text.size.x - w) * 0.5)
-			_text.draw_rect(Rect2(x, y, roundf(w), 2), Color("55505f"))
+	return roundf(_text.get_line_offset(line) + font.get_ascent(fs) - fs * 0.125 + vofs)
+
+
+func _letter_w() -> float:
+	return _text.get_theme_font("normal_font").get_string_size("a", HORIZONTAL_ALIGNMENT_LEFT, -1, _text.get_theme_font_size("normal_font_size")).x
+
+
+## A dash per point, exactly halfway between the pink line and the first letter.
+func _draw_dashes() -> void:
+	var first := _text.position.x + _letter_w() * 2
+	var x := floorf(BORDER_END + (first - BORDER_END - DASH.x) * 0.5) - _text.position.x
+	for line in _dash_lines:
+		# Beside the first letter, a capital or a digit: its middle is 4 px above the small letters'.
+		_text.draw_rect(Rect2(Vector2(x, _line_mid(line) - 4), DASH), Cfg.TEXT if line < _met_from else MET_GREY)
+
+
+## A grey line exactly through the middle of each met requirement's letters (not its dash).
+func _strike_met() -> void:
+	if _met_lines.is_empty():
+		return
+	var w := _letter_w()
+	for i in _met_lines.size():
+		_text.draw_rect(Rect2(w * 2, _line_mid(_met_from + i), roundf(w * (_met_lines[i].length() - 2)), 2), MET_GREY)
 
 
 ## A slot potion (Wish, Mulligan) is being dragged and could be used on this slot.

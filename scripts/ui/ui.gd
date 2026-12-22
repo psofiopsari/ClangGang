@@ -207,9 +207,10 @@ const PLAIN_BLACK := false   # true = pure black, no background (user turned the
 
 ## A soft glow around a border's OUTSIDE, built from its own pixels so it follows the
 ## rounded corners: `reach` art pixels wide, fading out; never inside the box (its window).
-## Drawn at ART_SCALE from (-reach, -reach) art pixels.
-static func glow_of(name: String, col: Color, reach := 4) -> Texture2D:
-	var key := "%s|glow|%s|%d" % [name, col.to_html(), reach]
+## Drawn at ART_SCALE from (-reach, -reach) art pixels. `step`: the glow's own pixel size, for art
+## already at screen size (3 = the borders' pixels).
+static func glow_of(name: String, col: Color, reach := 4, step := 1) -> Texture2D:
+	var key := "%s|glow|%s|%d|%d" % [name, col.to_html(), reach, step]
 	if _art.has(key):
 		return _art[key]
 	var t := art(name)
@@ -247,9 +248,9 @@ static func glow_of(name: String, col: Color, reach := 4) -> Texture2D:
 			for dy in range(-reach, reach + 1):
 				for dx in range(-reach, reach + 1):
 					if solid.call(x + dx, y + dy):
-						best = minf(best, Vector2(dx, dy).length())
-			if best <= reach:
-				var k := 1.0 - (best - 1.0) / reach
+						best = minf(best, Vector2(ceilf(absf(dx) / step), ceilf(absf(dy) / step)).length())
+			if best * step <= reach:
+				var k := 1.0 - (best - 1.0) * step / reach
 				out.set_pixel(x, y, Color(col, clampf(k * k, 0.0, 1.0)))
 	var tex := ImageTexture.create_from_image(out)
 	_art[key] = tex

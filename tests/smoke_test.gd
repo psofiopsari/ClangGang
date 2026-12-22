@@ -282,6 +282,21 @@ func _stages() -> void:
 				in_band = false
 				print("    out of band: stage %d %s d=%.2f band %s" % [st, ShelfData.text_of(d), dd, d.band])
 	_check("every slot within its difficulty band", in_band)
+	# Points: every dealt slot fits the 5 lines above its window, also with Head Start's
+	# crossed-out requirement on its own line.
+	var too_long := ""
+	for d: Dictionary in Stages.pool():
+		var splits: Array = [[d.conds]]
+		if (d.conds as Array).size() == 2:
+			splits.append([[d.conds[0]], [d.conds[1]]])
+		for sp: Array in splits:
+			var pts: Array[String] = []
+			for part: Array in sp:
+				pts.append_array(ShelfData.points_of(part))
+			if ShelfData.point_lines(pts, 15).size() > 5:
+				too_long = str(pts)
+	_check("every slot's points fit on the slot %s" % too_long, too_long == "")
+	_check("same-part requirements share a point", ShelfData.points_of([{"t": "shape_at", "pos": 0, "shape": S.STAR}, {"t": "rarity_at", "pos": 0, "min": 2}]) == (["Top: rare+ star"] as Array[String]))
 	var counts_ok := true
 	var rows_seen := {}
 	for sd in 40:

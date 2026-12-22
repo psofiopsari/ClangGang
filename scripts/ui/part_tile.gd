@@ -57,13 +57,11 @@ func pop(delay: float) -> void:
 	_pop_t = -delay
 
 
-# --- Roll effects (Settings, user 2026-12-20): Pop, Reel (a slot machine column that stops top
-# part first) and Flicker (shuffles, then locks). The spinning parts are rolled from the real
+# --- Roll effects (Settings, user 2026-12-20): Pop and Reel (a slot machine column that stops
+# top part first). Flicker was removed (user, 2026-12-22). The spinning parts are rolled from the real
 # chances; the result was already decided when you forged. Speed Off / 1x / 2x.
 const REEL_TIME := 0.45      # the top part's spin; each lower part spins REEL_STAGGER longer
 const REEL_STAGGER := 0.18
-const FLICKER_TIME := 0.5
-const FLICKER_STAGGER := 0.15
 const LAND_TIME := 0.15      # the little bounce when a reel stops
 const DECOYS := 10
 const REEL_GAP := 40.0        # empty space between parts on the reel
@@ -72,8 +70,6 @@ var _roll_t := 10.0
 var _roll_d := 0.0
 var _land_t := 10.0
 var _decoys: Array[Part] = []
-var _flick := 0
-var _flick_acc := 0.0
 var _reel: ReelView = null
 var _rng := RandomNumberGenerator.new()
 
@@ -94,12 +90,7 @@ func arrive(order: int) -> void:
 	for i in DECOYS:
 		_decoys.append(Roller.roll_part(_rng, m))
 	_roll_t = 0.0
-	_flick = 0
-	_flick_acc = 0.0
-	if Settings.effect == Settings.Effect.REEL:
-		_roll_d = REEL_TIME + order * REEL_STAGGER
-	else:
-		_roll_d = FLICKER_TIME + order * FLICKER_STAGGER
+	_roll_d = REEL_TIME + order * REEL_STAGGER
 
 
 func _rolling() -> bool:
@@ -162,14 +153,8 @@ func _process(delta: float) -> void:
 		_pop_t += delta * (rate - 1.0)   # 2x: the pop runs twice as fast
 	if _rolling():
 		_roll_t += delta * rate
-		if Settings.effect == Settings.Effect.FLICKER:
-			_flick_acc += delta * rate
-			var step := 0.035 + 0.12 * (_roll_t / _roll_d)   # slows down before it locks
-			if _flick_acc >= step:
-				_flick_acc = 0.0
-				_flick = (_flick + 1) % _decoys.size()
 		if not _rolling():
-			_land_t = 0.0 if Settings.effect == Settings.Effect.REEL else 10.0
+			_land_t = 0.0
 	elif _land_t < LAND_TIME:
 		_land_t += delta * rate
 	if _reel != null:
@@ -201,8 +186,6 @@ func _draw() -> void:
 		PartDraw.draw_potion(self, r, po.id)
 		return
 	if _rolling():
-		if Settings.effect == Settings.Effect.FLICKER and not _decoys.is_empty():
-			PartDraw.draw_part(self, r, _decoys[_flick])
 		return   # the reel draws itself (ReelView, clipped to the tile)
 	if _land_t < LAND_TIME:
 		r.position.y += roundf(sin(_land_t / LAND_TIME * PI) * 8.0)
