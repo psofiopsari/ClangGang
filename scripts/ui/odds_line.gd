@@ -36,7 +36,10 @@ func _process(delta: float) -> void:
 	var a := FAINT
 	if not special and _shown > Cfg.ODDS_LINE_HOLD:
 		a = FAINT * clampf(1.0 - (_shown - Cfg.ODDS_LINE_HOLD) / Cfg.ODDS_LINE_FADE, 0.0, 1.0)
+	if Ui.bg_mode == NightSky.DAY:
+		a *= 1.6   # the faint text needs more on a light sky
 	modulate.a = a if not special else 0.85
+	add_theme_color_override("font_color", Ui.on_sky(Cfg.GOLD, Cfg.DAY_GOLD) if special else Ui.on_sky(Cfg.MUTED, Cfg.DAY_TEXT))
 
 
 func _refresh() -> void:
@@ -46,8 +49,6 @@ func _refresh() -> void:
 	var p := Game.totem_odds()
 	_odds_text = Game.one_in(p)
 	text = "One in %s" % Game.one_in(p) if 1.0 / p >= 1.5 else "An everyday totem"
-	var special := p < Cfg.ODDS_LINE_SPECIAL
-	add_theme_color_override("font_color", Cfg.GOLD if special else Cfg.MUTED)
 
 
 func _totem_key() -> String:

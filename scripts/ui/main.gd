@@ -186,7 +186,7 @@ func _panel(r: Rect2, art := "") -> Panel:
 
 func _build_background() -> void:
 	# The screen background: NightSky draws it at art size, shown here 3x (B switches the
-	# night sky, the rainbow swirl and daylight; remembered).
+	# night sky, the rainbow swirl and the day sky; remembered).
 	var sky := NightSky.new()
 	sky.mode = _bg_mode()
 	add_child(sky)
@@ -392,6 +392,17 @@ func _build_right() -> void:
 	help_btn.position = Vector2(x + 252, RIGHT.end.y - 70)
 	help_btn.pressed.connect(func() -> void: _help.open())
 	add_child(help_btn)
+	# Day or night sky (user, 2026-12-22): a sun or a moon, whichever it switches to.
+	_sky_btn = Button.new()
+	_sky_btn.focus_mode = Control.FOCUS_NONE
+	_sky_btn.size = Vector2(48, 48)
+	_sky_btn.position = Vector2(x + 312, RIGHT.end.y - 70)
+	_sky_btn.visible = not Ui.PLAIN_BLACK
+	_sky_btn.pressed.connect(func() -> void: _set_background(NightSky.NIGHT if _bg_mode() == NightSky.DAY else NightSky.DAY))
+	add_child(_sky_btn)
+	var sky_icon := SkyIcon.new()
+	_sky_btn.add_child(sky_icon)
+	_sky_btn_look()
 	# Testing: switch the background (also on B).
 	_bg_btn = Button.new()
 	_bg_btn.text = "BG: %s  (B)" % BG_NAMES[clampi(_bg_mode(), 0, BG_NAMES.size() - 1)]
@@ -490,6 +501,7 @@ func _process(delta: float) -> void:
 			_quake_power = 0.0
 	if _toast_t > 0.0:
 		_toast_t -= delta
+		_toast.add_theme_color_override("font_color", Ui.on_sky(Cfg.BAD, Cfg.DAY_BAD))
 		_toast.modulate.a = clampf(_toast_t / 0.4, 0.0, 1.0)
 	_bench_tip.visible = false   # (user: the tooltip says it)
 
@@ -558,7 +570,8 @@ func _truth_check() -> void:
 ## the golden frame. The forge sound comes with the sounds (step 7).
 func _apply_cosmetics() -> void:
 	if Hall.unlocked("theme_ember"):
-		_bg.modulate = Color(1.3, 0.95, 0.78)
+		# (by day no warm tint: it would turn the blue and pink orange)
+		_bg.modulate = Color.WHITE if _bg_mode() == NightSky.DAY else Color(1.3, 0.95, 0.78)
 	# (Only the old code-drawn panel gets the gold skin: the user's border art stays as drawn.)
 	if Hall.unlocked("anvil_gold") and _anvil_panel != null and Ui.art("anvil_panel_160x144") == null:
 		var st: StyleBoxFlat = (Ui.panel_style() as StyleBoxFlat).duplicate()
@@ -666,8 +679,9 @@ func _on_denied(reason: String, where: String) -> void:
 const SETTINGS := "user://settings.cfg"
 
 
-const BG_NAMES := ["Night sky", "Rainbow swirl", "Daylight"]
+const BG_NAMES := ["Night sky", "Rainbow swirl", "Day sky"]
 var _bg_btn: Button
+var _sky_btn: Button
 const SHOW_BG_BUTTON := false   # (2026-12-20) the B key still cycles the background
 
 
@@ -675,17 +689,29 @@ const SHOW_BG_BUTTON := false   # (2026-12-20) the B key still cycles the backgr
 func _next_background() -> void:
 	if Ui.PLAIN_BLACK:
 		return
-	var m := (_bg_mode() + 1) % BG_NAMES.size()
+	_set_background((_bg_mode() + 1) % BG_NAMES.size())
+
+
+func _sky_btn_look() -> void:
+	var day := _bg_mode() == NightSky.DAY
+	(_sky_btn.get_child(0) as SkyIcon).sun = not day
+	_sky_btn.tooltip_text = "Night sky" if day else "Day sky"
+
+
+func _set_background(m: int) -> void:
 	var cf := ConfigFile.new()
 	cf.load(SETTINGS)
 	cf.set_value("look", "sky", m)
 	cf.save(SETTINGS)
 	NightSky.current.mode = m
 	Ui.bg_mode = m
+	if Hall.unlocked("theme_ember"):
+		_bg.modulate = Color.WHITE if m == NightSky.DAY else Color(1.3, 0.95, 0.78)
 	_toast.text = "Background: " + String(BG_NAMES[m]).to_lower()
 	_toast_t = 1.6
 	if _bg_btn != null:
 		_bg_btn.text = "BG: %s  (B)" % BG_NAMES[m]
+	_sky_btn_look()
 
 
 ## Once ever: the first forge explains what a totem is (remembered in settings).
@@ -916,3 +942,24 @@ class PristineBadge extends Control:
 	func _process(_d: float) -> void:
 		if visible:
 			queue_redraw()
+
+
+## The sky switch's picture: the sky's own sun or moon without its glow, in 3 px pixels.
+class SkyIcon extends Control:
+	var _tex: Texture2D   # made here, not in _draw: a texture made while drawing shows as a white square
+	var sun := true:
+		set(v):
+			sun = v
+			_tex = NightSky.disc(v)
+			queue_redraw()
+
+	func _init() -> void:
+		size = Vector2(48, 48)
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+		texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+
+	func _draw() -> void:
+		if _tex == null:
+			return
+		var s := _tex.get_size() * 3.0
+		draw_texture_rect(_tex, Rect2(((size - s) * 0.5).floor(), s), false)

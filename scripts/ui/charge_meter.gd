@@ -23,7 +23,7 @@ func _get_tooltip(_at: Vector2) -> String:
 
 func _draw() -> void:
 	var font := get_theme_default_font()
-	draw_string(font, Vector2(0, 22), "Strikes", HORIZONTAL_ALIGNMENT_LEFT, -1, Ui.fs(20), Cfg.MUTED)
+	draw_string(font, Vector2(0, 22), "Strikes", HORIZONTAL_ALIGNMENT_LEFT, -1, Ui.fs(20), Ui.on_sky(Cfg.MUTED, Cfg.DAY_TEXT))
 	var x := ICON_X
 	var icon := Ui.art("strike_icon_16") != null
 	var pips := maxi(Game.strikes_given, Game.charges)

@@ -212,7 +212,7 @@ func _draw() -> void:
 	var edge := Cfg.GOOD if fits else (Color("3a3848") if _hover else Color("2a2836"))
 	if art:
 		var tex := Ui.art(BOX_ART + "_green") if fits else Ui.art(BOX_ART)
-		draw_texture_rect(tex, Rect2(Vector2.ZERO, tex.get_size() * Ui.ART_SCALE), false, Color(1, 1, 1, 0.6) if done else Color.WHITE)
+		draw_texture_rect(tex, Rect2(Vector2.ZERO, tex.get_size() * Ui.ART_SCALE), false)   # filled slots keep the full pink (user, 2026-12-22)
 	else:
 		draw_style_box(Ui.style(fill, edge, Ui.RADIUS, 2 if fits else 1, 10), r)
 		# Accent along the top: how hard it is (gold when filled).

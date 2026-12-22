@@ -202,6 +202,11 @@ static func _greened(t: Texture2D) -> Texture2D:
 
 ## Which background is on (0 night, 1 swirl); main sets it, the pyramid windows follow it.
 static var bg_mode := 0
+
+## Text that sits right on the sky: `night` as always, `day` (darker) on the day sky.
+static func on_sky(night: Color, day: Color) -> Color:
+	return day if bg_mode == NightSky.DAY else night
+
 const PLAIN_BLACK := false   # true = pure black, no background (user turned the night sky back on, 2026-12-19)
 
 

@@ -319,11 +319,33 @@ func _on_denied(_reason: String, where: String) -> void:
 		Main.shake(_cards[where])
 
 
+var _peek := false
+
+
 func _process(delta: float) -> void:
 	if not visible:
 		return
-	# Peek: hold Tab and the shop fades so you can see the shelf, bench and bin behind it.
-	modulate.a = move_toward(modulate.a, 0.06 if Input.is_key_pressed(KEY_TAB) else 1.0, delta * 9.0)
+	# Peek: hold Tab and the shop is gone, so only the table shows (user, 2026-12-22).
+	var peek := Input.is_key_pressed(KEY_TAB)
+	modulate.a = move_toward(modulate.a, 0.0 if peek else 1.0, delta * 9.0)
+	# Its info cards go too: the hidden shop no longer feels the mouse, the table does.
+	if peek != _peek:
+		_peek = peek
+		mouse_behavior_recursive = Control.MOUSE_BEHAVIOR_DISABLED if peek else Control.MOUSE_BEHAVIOR_INHERITED
+		# A nudge without moving the pointer, so a card that is already open closes at once.
+		var e := InputEventMouseMotion.new()
+		e.position = get_viewport().get_mouse_position()
+		e.global_position = e.position
+		e.relative = Vector2.ONE
+		get_viewport().push_input.call_deferred(e, true)
+
+
+## While the shop is hidden by Tab nothing in it can be bought or rerolled unseen.
+func _input(e: InputEvent) -> void:
+	if not visible or not Input.is_key_pressed(KEY_TAB):
+		return
+	if (e is InputEventMouseButton and e.pressed) or (e is InputEventKey and e.pressed and e.keycode in [KEY_R, KEY_ENTER, KEY_KP_ENTER, KEY_SPACE]):
+		get_viewport().set_input_as_handled()
 
 
 func _unhandled_key_input(e: InputEvent) -> void:
