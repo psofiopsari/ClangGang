@@ -10,6 +10,8 @@ const SPEED_NAMES := ["Off", "1x", "2x"]
 
 static var effect := Effect.POP
 static var speed := 1          # 0 off, 1 normal, 2 double
+static var music := Cfg.VOLUME_DEFAULT     # steps 0-3 (Cfg.VOLUME_DB)
+static var sfx := Cfg.VOLUME_DEFAULT
 static var _loaded := false
 
 
@@ -21,6 +23,9 @@ static func load_once() -> void:
 	if cf.load(FILE) == OK:
 		effect = clampi(int(cf.get_value("anim", "effect", Effect.POP)), 0, EFFECT_NAMES.size() - 1) as Effect
 		speed = clampi(int(cf.get_value("anim", "speed", 1)), 0, SPEED_NAMES.size() - 1)
+		music = clampi(int(cf.get_value("sound", "music", music)), 0, Cfg.VOLUME_DB.size() - 1)
+		sfx = clampi(int(cf.get_value("sound", "sfx", sfx)), 0, Cfg.VOLUME_DB.size() - 1)
+	apply_volume()
 
 
 static func save() -> void:
@@ -28,7 +33,23 @@ static func save() -> void:
 	cf.load(FILE)   # keep the other sections (the background)
 	cf.set_value("anim", "effect", int(effect))
 	cf.set_value("anim", "speed", speed)
+	cf.set_value("sound", "music", music)
+	cf.set_value("sound", "sfx", sfx)
 	cf.save(FILE)
+
+
+## Puts the Music and Sound effects steps on their audio buses.
+static func apply_volume() -> void:
+	_set_bus("Music", music)
+	_set_bus("SFX", sfx)
+
+
+static func _set_bus(bus: String, step: int) -> void:
+	var i := AudioServer.get_bus_index(bus)
+	if i < 0:
+		return
+	AudioServer.set_bus_volume_db(i, Cfg.VOLUME_DB[step])
+	AudioServer.set_bus_mute(i, step == 0)
 
 
 ## How fast animations run (0 = off).

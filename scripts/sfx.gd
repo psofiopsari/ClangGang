@@ -23,10 +23,12 @@ func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	for i in VOICES:
 		var p := AudioStreamPlayer.new()
+		p.bus = "SFX"
 		add_child(p)
 		_players.append(p)
 	_build()
 	_apply_volume()
+	Settings.load_once()   # the saved volumes, before anything plays
 
 
 func _unhandled_key_input(e: InputEvent) -> void:

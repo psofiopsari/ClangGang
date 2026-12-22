@@ -50,6 +50,7 @@ var _quake_power := 0.0
 
 
 func _ready() -> void:
+	Music.start("stage")   # a run starts, or goes on, here
 	# Monogram for all text (sizes snap to its 16 px grid through Ui.fs).
 	ThemeDB.fallback_font = Ui.pixel_font()
 	var th := Theme.new()

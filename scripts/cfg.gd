@@ -639,6 +639,13 @@ static func num(x: float) -> String:
 	return "%.1f" % x
 
 
+# --- Sound ------------------------------------------------------------
+# The four steps of the Music and Sound effects settings: name, then dB (step 0 is muted).
+const VOLUME_NAMES := ["Off", "Low", "Medium", "Full"]
+const VOLUME_DB: Array[float] = [-80.0, -12.0, -6.0, 0.0]
+const VOLUME_DEFAULT := 3
+
+
 # --- Hall of Fame -----------------------------------------------------
 # A straight forge rarer than this (combined odds now in effect) is a fluke: celebrate it
 # and offer Save to Hall of Fame. Bigger tiers, bigger party (placeholders).
