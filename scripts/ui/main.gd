@@ -268,9 +268,11 @@ func _build_centre() -> void:
 	_stats_bar = bar
 	# 5 or fewer forges left: the bar's border glows red, pulsing (user, 2026-12-20).
 	_stats_glow = StatsGlow.new()
-	_stats_glow.size = bar.size
 	_stats_glow.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	bar.add_child(_stats_glow)
+	var red_line := _border_glow(_stats_glow, "top_of_anvil_160x32", DANGER_RED, DANGER_ALPHA)
+	if red_line != null:
+		red_line.visible = true
 	var blocks: Array[Label] = []
 	var captions := ["GOLD", "FORGES", "LEFT", "TIME", "SHOP"]
 	var bw := CENTRE.size.x / float(captions.size())
@@ -302,7 +304,7 @@ func _build_centre() -> void:
 	# The anvil.
 	var top := CENTRE.position.y + 112
 	_anvil_panel = _panel(Rect2(CENTRE.position.x, top, CENTRE.size.x, 432), "anvil_panel_160x144")
-	_anvil_pristine = _pristine_border(_anvil_panel, "anvil_panel_160x144")
+	_anvil_pristine = _border_glow(_anvil_panel, "anvil_panel_160x144", Ui.PRISTINE, GLOW_ALPHA)
 	var h := Ui.heading("Anvil")
 	_place(h, Vector2(CENTRE.position.x + 22, top + 16))
 	_pristine_tag = _place(label("", 15, Ui.PRISTINE), Vector2(CENTRE.position.x + 200, top + 20)) as Label   # caps centred on the icon
@@ -817,14 +819,16 @@ class StageTrack extends Control:
 				draw_colored_polygon(pts, Color("2e2c3a"))
 
 
-## (user, 2026-12-16) A visual Pristine indicator: the border art's pink line repainted in the
-## Pristine colour, plus a soft glow around it (computed at art resolution, so it stays on the
+## (user, 2026-12-16) A border glow (Pristine on the anvil, danger on the stats bar): the border
+## art's pink line repainted in `col`, plus a soft glow around it (computed at art resolution, so it stays on the
 ## 3x pixel grid). Returns a hidden overlay on the panel, or null without the art.
 const BORDER_PINK := Color("c28bb2")
 const GLOW_REACH := 4        # art px
 const GLOW_ALPHA := 0.32
+const DANGER_RED := Color(1.0, 0.18, 0.15)
+const DANGER_ALPHA := 0.6
 
-func _pristine_border(panel: Panel, art: String) -> Control:
+func _border_glow(panel: Control, art: String, col: Color, strength: float) -> Control:
 	var tex := Ui.art(art)
 	if tex == null:
 		return null
@@ -841,7 +845,7 @@ func _pristine_border(panel: Panel, art: String) -> Control:
 		for x in w:
 			if src.get_pixel(x, y).is_equal_approx(BORDER_PINK):
 				on.append(Vector2i(x, y))
-				line.set_pixel(x + pad, y + pad, Ui.PRISTINE)
+				line.set_pixel(x + pad, y + pad, col)
 	var best := {}
 	for p: Vector2i in on:
 		for dy in range(-pad, pad + 1):
@@ -850,12 +854,12 @@ func _pristine_border(panel: Panel, art: String) -> Control:
 				if d < 0.5 or d > pad + 0.5:
 					continue
 				var k := Vector2i(p.x + dx + pad, p.y + dy + pad)
-				var a := GLOW_ALPHA * pow(1.0 - d / (pad + 1.0), 2.0)
+				var a := strength * pow(1.0 - d / (pad + 1.0), 2.0)
 				if a > best.get(k, 0.0):
 					best[k] = a
 	for k: Vector2i in best:
 		if line.get_pixelv(k).a == 0.0:
-			glow.set_pixelv(k, Color(Ui.PRISTINE, best[k]))
+			glow.set_pixelv(k, Color(col, best[k]))
 	var holder := Control.new()
 	holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	holder.visible = false
@@ -877,21 +881,11 @@ func _pristine_border(panel: Panel, art: String) -> Control:
 const RELIC_GAP := 5
 
 
-## The stats bar's danger glow: red lines just inside and outside its border, pulsing.
+## The stats bar's danger glow (a _border_glow inside it), pulsing.
 class StatsGlow extends Control:
 	func _process(_d: float) -> void:
 		if visible:
-			queue_redraw()
-
-	func _draw() -> void:
-		var k := 0.55 + 0.45 * sin(Time.get_ticks_msec() / 1000.0 * TAU * 0.8)
-		var red := Color(1.0, 0.18, 0.15)
-		for i in 6:
-			var a := k * 0.5 * pow(1.0 - i / 6.0, 2.0)
-			var o := float(i * 2)
-			draw_rect(Rect2(Vector2(-o, -o), size + Vector2(o, o) * 2.0), Color(red, a), false, 2.0)
-		# Tint the border itself.
-		draw_rect(Rect2(Vector2.ONE * 3, size - Vector2.ONE * 6), Color(red, 0.55 * k), false, 3.0)
+			modulate.a = 0.55 + 0.45 * sin(Time.get_ticks_msec() / 1000.0 * TAU * 0.8)
 
 
 ## The anvil's Pristine icon: the user's 16 px art at 2x with a small soft glow; hovering it
