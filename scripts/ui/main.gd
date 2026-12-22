@@ -232,9 +232,9 @@ func _build_shelf() -> void:
 	_filled.size = Vector2(170, 24)
 	_filled.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	var track := StageTrack.new()
-	_place(track, LEFT.position + Vector2(24, 66))
+	_place(track, LEFT.position + Vector2(184, 23))   # beside the stage name
 	_shelf_box = Control.new()
-	_shelf_box.position = LEFT.position + Vector2(0, 112)
+	_shelf_box.position = LEFT.position + Vector2(0, 76)
 	add_child(_shelf_box)
 	_build_slots()
 
@@ -244,8 +244,8 @@ func _build_slots() -> void:
 		_shelf_box.remove_child(c)
 		c.queue_free()
 	_shelf_slots.clear()
-	var sz := Vector2(192, 288)     # 64 x 96 art at 3x
-	var gap := 24.0
+	var sz := Vector2(204, 312)     # 68 x 104 art at 3x
+	var gap := 12.0
 	var row_gap := 12.0
 	var y := 0.0
 	for row: Array in ShelfData.rows(Game.shelf.size()):
@@ -762,7 +762,7 @@ class StageTrack extends Control:
 	var _odds_cache := {}
 
 	func _init() -> void:
-		size = Vector2(616, 30)
+		size = Vector2(290, 30)
 		mouse_filter = Control.MOUSE_FILTER_STOP
 		tooltip_text = " "
 

@@ -24,12 +24,12 @@ const NUDGE_TIME := 0.32
 const NUDGE_PX := 10.0
 const SHAKE_TIME := 0.3
 
-const TEXT_H := 96    # ends above the box art's window (screen y 105)
+const TEXT_H := 117   # 5 lines, ending above the box art's window (screen y 129)
 const WELL_Y := 117
 const WELL_H := 117
-const BOX_ART := "pyramid_box_a_64x96"
+const BOX_ART := "pyramid_box_a_68x104"
 const PRISTINE_RING := Color("100b16")   # the panel's background behind the boxes
-const WINDOW := Rect2(27, 108, 138, 138)   # the art's see-through window (art 9..54, 36..81)
+const WINDOW := Rect2(33, 132, 138, 138)   # the art's see-through window (art 11..56, 44..89)
 
 
 func _init(i: int, sz: Vector2) -> void:
@@ -45,7 +45,7 @@ func _init(i: int, sz: Vector2) -> void:
 	_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_text.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_text.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	_text.position = Vector2(12, 9)
+	_text.position = Vector2(12, 12)
 	_text.size = Vector2(sz.x - 24, TEXT_H)
 	_text.add_theme_font_size_override("normal_font_size", Ui.fs(18))
 	_text.add_theme_constant_override("line_separation", -4)
@@ -267,8 +267,8 @@ func _draw() -> void:
 	var big := Odds.pct(s.odds)
 	# Small on purpose (Monogram 32 and 16, crisp): the slot text above gets the room.
 	if art:
-		# The art's bottom band (art rows 83-92) holds one line; "1 in N" is in the tooltip.
-		Ui.text_px(self, size.x * 0.5, 272, big, 32, Color(dc, 0.5) if done else dc)
+		# The art's bottom band (art rows 91-100) holds one line; "1 in N" is in the tooltip.
+		Ui.text_px(self, size.x * 0.5, 296, big, 32, Color(dc, 0.5) if done else dc)
 		return
 	Ui.text_px(self, size.x * 0.5, WELL_Y + WELL_H + 26, big, 32, Color(dc, 0.5) if done else dc)
 	var sub := Game.odds_text(s.odds).replace("about ", "").replace(" per forge", "")
@@ -352,7 +352,7 @@ func _fitting_text(full: String, met: Array) -> String:
 	return got[0]
 
 
-const MAX_LINES := 4
+const MAX_LINES := 5
 
 
 ## How many lines `s` wraps to.
