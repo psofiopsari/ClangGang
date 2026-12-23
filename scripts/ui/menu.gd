@@ -64,6 +64,11 @@ func _ready() -> void:
 
 
 func _add_title() -> void:
+	if ResourceLoader.exists(MenuTitle.ART):
+		var art := MenuTitle.new()   # (user art, 2026-12-23)
+		art.position = Vector2(roundf((SCREEN.x - art.size.x) / 2.0) - 4, TITLE_Y - 69)   # centred by its visible pixels
+		add_child(art)
+		return
 	var t := TextFx.new()
 	t.text = TITLE
 	t.mode = TextFx.Mode.WAVE
