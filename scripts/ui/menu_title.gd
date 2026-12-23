@@ -20,6 +20,11 @@ const RATE := 6.0                      # letters passing per second
 const SPIN := 1.1                      # the first letter's spin; each later one STAGGER longer
 const STAGGER := 0.28
 const LAND := 0.15
+# Motion blur while a letter rolls (user, 2026-12-23): it smears over what it moves in 1/60 s,
+# in whole art pixels, sharp again as it slows; the reel fades out at the title's top and bottom.
+const BLUR := 1.3
+const BLUR_MAX := 12
+const REEL_W := 24                     # art px: wide enough for every letter
 const GLOW_WAIT := 0.35                # after the last letter has landed
 const GLOW_TIME := 0.8
 const GLOW_W := 14                     # art px
@@ -33,6 +38,7 @@ var _next := 0.0
 var _tex: Texture2D
 var _lit: Texture2D
 var _h := 48
+var _reels: Array[ColorRect] = []
 
 
 func _init() -> void:
@@ -54,6 +60,23 @@ func _init() -> void:
 				lit.set_pixel(x, y, GLOW_FILL if fill else GLOW_LINE)
 	_tex = ImageTexture.create_from_image(img)
 	_lit = ImageTexture.create_from_image(lit)
+	var sh := Shader.new()
+	sh.code = REEL_SHADER
+	for l: Array in LETTERS:
+		if int(l[2]) < 0:
+			continue
+		var r := ColorRect.new()
+		r.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		r.position = Vector2((int(l[0]) - 1) * SCALE, 0)
+		r.size = Vector2(REEL_W, _h) * SCALE
+		r.visible = false
+		var m := ShaderMaterial.new()
+		m.shader = sh
+		m.set_shader_parameter("title", _tex)
+		m.set_shader_parameter("size", Vector2(REEL_W, _h))
+		r.material = m
+		add_child(r)
+		_reels.append(r)   # LETTERS lists them in stopping order
 	_next = randf_range(AGAIN.x, AGAIN.y)
 
 
@@ -70,6 +93,7 @@ func _process(dt: float) -> void:
 	if _t > _glow_from() + GLOW_TIME + TWINKLE.size() * TWINKLE_STEP + _next:
 		_t = 0.0
 		_next = randf_range(AGAIN.x, AGAIN.y)
+	_roll()
 	queue_redraw()
 
 
@@ -83,6 +107,30 @@ func _letter(x: int, w: int, from: int, y: int) -> void:
 	draw_texture_rect_region(_tex, Rect2(x * SCALE, y * SCALE, w * SCALE, _h * SCALE), Rect2(from, 0, w, _h))
 
 
+## Sets up the reels of the letters that are still spinning.
+func _roll() -> void:
+	for l: Array in LETTERS:
+		var k: int = l[2]
+		if k < 0:
+			continue
+		var d := _spin(k)
+		_reels[k].visible = _t > 0.0 and _t < d
+		if not _reels[k].visible:
+			continue
+		var slots := roundi(d * RATE)
+		var left := 1.0 - _t / d
+		var pos := slots * (1.0 - left * left)   # fast, easing to a stop
+		var parts: Array[Vector3] = []           # each letter: its column in the title, width, row
+		for i in range(floori(pos) - 1, floori(pos) + 2):
+			var from: Array = l if i <= 0 or i >= slots else LETTERS[_passing(i, k, slots)]
+			parts.append(Vector3(from[0], from[1] if i >= 0 and i <= slots else 0, roundi((pos - i) * PITCH)))
+		var speed := 2.0 * slots * left / d * PITCH / 60.0
+		var m := _reels[k].material as ShaderMaterial
+		m.set_shader_parameter("parts", parts)
+		m.set_shader_parameter("own_w", int(l[1]))
+		m.set_shader_parameter("span", mini(BLUR_MAX, roundi(speed * BLUR)))
+		m.set_shader_parameter("soft", minf(1.0, left * 5.0))
+
 func _draw() -> void:
 	for l: Array in LETTERS:
 		var x: int = l[0]
@@ -94,19 +142,6 @@ func _draw() -> void:
 		var d := _spin(k)
 		if _t >= d:
 			_letter(x, w, x, roundi(sin((_t - d) / LAND * PI) * 2.0) if _t < d + LAND else 0)
-			continue
-		var slots := roundi(d * RATE)
-		var q := 1.0 - _t / d
-		var pos := slots * (1.0 - q * q)   # fast, easing to a stop
-		for i in [floori(pos), floori(pos) + 1]:
-			if i > slots:
-				continue
-			var y := roundi((pos - i) * PITCH)
-			if i == 0 or i == slots:
-				_letter(x, w, x, y)
-			else:
-				var p: Array = LETTERS[_passing(i, k, slots)]
-				_letter(x + floori((w - int(p[1])) / 2.0), p[1], p[0], y)
 	var g := _t - _glow_from()
 	if g >= 0.0 and g < GLOW_TIME:
 		_draw_glow(g / GLOW_TIME)
@@ -137,3 +172,33 @@ func _draw_twinkle(r: int) -> void:
 	if r >= 3:
 		for d: Vector2 in [Vector2(-1, -1), Vector2(1, -1), Vector2(-1, 1), Vector2(1, 1)]:
 			draw_rect(Rect2(c + d * SCALE, px), Color("ffe6a0"))
+
+
+const REEL_SHADER := """shader_type canvas_item;
+uniform sampler2D title : filter_nearest;
+uniform vec2 size;
+uniform vec3 parts[3];
+uniform int own_w = 21;
+uniform int span = 0;
+uniform float soft = 1.0;
+
+void fragment() {
+	ivec2 p = ivec2(floor(UV * size));
+	vec4 sum = vec4(0.0);
+	for (int c = 0; c <= span; c++) {
+		for (int i = 0; i < 3; i++) {
+			int w = int(parts[i].y);
+			int x = p.x - 1 - int(floor(float(own_w - w) / 2.0));
+			int y = p.y - int(parts[i].z) + c;
+			if (x >= 0 && x < w && y >= 0 && y < int(size.y)) {
+				vec4 s = texelFetch(title, ivec2(int(parts[i].x) + x, y), 0);
+				sum += vec4(s.rgb * s.a, s.a);
+			}
+		}
+	}
+	float y = float(p.y);
+	float edge = clamp(min((y + 1.0) / 9.0, (size.y - y) / 13.0), 0.0, 1.0);
+	float a = clamp(sum.a / float(span + 1), 0.0, 1.0);
+	COLOR = vec4(sum.a > 0.0 ? sum.rgb / sum.a : vec3(0.0), a * mix(1.0, edge, soft));
+}
+"""
