@@ -678,7 +678,7 @@ const PANEL_LINE := Color("33333f")
 const TEXT := Color("e6e3da")
 const MUTED := Color("8a8794")
 # Text straight on the day sky (user, 2026-12-22): dark enough to read there.
-const DAY_TEXT := Color("4a3b5e")
+const DAY_TEXT := Color("2a1d3e")
 const DAY_GOLD := Color("8a4b00")
 const DAY_BAD := Color("a80f2d")
 const GOLD := Color("ffcf4a")

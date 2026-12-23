@@ -17,8 +17,8 @@ const SWIRL := 1
 const DAY := 2
 # Day (user, 2026-12-22): the very same sky in other colours; [night, day] for each.
 const SKY_TOP := [Vector3(0.0275, 0.0353, 0.1176), Vector3(0.290, 0.635, 0.965)]
-const SKY_MID := [Vector3(0.1255, 0.0627, 0.2353), Vector3(0.975, 0.775, 0.880)]
-const SKY_BOT := [Vector3(0.0784, 0.0941, 0.2824), Vector3(0.560, 0.800, 0.985)]
+const SKY_MID := [Vector3(0.1255, 0.0627, 0.2353), Vector3(0.965, 0.560, 0.660)]
+const SKY_BOT := [Vector3(0.0784, 0.0941, 0.2824), Vector3(0.360, 0.560, 0.880)]
 
 static var current: NightSky
 
@@ -76,10 +76,10 @@ func _paint() -> void:
 class Layer extends Node2D:
 	const BAYER := [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5]
 	# Cloud body, its dense core, the top rim, the dithered row under it: [night, day].
-	const BODY := [Color8(12, 10, 32, 235), Color8(250, 240, 252, 235)]
-	const CORE := [Color8(8, 8, 24, 235), Color8(238, 218, 240, 235)]
-	const RIM := [Color8(42, 28, 82, 235), Color8(255, 255, 255, 250)]
-	const RIM_2 := [Color8(30, 22, 60, 235), Color8(255, 250, 255, 240)]
+	const BODY := [Color8(12, 10, 32, 235), Color8(244, 190, 216, 235)]
+	const CORE := [Color8(8, 8, 24, 235), Color8(222, 156, 196, 235)]
+	const RIM := [Color8(42, 28, 82, 235), Color8(255, 226, 236, 250)]
+	const RIM_2 := [Color8(30, 22, 60, 235), Color8(250, 208, 226, 240)]
 	var day := 0
 	var _clouds: Array[Dictionary] = []
 	var _moon: Array[Texture2D] = []   # [moon, sun]
@@ -184,14 +184,3 @@ class Layer extends Node2D:
 		draw_texture(_moon[day], (Vector2(mx, my) - _moon[day].get_size() / 2.0).round())
 		for c in _clouds:
 			draw_texture(c.tex[day], Vector2(roundf(c.x), c.y))
-
-
-## The sun or the moon alone, cut out of its glow (the sky switch's picture).
-static func disc(sun: bool) -> Texture2D:
-	var img := Layer._make_moon(MOON_SIZE, sun).get_image()
-	var o := img.get_width() / 2.0
-	for j in img.get_height():
-		for i in img.get_width():
-			if Vector2(i + 0.5 - o, j + 0.5 - o).length() > MOON_SIZE / 2.0:
-				img.set_pixel(i, j, Color(0, 0, 0, 0))
-	return ImageTexture.create_from_image(img.get_region(img.get_used_rect()))

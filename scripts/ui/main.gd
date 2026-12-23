@@ -373,35 +373,14 @@ func _build_right() -> void:
 	_relic_row.size = Vector2(OddsPanel.TABLE_W, 60)
 	_relic_row.add_theme_constant_override("h_separation", RELIC_GAP)
 	add_child(_relic_row)
-	# The Hall of Fame (flukes and the album), also on H.
-	var hall_btn := Button.new()
-	hall_btn.text = "Hall of Fame  (H)"
-	hall_btn.focus_mode = Control.FOCUS_NONE
-	hall_btn.add_theme_font_size_override("font_size", Ui.fs(20))
-	hall_btn.size = Vector2(240, 48)
-	hall_btn.position = Vector2(x, RIGHT.end.y - 70)
-	hall_btn.pressed.connect(func() -> void: _hall.open())
-	add_child(hall_btn)
-	# Help: how to play and the keys (the screen itself carries no hint text).
-	var help_btn := Button.new()
-	help_btn.text = "?"
-	help_btn.tooltip_text = "How to play"
-	help_btn.focus_mode = Control.FOCUS_NONE
-	help_btn.add_theme_font_size_override("font_size", Ui.fs(24))
-	help_btn.size = Vector2(48, 48)
-	help_btn.position = Vector2(x + 252, RIGHT.end.y - 70)
-	help_btn.pressed.connect(func() -> void: _help.open())
-	add_child(help_btn)
-	# Day or night sky (user, 2026-12-22): a sun or a moon, whichever it switches to.
-	_sky_btn = Button.new()
-	_sky_btn.focus_mode = Control.FOCUS_NONE
-	_sky_btn.size = Vector2(48, 48)
-	_sky_btn.position = Vector2(x + 312, RIGHT.end.y - 70)
+	# The quiet line at the foot of the panel (user, 2026-12-23): plain faint words, no boxes.
+	# The Hall of Fame is also on H.
+	var foot_y := RIGHT.end.y - 60
+	_quiet_link("Hall of Fame", Vector2(x, foot_y), 144).pressed.connect(func() -> void: _hall.open())
+	_quiet_link("Help", Vector2(x + 172, foot_y), 48).pressed.connect(func() -> void: _help.open())
+	_sky_btn = _quiet_link("Night sky", Vector2(x + 248, foot_y), 108)   # says the sky it switches to
 	_sky_btn.visible = not Ui.PLAIN_BLACK
 	_sky_btn.pressed.connect(func() -> void: _set_background(NightSky.NIGHT if _bg_mode() == NightSky.DAY else NightSky.DAY))
-	add_child(_sky_btn)
-	var sky_icon := SkyIcon.new()
-	_sky_btn.add_child(sky_icon)
 	_sky_btn_look()
 	# Testing: switch the background (also on B).
 	_bg_btn = Button.new()
@@ -413,9 +392,33 @@ func _build_right() -> void:
 	_bg_btn.pressed.connect(_next_background)
 	_bg_btn.visible = SHOW_BG_BUTTON and not Ui.PLAIN_BLACK
 	add_child(_bg_btn)
-	_seed = _place(label("", 14, Cfg.MUTED), Vector2(x + OddsPanel.TABLE_W - 140, RIGHT.end.y - 50)) as Label   # right edge on the table's
-	_seed.size = Vector2(140, 20)
+	_seed = _place(label("", 14, Cfg.MUTED), Vector2(x + OddsPanel.TABLE_W - 160, foot_y)) as Label   # right edge on the table's
+	_seed.size = Vector2(160, FOOT_H)
+	_seed.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_seed.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_seed.modulate.a = FOOT_FADE
+
+
+const FOOT_H := 36.0
+const FOOT_FADE := 0.6   # how faint the foot line is until the pointer is on a word
+
+
+## A word that works as a button: faint, bright under the pointer.
+func _quiet_link(text: String, pos: Vector2, w: float) -> Button:
+	var b := Button.new()
+	b.text = text
+	b.focus_mode = Control.FOCUS_NONE
+	b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	b.add_theme_font_size_override("font_size", Ui.fs(14))
+	for s: String in ["normal", "hover", "pressed", "disabled", "focus", "hover_pressed"]:
+		b.add_theme_stylebox_override(s, StyleBoxEmpty.new())
+	b.add_theme_color_override("font_color", Color(Cfg.MUTED, FOOT_FADE))
+	for c: String in ["font_hover_color", "font_pressed_color", "font_hover_pressed_color"]:
+		b.add_theme_color_override(c, Cfg.TEXT)
+	b.position = pos
+	b.size = Vector2(w, FOOT_H)
+	add_child(b)
+	return b
 
 
 
@@ -693,9 +696,7 @@ func _next_background() -> void:
 
 
 func _sky_btn_look() -> void:
-	var day := _bg_mode() == NightSky.DAY
-	(_sky_btn.get_child(0) as SkyIcon).sun = not day
-	_sky_btn.tooltip_text = "Night sky" if day else "Day sky"
+	_sky_btn.text = "Night sky" if _bg_mode() == NightSky.DAY else "Day sky"
 
 
 func _set_background(m: int) -> void:
@@ -943,23 +944,3 @@ class PristineBadge extends Control:
 		if visible:
 			queue_redraw()
 
-
-## The sky switch's picture: the sky's own sun or moon without its glow, in 3 px pixels.
-class SkyIcon extends Control:
-	var _tex: Texture2D   # made here, not in _draw: a texture made while drawing shows as a white square
-	var sun := true:
-		set(v):
-			sun = v
-			_tex = NightSky.disc(v)
-			queue_redraw()
-
-	func _init() -> void:
-		size = Vector2(48, 48)
-		mouse_filter = Control.MOUSE_FILTER_IGNORE
-		texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-
-	func _draw() -> void:
-		if _tex == null:
-			return
-		var s := _tex.get_size() * 3.0
-		draw_texture_rect(_tex, Rect2(((size - s) * 0.5).floor(), s), false)
