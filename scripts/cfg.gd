@@ -249,7 +249,7 @@ const MEDAL_GOLD := 10                      # Medal: per copy, each slot filled
 const HOURGLASS_POINTS := 0.005             # Hourglass: epic +0.5% per forge, for the rest of the stage
 const PRICE_TAG_MULT := 3                   # Price Tag: a double part counts this many times its value in a sale
 const DOMINO_CHANCE := 0.01                 # Domino: per copy (added), on each fill
-const WISHING_WELL_POINTS := 0.0003         # Wishing Well: wild shape +0.03% per gold gain, for the run, uncapped
+const WISHING_WELL_POINTS := 0.0001         # Wishing Well: wild shape +0.01% per gold gain, for the run, uncapped
 const FUNNEL_STRIKES := 1                   # Funnel: free strikes per copy, per recycle
 # Odds relics (2026-12-19) numbers.
 const WISHBONE_RARITY := Rarity.RARE        # Wishbone: all three parts this rarity or better

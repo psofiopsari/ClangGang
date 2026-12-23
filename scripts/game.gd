@@ -425,14 +425,15 @@ func forge_cost() -> int:
 ## Gold every sale adds from relics (Coin Magnet, Hoarder's Bench, Growing Anvil).
 func sale_bonus() -> int:
 	var b := Cfg.COIN_MAGNET_GOLD * relic_count(&"coin_magnet")
-	var parts := 0
-	for p in bench:
-		if p is Part:   # parts only, not potions
-			parts += 1
-	b += Cfg.HOARDER_GOLD * parts * relic_count(&"hoarders_bench")
+	b += Cfg.HOARDER_GOLD * _bench_parts() * relic_count(&"hoarders_bench")
 	if has_relic(&"growing_anvil"):
 		b += growing_bonus
 	return b
+
+
+## Parts on the bench (potions don't count).
+func _bench_parts() -> int:
+	return bench.filter(func(p: Variant) -> bool: return p is Part).size()
 
 
 ## What selling the totem on the anvil pays (before a Pocket Furnace double).
@@ -455,7 +456,7 @@ func furnace_chance() -> float:
 func _pay_sale(base: int, where: String) -> int:
 	var price := base + sale_bonus()
 	for id: StringName in [&"coin_magnet", &"hoarders_bench", &"growing_anvil"]:
-		if has_relic(id):
+		if has_relic(id) and (id != &"hoarders_bench" or _bench_parts() > 0):
 			relic_fired.emit(id, "", "")
 	var mult := 1
 	if has_relic(&"pocket_furnace") and rng_relic.randf() < furnace_chance():
@@ -464,9 +465,13 @@ func _pay_sale(base: int, where: String) -> int:
 		relic_fired.emit(&"pocket_furnace", where, "x2  +%d" % price)
 	# Basil ("On sell: gain X gold") pays as its own gold gain; the rest is the sale itself.
 	var basil := growing_bonus * mult if has_relic(&"growing_anvil") else 0
-	gold += price - basil
-	if basil > 0:
-		gold += basil
+	# So do Piggy Bank and Toolbox (user, 2026-12-23): each relic is one gain, copies added.
+	var piggy := Cfg.COIN_MAGNET_GOLD * relic_count(&"coin_magnet") * mult
+	var tools := Cfg.HOARDER_GOLD * _bench_parts() * relic_count(&"hoarders_bench") * mult
+	gold += price - basil - piggy - tools
+	for extra: int in [piggy, tools, basil]:
+		if extra > 0:
+			gold += extra
 	return price
 
 

@@ -451,6 +451,20 @@ func _relics() -> void:
 	G.charges = 0
 	G.gold = 50
 	_check("shoebox: free again on the next forge", G.bench_to_anvil(0, 2) and G.gold == 50)
+	# Wishing Well: the sale, Piggy Bank (copies are one gain), Toolbox and Basil each count.
+	G.new_run(32)
+	for id: StringName in [&"coin_magnet", &"coin_magnet", &"hoarders_bench", &"growing_anvil", &"wishing_well"]:
+		G.gain_relic(id)
+	G.bench[0] = Part.make(S.CIRCLE, C.RED, 0)
+	_forge([Part.make(S.CIRCLE, C.RED, 0), Part.make(S.SQUARE, C.RED, 0), Part.make(S.SQUARE, C.BLUE, 0)])
+	G.well_pts = 0.0
+	_forge()
+	_check("well: a sale with piggy, toolbox and basil = 4 gains", is_equal_approx(G.well_pts, 4 * Cfg.WISHING_WELL_POINTS))
+	G.bench[0] = null
+	G.well_pts = 0.0
+	_forge()
+	_check("well: toolbox with an empty bench doesn't count", is_equal_approx(G.well_pts, 3 * Cfg.WISHING_WELL_POINTS))
+	_check("well: its text", Cfg.relic_text(&"wishing_well").contains("+0.01%"))
 	# Sales: Piggy Bank, Toolbox, Basil.
 	G.new_run(32)
 	G.gain_relic(&"coin_magnet")
