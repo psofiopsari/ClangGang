@@ -2159,3 +2159,8 @@ func _snowball_reset() -> void:
 	snow_pts = 0.0
 	relic_fired.emit(&"snowball", "", "Reset")
 	_queue_odds()
+
+
+## Forges until Metronome triggers (10 down to 1).
+func metronome_left() -> int:
+	return Cfg.METRONOME_EVERY - forges % Cfg.METRONOME_EVERY

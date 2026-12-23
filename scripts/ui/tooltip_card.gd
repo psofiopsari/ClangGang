@@ -181,7 +181,7 @@ static func counter_line(id: StringName) -> String:
 		return ""
 	match id:
 		&"metronome":
-			var left := Cfg.METRONOME_EVERY - Game.forges % Cfg.METRONOME_EVERY
+			var left := Game.metronome_left()
 			return "Next trigger in %d forge%s" % [left, "" if left == 1 else "s"]
 		&"growing_anvil":
 			return "Now: +%d gold on sell" % Game.growing_bonus

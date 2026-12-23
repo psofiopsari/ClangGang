@@ -87,20 +87,12 @@ func _draw() -> void:
 		var w := font.get_string_size(ini, HORIZONTAL_ALIGNMENT_LEFT, -1, Ui.fs(fs)).x
 		draw_string(font, Vector2((size.x - w) * 0.5, size.y * 0.5 + fs * 0.35), ini, HORIZONTAL_ALIGNMENT_LEFT, -1, Ui.fs(fs), Color.WHITE)
 	if not shop_preview:
-		# Only the count of a stacked relic (Handoff 2: running numbers live in the tooltip).
-		var badge := ""
+		# Bottom right: the count of a stacked relic. Bottom left, green: Metronome's countdown
+		# (user, 2026-12-23). Other running numbers live in the tooltip (Handoff 2).
 		if Game.relic_count(id) > 1:
-			badge = "x%d" % Game.relic_count(id)
-		if badge != "":
-			# (user, 2026-12-16) smaller, no box: Monogram at 2x (32 px, the nearest crisp size to
-			# half), with a 1 art-px outline (2 screen px, 8 directions) in the anvil's background
-			# colour, all on whole pixels.
-			var bfs := 32
-			var bw := font.get_string_size(badge, HORIZONTAL_ALIGNMENT_LEFT, -1, bfs).x
-			var at := Vector2(roundf(size.x - bw - 2), roundf(size.y - 2))
-			for d in [Vector2(-2, -2), Vector2(0, -2), Vector2(2, -2), Vector2(-2, 0), Vector2(2, 0), Vector2(-2, 2), Vector2(0, 2), Vector2(2, 2)]:
-				draw_string(font, at + d, badge, HORIZONTAL_ALIGNMENT_LEFT, -1, bfs, BADGE_RING)
-			draw_string(font, at, badge, HORIZONTAL_ALIGNMENT_LEFT, -1, bfs, Cfg.GOLD)
+			_badge("x%d" % Game.relic_count(id), true, Cfg.GOLD)
+		if id == &"metronome":
+			_badge(str(Game.metronome_left()), false, Cfg.GOOD)
 		if _is_active():
 			if Game.wild_card_used:
 				# Used this stage: a dark cover until the next stage.
@@ -112,6 +104,17 @@ func _draw() -> void:
 			elif Game.wild_card_armed:
 				var pulse := 0.5 + 0.5 * sin(Time.get_ticks_msec() / 1000.0 * 8.0)
 				PartDraw._frame(self, r.grow(3), Color(Cfg.GOLD, 0.5 + 0.5 * pulse), 3)
+
+
+## A small number in a bottom corner. (user, 2026-12-16) no box: Monogram at 2x (32 px), with a
+## 1 art-px outline (2 screen px, 8 directions) in the anvil's background colour, whole pixels.
+func _badge(text: String, right: bool, col: Color) -> void:
+	var font := get_theme_default_font()
+	var w := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 32).x
+	var at := Vector2(roundf(size.x - w - 2) if right else 2.0, roundf(size.y - 2))
+	for d in [Vector2(-2, -2), Vector2(0, -2), Vector2(2, -2), Vector2(-2, 0), Vector2(2, 0), Vector2(-2, 2), Vector2(0, 2), Vector2(2, 2)]:
+		draw_string(font, at + d, text, HORIZONTAL_ALIGNMENT_LEFT, -1, 32, BADGE_RING)
+	draw_string(font, at, text, HORIZONTAL_ALIGNMENT_LEFT, -1, 32, col)
 
 
 func _make_custom_tooltip(_for_text: String) -> Object:

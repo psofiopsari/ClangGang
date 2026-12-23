@@ -137,11 +137,28 @@ func _potion_target_glow() -> bool:
 	return d is Dictionary and d.get("potion", false) and Game.potion_can_target(int(d.i), index)
 
 
+# --- Blink (user, 2026-12-23): anvil and bench parts close their eyes for a moment, each at
+# its own random times, now and then twice in a row. ---
+const BLINK_SHUT := 0.13
+const BLINK_WAIT := Vector2(4.0, 30.0)   # seconds between blinks: 2 to 5 a minute, sometimes more
+const BLINK_TWICE := 0.15               # chance of a second blink right after
+var _blink_t := randf_range(BLINK_WAIT.x, BLINK_WAIT.y)   # seconds to the next blink; below 0: eyes shut
+
+
+func _tick_blink(delta: float) -> void:
+	if role != "anvil" and role != "bench":
+		return
+	_blink_t -= delta
+	if _blink_t < -BLINK_SHUT:
+		_blink_t = 0.12 if randf() < BLINK_TWICE else randf_range(BLINK_WAIT.x, BLINK_WAIT.y)
+
+
 func shake() -> void:
 	_shake = 0.3
 
 
 func _process(delta: float) -> void:
+	_tick_blink(delta)
 	if _shake > 0.0:
 		_shake = maxf(0.0, _shake - delta)
 	if _pop_t < 10.0:
@@ -192,7 +209,7 @@ func _draw() -> void:
 	var ps := _pop_scale()
 	if _pop_t >= 0.0 and _pop_t < POP_GROW:
 		r.position.y -= roundf(8.0 * (1.0 - _pop_t / POP_GROW))
-	PartDraw.draw_part(self, r, p, false, ps)
+	PartDraw.draw_part(self, r, p, false, ps, _blink_t < 0.0)
 	if p != null and role == "anvil" and size.x >= CHANCE_MIN_SIZE and ps > 0.0:
 		_draw_chance(r, Odds.notable_chance(p, Game.mods_at(index)))
 	# A potion held over the totem: every part it can be used on glows.

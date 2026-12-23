@@ -9,8 +9,8 @@ static func time() -> float:
 
 
 ## The whole part inside `rect` (a square tile). `part` may be null (an empty tile).
-static func draw_part(ci: CanvasItem, rect: Rect2, part: Part, dim := false, pop := 1.0) -> void:
-	if part != null and _draw_part_art(ci, rect, part, dim, pop):
+static func draw_part(ci: CanvasItem, rect: Rect2, part: Part, dim := false, pop := 1.0, blink := false) -> void:
+	if part != null and _draw_part_art(ci, rect, part, dim, pop, blink):
 		return
 	# Tile: dark, a touch lighter at the top.
 	ci.draw_rect(rect, Color("191820"))
@@ -33,7 +33,7 @@ static func draw_part(ci: CanvasItem, rect: Rect2, part: Part, dim := false, pop
 
 ## The user's pixel art (ShapeArt): no tile, no frame, the rarity is a glow of rings.
 ## False when the art is missing or the tile is too small, so the code shapes draw instead.
-static func _draw_part_art(ci: CanvasItem, rect: Rect2, part: Part, dim: bool, pop: float) -> bool:
+static func _draw_part_art(ci: CanvasItem, rect: Rect2, part: Part, dim: bool, pop: float, blink := false) -> bool:
 	var s := rect.size.x
 	var c := rect.get_center()
 	var seed_ := int(part.get_instance_id() % 997)
@@ -49,7 +49,7 @@ static func _draw_part_art(ci: CanvasItem, rect: Rect2, part: Part, dim: bool, p
 		if pk.is_empty() or not ShapeArt.has_art(part.shape, pk[0]):
 			return false
 		if pop > 0.0:
-			ShapeArt.draw(ci, part.shape, part.color, part.rarity, c, pk[0], pk[1], seed_)
+			ShapeArt.draw(ci, part.shape, part.color, part.rarity, c, pk[0], pk[1], seed_, blink)
 	if dim:
 		ci.draw_rect(rect, Color(0, 0, 0, 0.55))
 	return true

@@ -2,6 +2,7 @@ class_name ShapeArt
 extends RefCounted
 ## The user's pixel art for the part shapes, drawn crisp at whole-number scales.
 ##   32 px set (art/shapes/<shape>.png)        anvil and shop at 3x, bench at 2x
+##   blink (art/shapes/<shape>_blink.png)   the same with the eyes closed (single 32 px parts)
 ##   16 px set (art/shapes/<shape>_small.png)  pyramid (shelf) and Hall at 2x
 ## Colours are made from the red art: only red pixels are recoloured, by brightness,
 ## so the black outline and the dark faces stay as drawn. Rainbow parts get fading
@@ -137,14 +138,27 @@ static func _rainbow(src: Image, offset: int) -> Image:
 	return out
 
 
+## The shape with its eyes closed (the user's art, 2026-12-23), or null: the wild shape has none.
+static func _shut(shape: int) -> Image:
+	if shape < 0 or shape >= NAMES.size():
+		return null
+	var key: String = NAMES[shape] + "_blink"
+	if not _src.has(key):
+		_src[key] = _load_image("res://art/shapes/%s.png" % key)
+	return _src[key]
+
+
 ## The coloured texture of a shape (cached per frame and colour).
-static func texture(shape: int, color: int, small: bool, t: float) -> Dictionary:
+static func texture(shape: int, color: int, small: bool, t: float, blink := false) -> Dictionary:
 	var fr := frame_image(shape, small, t)
 	var img: Image = fr.img
 	if img == null:
 		return {}
 	var key: String = fr.key
-	var tkey := "%s|%d" % [key, color]
+	var shut := _shut(shape) if blink and not small else null
+	if shut != null:
+		img = shut
+	var tkey := "%s%s|%d" % [key, "_blink" if shut != null else "", color]
 	if color == Cfg.Col.RAINBOW:
 		var off := floori(t * STRIPE_SPEED) % (STRIPE_W * RAINBOW.size())
 		tkey += "|%d" % off
@@ -222,9 +236,9 @@ static func _hash(a: int, b: int, c: int) -> float:
 
 ## Draws a shape centred on `center`, `scale` screen px per art pixel, with its rarity glow.
 ## `seed_` keeps the sparkles and embers of different parts apart.
-static func draw(ci: CanvasItem, shape: int, color: int, rarity: int, center: Vector2, small: bool, scale: int, seed_ := 0) -> bool:
+static func draw(ci: CanvasItem, shape: int, color: int, rarity: int, center: Vector2, small: bool, scale: int, seed_ := 0, blink := false) -> bool:
 	var t := PartDraw.time()
-	var d := texture(shape, color, small, t)
+	var d := texture(shape, color, small, t, blink)
 	if d.is_empty():
 		return false
 	var img: Image = d.img
