@@ -27,6 +27,7 @@ const WAVE_PERIOD := 2.0
 const WAVE_LAG := 0.6
 const TITLE_SIZE := 128               # (user, 2026-12-19) twice the old 64
 const ANIM_SPEED := 0.85              # (user, 2026-12-20) the shapes play 15% slower (was 30%)
+const FASTER := {"circle": 1.25, "triangle": 1.25}   # (user, 2026-12-23) these two play 25% faster than the others
 const MENU_SKY := true                 # (user, 2026-12-20) the night sky behind the menu; false = purple + drifting shapes
 
 var label: Label
@@ -101,7 +102,7 @@ func _add_shape(id: String, x: int) -> void:
 	sp.scale = Vector2(SCALE, SCALE)
 	sp.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	sp.position = Vector2(x, FLOOR_Y - (rest_bottom + int(LIFT.get(id, 0))) * SCALE)   # bottoms line up on one floor
-	sp.speed_scale = ANIM_SPEED
+	sp.speed_scale = ANIM_SPEED * float(FASTER.get(id, 1.0))
 	add_child(sp)
 	sp.play("default")
 

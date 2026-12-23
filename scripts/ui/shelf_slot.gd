@@ -378,13 +378,13 @@ func _draw_dashes() -> void:
 		_text.draw_rect(Rect2(Vector2(x, _line_mid(line) - 4), DASH), Cfg.TEXT if line < _met_from else MET_GREY)
 
 
-## A grey line exactly through the middle of each met requirement's letters (not its dash).
+## A grey line exactly through the middle of each met requirement's small letters (not its dash).
 func _strike_met() -> void:
 	if _met_lines.is_empty():
 		return
 	var w := _letter_w()
 	for i in _met_lines.size():
-		_text.draw_rect(Rect2(w * 2, _line_mid(_met_from + i), roundf(w * (_met_lines[i].length() - 2)), 2), MET_GREY)
+		_text.draw_rect(Rect2(w * 2, _line_mid(_met_from + i) - 2, roundf(w * (_met_lines[i].length() - 2)), 2), MET_GREY)
 
 
 ## A slot potion (Wish, Mulligan) is being dragged and could be used on this slot.
