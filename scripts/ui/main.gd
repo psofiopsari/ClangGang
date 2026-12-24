@@ -132,6 +132,8 @@ func _ready() -> void:
 		shop.reopen()
 	if Game.colour_lock < 0 and Game.has_relic(&"colour_lock"):
 		_colour_lock.ask()
+	if Profiles.first_day():
+		_help.open()
 
 
 # --- Helpers ---------------------------------------------------------------

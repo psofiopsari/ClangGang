@@ -7,6 +7,7 @@ extends RefCounted
 const COUNT := 3
 const NAME_MAX := 12
 const RUN := "run.dat"
+const SEEN := "seen.json"         # what this profile has been shown once
 const OLD_FILES := ["forge_hall.json", "forge_album.json", "forge_kids.json", "forge_runs.json"]
 
 static var root := "user://"        # tests use a folder of their own
@@ -85,6 +86,18 @@ static func erase(i: int) -> void:
 	if i == current:
 		Hall.reset()
 		_game().start_saving()
+
+
+## True once per profile: the first time it plays, for the Help window (user, 2026-12-24).
+## Not for a profile that has played already, and never in tests and tools.
+static func first_day() -> bool:
+	if current == 0 or FileAccess.file_exists(path(SEEN)):
+		return false
+	var played: bool = _game().forges > 0
+	for f in _files(current):
+		played = played or not f.begins_with(RUN)
+	write(path(SEEN), {"help": true})
+	return not played
 
 
 ## What the profile screen shows: {name, found, wins, stage, forges (0 = no run), rarest}.
