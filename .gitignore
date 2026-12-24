@@ -3,3 +3,6 @@
 .sfx_preview/
 
 tools/robot_pool.log
+
+# raw runs of the robot playtester (kept on this PC, made again by tools/run_sim.gd)
+tools/sim/runs/*.jsonl
