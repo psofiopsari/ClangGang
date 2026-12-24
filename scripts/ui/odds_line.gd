@@ -48,6 +48,9 @@ func _refresh() -> void:
 		return
 	var p := Game.totem_odds()
 	_odds_text = Game.one_in(p)
+	if Game.anvil.any(func(q: Part) -> bool: return q != null and q.lost > 0):
+		text = "One in ???"
+		return
 	text = "One in %s" % Game.one_in(p) if 1.0 / p >= 1.5 else "An everyday totem"
 
 

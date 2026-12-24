@@ -649,6 +649,9 @@ const VOLUME_DEFAULT := 3
 # --- Hall of Fame -----------------------------------------------------
 # A straight forge rarer than this (combined odds now in effect) is a fluke: celebrate it
 # and offer Save to Hall of Fame. Bigger tiers, bigger party (placeholders).
+# The three lost kids (user, 2026-12-24): the chance per rolled part of each. Nothing changes
+# these, and the game never shows them.
+const LOST_KIDS: Array[float] = [1.0 / 100000.0, 1.0 / 500000.0, 1.0 / 1000000.0]
 const HALL_ODDS := 1.0 / 100000.0
 const HALL_FIREWORKS := 1.0 / 10000000.0     # 1 in 10 million: fireworks
 const HALL_BANNER := 1.0 / 1000000000.0      # 1 in a billion: full-screen flash, banner, fanfare

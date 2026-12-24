@@ -37,6 +37,14 @@ static func _draw_part_art(ci: CanvasItem, rect: Rect2, part: Part, dim: bool, p
 	var s := rect.size.x
 	var c := rect.get_center()
 	var seed_ := int(part.get_instance_id() % 997)
+	if part.lost > 0:
+		# A lost kid: always the 32 px art, 1:1 where the others use their small art (user, 2026-12-24).
+		var pk := ShapeArt.pick(s)
+		if pop > 0.0 and not pk.is_empty():
+			ShapeArt.draw(ci, ShapeArt.LOST + part.lost, Cfg.Col.RED, part.rarity, c, false, 1 if pk[0] else pk[1], seed_)
+		if dim:
+			ci.draw_rect(rect, Color(0, 0, 0, 0.55))
+		return true
 	if part.is_double():
 		if s < 40.0 or not ShapeArt.has_art(part.shape, true) or not ShapeArt.has_art(part.shape2, true):
 			return false

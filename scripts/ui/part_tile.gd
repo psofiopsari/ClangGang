@@ -226,7 +226,7 @@ var chance_right := -1.0   # anvil: the x (in the tile) the chance ends at, line
 func _draw_chance(r: Rect2, chance: float) -> void:
 	# Below the shape art (to its right on the anvil), so the number never covers the part.
 	var font := get_theme_default_font()
-	var t := Odds.pct(chance)
+	var t := "???" if part().lost > 0 else Odds.pct(chance)
 	var fs := Ui.fs(16)
 	var w := font.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
 	var art_h := r.size.y * 0.75

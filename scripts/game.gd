@@ -544,6 +544,9 @@ func forge(forced: Array = []) -> bool:
 			q.shape2 = Chances.pick(rng_relic, m.shape)
 			q.color2 = Chances.pick(rng_relic, m.color)
 			q.yolk = true
+	if forced.is_empty():
+		for p: Part in anvil:
+			_roll_lost(p)
 	for i in anvil.size():
 		var q: Part = anvil[i]
 		if q != null and q.gilded:
@@ -602,10 +605,32 @@ static func same_colour(w: Array) -> bool:
 	return false
 
 
+# --- The three lost kids (user, 2026-12-24) ---
+# A secret roll for every part a forge or strike makes, on its own random numbers (the
+# global ones, never the run's): no relic, potion or run number changes it.
+func _roll_lost(p: Part) -> void:
+	if p == null or not save_records or not Hall.enabled:   # not in tests and robots
+		return
+	var k := lost_for(randf())
+	if k == 0:
+		return
+	p.lose(k)
+	Hall.find_kid(k)
+
+
+## Which kid (1-3) a roll of 0..1 gives, 0 = none.
+static func lost_for(x: float) -> int:
+	for i in Cfg.LOST_KIDS.size():
+		if x < Cfg.LOST_KIDS[i]:
+			return i + 1
+		x -= Cfg.LOST_KIDS[i]
+	return 0
+
+
 ## The halls: a straight forge can be a fluke (rarer than Cfg.HALL_ODDS with the odds in
 ## effect for this roll) and can fill album entries. Trophies only: nothing changes in play.
 func _hall_check() -> void:
-	if not is_straight():
+	if not is_straight() or anvil.any(func(p: Part) -> bool: return p.lost > 0):
 		return
 	var odds := totem_odds()
 	if odds < Cfg.HALL_ODDS:
@@ -712,7 +737,7 @@ func strike(pos: int) -> bool:
 	m.mirror = 0.0
 	m.mid_floor = -1
 	var p := Roller.roll_part(rng_forge, m)
-	if has_relic(&"mould") and old != null:
+	if has_relic(&"mould") and old != null and old.lost == 0:
 		p.shape = old.shape
 		if p.is_double() and old.is_double():
 			p.shape2 = old.shape2
@@ -720,10 +745,11 @@ func strike(pos: int) -> bool:
 		if has_relic(&"anchor") and old.rarity > p.rarity:
 			relic_fired.emit(&"anchor", "anvil:%d" % pos, Cfg.RARITY_NAMES[old.rarity].capitalize())
 		p.rarity = maxi(p.rarity, old.rarity)
-	if has_relic(&"dye_lock") and old != null:
+	if has_relic(&"dye_lock") and old != null and old.lost == 0:
 		p.color = old.color
 		if p.is_double() and old.is_double():
 			p.color2 = old.color2
+	_roll_lost(p)
 	anvil[pos] = p
 	anvil_struck = true
 	# Colour Bleed: each other part may take the new part's colour (rainbow spreads too).
@@ -1662,6 +1688,8 @@ func potion_can_target(b: int, pos: int) -> bool:
 		return false
 	var p: Part = anvil[pos]
 	var above: Part = anvil[pos - 1] if pos > 0 else null
+	if p.lost > 0 and (d.has("shape") or d.has("color") or po.id in [&"echo", &"tint", &"double"]):
+		return false   # a lost kid never changes shape or colour
 	if d.has("shape"):
 		return p.shape != int(d.shape) or p.is_double() and p.shape2 != int(d.shape)
 	if d.has("color"):

@@ -7,11 +7,13 @@ extends RefCounted
 
 const FLUKES_PATH := "user://forge_hall.json"
 const ALBUM_PATH := "user://forge_album.json"
+const KIDS_PATH := "user://forge_kids.json"     # the lost kids found: "1".."3" -> the day
 const ALBUM_DATA := "res://data/album.json"
 static var enabled := true     # tests turn this off so they never touch your saves
 static var _data := {}
 static var _found := {}        # id -> {date, parts}; older saves: id -> date
 static var _flukes: Array = []
+static var _kids := {}
 static var _loaded := false
 
 const SHAPES := {"circle": 0, "square": 1, "triangle": 2, "star": 3, "wild": 4}
@@ -30,6 +32,10 @@ static func _load() -> void:
 		var a = JSON.parse_string(FileAccess.get_file_as_string(ALBUM_PATH))
 		if a is Dictionary:
 			_found = a
+	if FileAccess.file_exists(KIDS_PATH):
+		var k = JSON.parse_string(FileAccess.get_file_as_string(KIDS_PATH))
+		if k is Dictionary:
+			_kids = k
 	if FileAccess.file_exists(FLUKES_PATH):
 		var f = JSON.parse_string(FileAccess.get_file_as_string(FLUKES_PATH))
 		if f is Array:
@@ -40,6 +46,7 @@ static func _load() -> void:
 static func reset() -> void:
 	_found = {}
 	_flukes = []
+	_kids = {}
 	_loaded = false
 	_load()
 
@@ -104,7 +111,7 @@ static func unlocked(id: String) -> bool:
 ## Does a part fit one album spec? Exact: the wild shape only fits "wild", rainbow only
 ## "rainbow"; single parts only unless the spec says double.
 static func part_fits(p: Part, spec: Dictionary) -> bool:
-	if p == null:
+	if p == null or p.lost > 0:
 		return false
 	if p.is_double() != bool(spec.get("double", false)):
 		return false
@@ -180,6 +187,22 @@ static func spec_words(s: Dictionary) -> String:
 	var sh: String = s.get("shape", "any")
 	w.append("part" if sh == "any" else ("wild shape" if sh == "wild" else sh))
 	return " ".join(w)
+
+
+# --- The lost kids -----------------------------------------------------------
+
+## Kid `k` (1-3) turned up: remembered for good, with the day of the first time.
+static func find_kid(k: int) -> void:
+	_load()
+	if not _kids.has(str(k)):
+		_kids[str(k)] = Time.get_date_string_from_system()
+		_save(KIDS_PATH, _kids)
+
+
+## The day kid `k` was first found, "" = still lost.
+static func kid_date(k: int) -> String:
+	_load()
+	return _kids.get(str(k), "")
 
 
 # --- Flukes ----------------------------------------------------------------

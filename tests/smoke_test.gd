@@ -767,6 +767,16 @@ func _halls() -> void:
 	var S := Cfg.Shape
 	var C := Cfg.Col
 	Hall.reset()
+	# The three lost kids: their own secret roll, never in a test or robot run by itself.
+	_check("lost kids: 1 in 100,000 / 500,000 / 1,000,000", G.lost_for(0.0) == 1 and G.lost_for(0.0000099) == 1 and G.lost_for(0.000011) == 2 and G.lost_for(0.0000125) == 3 and G.lost_for(0.0000131) == 0 and G.lost_for(0.5) == 0)
+	var kid := Part.make(S.CIRCLE, C.RED, 2, S.SQUARE, C.BLUE)
+	kid.lose(2)
+	kid.shape = S.CIRCLE
+	kid.color = C.RED
+	kid.shape2 = S.STAR
+	_check("a lost kid counts as every shape and colour, and nothing changes that", kid.copy().lost == 2 and not kid.is_double() and kid.shape_count(S.CIRCLE) == 1 and kid.shape_count(S.TRIANGLE) == 1 and kid.color_count(C.BLUE) == 1 and kid.rarity == 2)
+	Hall.find_kid(2)
+	_check("a found kid is remembered", Hall.kid_date(2) != "" and Hall.kid_date(1) == "")
 	G.new_run(40)
 	var found: Array = []
 	G.album_found.connect(func(list: Array) -> void: found.append_array(list))

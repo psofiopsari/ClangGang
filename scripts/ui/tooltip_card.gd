@@ -126,6 +126,10 @@ static func color_of(c: int) -> Color:
 
 
 static func part_spec(p: Part, controls: Array = []) -> Dictionary:
+	if p.lost > 0:
+		return {"title": p.title(), "color": Cfg.TEXT, "tag": "???", "tag_color": SUB,
+			"sections": [[{"text": "Counts as every shape and every colour."}],
+				[{"row": ["Sell value", "%d gold" % Game.part_sell_value(p), Cfg.GOLD]}]], "controls": controls}
 	var m: Dictionary = Game.mods()
 	var rc := Cfg.RARITY_COLORS[p.rarity] if p.rarity > 0 else Color("b8b8c4")
 	var title: String

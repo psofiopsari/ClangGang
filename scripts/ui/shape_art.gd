@@ -69,6 +69,17 @@ static func source(shape: int, small: bool) -> Image:
 	return _src[key]
 
 
+## The three lost kids (the user's art, 32x32 at every size): drawn as shape LOST + 1..3.
+const LOST := 100
+
+
+static func _lost_image(k: int) -> Image:
+	var key := "lost_%d" % k
+	if not _src.has(key):
+		_src[key] = _load_image("res://art/shapes/%s.png" % key)
+	return _src[key]
+
+
 static func _wild_frames() -> Array[Image]:
 	if _wild.is_empty():
 		var strip := _load_image(WILD_STRIP)
@@ -91,6 +102,8 @@ static func pick(px: float) -> Array:
 
 
 static func has_art(shape: int, small: bool) -> bool:
+	if shape >= LOST:
+		return _lost_image(shape - LOST) != null
 	if shape == Cfg.Shape.WILD:
 		return (small and source(Cfg.Shape.CIRCLE, true) != null) or (not small and not _wild_frames().is_empty())
 	return source(shape, small) != null
@@ -98,6 +111,8 @@ static func has_art(shape: int, small: bool) -> bool:
 
 ## The base (red) image of `shape` right now: the wild shape animates.
 static func frame_image(shape: int, small: bool, t: float) -> Dictionary:
+	if shape >= LOST:
+		return {"img": _lost_image(shape - LOST), "key": "lost_%d" % (shape - LOST)}
 	if shape == Cfg.Shape.WILD:
 		if small:
 			var i := floori(t / WILD_SMALL_HOLD) % NAMES.size()

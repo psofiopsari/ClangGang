@@ -2,11 +2,26 @@ class_name Part
 extends RefCounted
 ## One part of a totem: a shape with a colour and a rarity, optionally a second shape (a double).
 
-var shape: int = Cfg.Shape.CIRCLE
-var color: int = Cfg.Col.RED
+var shape: int = Cfg.Shape.CIRCLE:
+	set(v):
+		if lost == 0:
+			shape = v
+var color: int = Cfg.Col.RED:
+	set(v):
+		if lost == 0:
+			color = v
 var rarity: int = Cfg.Rarity.COMMON
-var shape2: int = -1
-var color2: int = -1
+var shape2: int = -1:
+	set(v):
+		if lost == 0:
+			shape2 = v
+var color2: int = -1:
+	set(v):
+		if lost == 0:
+			color2 = v
+## One of the three lost kids (1-3; 0 = an ordinary part). Set by lose(): it counts as every
+## shape and colour, and nothing can change its shape or colour after that.
+var lost := 0
 var from_shop := false
 var benched := false     # it has been on the bench (no longer Pristine)
 var dosed := false       # a potion was used on its totem (no longer Pristine)
@@ -34,6 +49,16 @@ static func make(s: int, c: int, r: int, s2: int = -1, c2: int = -1) -> Part:
 	p.shape2 = s2
 	p.color2 = c2 if s2 >= 0 else -1
 	return p
+
+
+## Turns this part into lost kid `k` (user, 2026-12-24: an easter egg).
+func lose(k: int) -> void:
+	shape = Cfg.Shape.WILD
+	color = Cfg.Col.RAINBOW
+	shape2 = -1
+	color2 = -1
+	yolk = false
+	lost = k
 
 
 func is_double() -> bool:
@@ -145,6 +170,7 @@ func copy() -> Part:
 	p.benched = benched
 	p.dosed = dosed
 	p.washed = washed
+	p.lost = lost
 	return p
 
 
@@ -156,6 +182,8 @@ func shape_text(i: int = 0) -> String:
 
 ## Short trait text, e.g. "Rare red circle" or "Epic double: blue square + rainbow star".
 func title() -> String:
+	if lost > 0:
+		return "A lost kid"
 	var r := Cfg.RARITY_NAMES[rarity].capitalize()
 	if is_double():
 		return "%s double: %s + %s" % [r, shape_text(0), shape_text(1)]
