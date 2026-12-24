@@ -10,6 +10,7 @@ const FS := 32
 const LINE := 32
 const LUCK := ["Bad luck? Move them around, save one on the bench,", "drink something, buy something weird. There's always a way."]
 const KEYS := "Space forge    H hall of fame    M mute    F11 fullscreen"
+const ARROW := preload("res://art/ui/help_arrow.png")   # the user's, 15x8
 
 var _pics: Control
 
@@ -62,9 +63,9 @@ func _win(i: int) -> Rect2:
 
 
 static func captions() -> Array:
-	return [["Hit forge.", "Get three shapes."],
+	return [["Strike forge.", "Get three shapes."],
 		["Fits a slot? Drop it in.", "Fill the pyramid before", "your forges run out."],
-		["Hate one of them?", "Hit it again.", "The first %d are free." % Cfg.FREE_CHARGES]]
+		["Hate one of them?", "Strike it again.", "The first %d are free." % Cfg.FREE_CHARGES]]
 
 
 func _draw_pics() -> void:
@@ -101,9 +102,9 @@ func _draw_slot(w: Rect2, parts: Array) -> void:
 	_pics.draw_texture_rect(glow, Rect2(at - Vector2(12, 12), glow.get_size() * Ui.ART_SCALE), false, Color(1, 1, 1, 0.55))
 	var box := Ui.art(ShelfSlot.BOX_ART + "_green")
 	_pics.draw_texture_rect(box, Rect2(at, box.get_size() * Ui.ART_SCALE), false)
-	# The dash sits halfway between the border and the first letter, as on a real slot.
-	_pics.draw_rect(Rect2(at + Vector2(10, 68), ShelfSlot.DASH), Cfg.TEXT)
-	_pics.draw_string(font, at + Vector2(24, 76), "2 circles", HORIZONTAL_ALIGNMENT_LEFT, -1, FS, Cfg.TEXT)
+	# The dash and the first letter exactly where a real slot has them (measured).
+	_pics.draw_rect(Rect2(at + Vector2(15, 68), ShelfSlot.DASH), Cfg.TEXT)
+	_pics.draw_string(font, at + Vector2(30, 76), "2 circles", HORIZONTAL_ALIGNMENT_LEFT, -1, FS, Cfg.TEXT)
 	var pane := ShelfSlot.WINDOW
 	PartDraw.draw_totem(_pics, Rect2(at.x + pane.get_center().x - 22, at.y + pane.position.y + 3, 44, 132), parts)
 
@@ -113,8 +114,8 @@ func _draw_strike(w: Rect2, before: Part) -> void:
 	var y := 180.0
 	PartDraw.draw_part(_pics, Rect2(w.position + Vector2(54, y), Vector2(96, 96)), before)
 	PartDraw.draw_part(_pics, Rect2(w.position + Vector2(240, y), Vector2(96, 96)), Part.make(Cfg.Shape.STAR, Cfg.Col.BLUE, 2))
-	for r: Rect2 in [Rect2(174, y + 45, 27, 6), Rect2(195, y + 39, 6, 18), Rect2(201, y + 42, 6, 12), Rect2(207, y + 45, 6, 6)]:
-		_pics.draw_rect(Rect2(r.position + w.position, r.size), Cfg.TEXT)
+	# The arrow sits halfway between the two shapes.
+	_pics.draw_texture_rect(ARROW, Rect2(w.position + Vector2(171, y + 36), ARROW.get_size() * Ui.ART_SCALE), false)
 	_draw_hammer("flat", w.position + Vector2(243, y - 30))
 
 
