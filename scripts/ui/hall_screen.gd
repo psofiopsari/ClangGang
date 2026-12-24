@@ -175,6 +175,17 @@ func _build_album() -> void:
 		g.add_child(s)
 	for i in Hall.blanks():
 		g.add_child(HallSlot.new())
+	# The last row, centred: posters of the three lost kids.
+	for i in ALBUM_COLS:
+		var k := i - (ALBUM_COLS - Cfg.LOST_KIDS.size()) / 2 + 1
+		if k < 1 or k > Cfg.LOST_KIDS.size():
+			var gap := Control.new()
+			gap.mouse_filter = Control.MOUSE_FILTER_PASS
+			g.add_child(gap)
+			continue
+		var s := HallSlot.new()
+		s.show_kid(k)
+		g.add_child(s)
 	var st := _strip(p)
 	st.stats = [["%d / %d" % [Hall.found_count(), Hall.combos().size()], "FOUND"]]
 	st.boxes = PRIZE_BOXES

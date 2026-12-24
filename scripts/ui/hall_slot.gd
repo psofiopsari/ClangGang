@@ -1,7 +1,7 @@
 class_name HallSlot
 extends Control
 ## One box in the Hall of Fame, in the pyramid's slot art: a saved trophy, an album combo
-## (found: its totem; not yet: dark shapes) or empty.
+## (found: its totem; not yet: dark shapes), a lost kid's poster or empty.
 
 const SIZE := Vector2(204, 312)
 const DARK := Color("4a4762")       # an unfound shape
@@ -13,6 +13,7 @@ static var _frame: StyleBoxTexture
 
 var _trophy := {}
 var _combo := {}
+var _kid := 0                       # 1-3: a poster of that lost kid
 var _found := false
 var _parts: Array = []
 
@@ -39,6 +40,11 @@ func show_combo(c: Dictionary) -> void:
 	if _found:
 		_parts = Hall.found_totem(c)
 	tooltip_text = " "
+
+
+## A poster of lost kid `k`: a dark face, no explanation, until it turns up.
+func show_kid(k: int) -> void:
+	_kid = k
 
 
 func _process(_d: float) -> void:
@@ -87,6 +93,14 @@ func _draw() -> void:
 			Ui.text_px(self, x, (60 if lines.size() == 2 else 76) + i * 32, lines[i], 32, Cfg.GOLD if _found else Cfg.TEXT)
 		if _found:
 			Ui.text_px(self, x, 296, day(Hall.found_date(_combo.id)), 32, faint)
+	elif _kid > 0:
+		var date := Hall.kid_date(_kid)
+		Ui.text_px(self, x, 76, "FOUND" if date != "" else "MISSING", 32, Cfg.GOLD if date != "" else Cfg.TEXT)
+		Ui.text_px(self, x, 296, day(date), 32, faint)
+		var fr := ShapeArt.frame_image(ShapeArt.LOST + _kid, false, 0.0)
+		var t: Texture2D = ShapeArt.texture(ShapeArt.LOST + _kid, Cfg.Col.RED, false, 0.0).tex if date != "" else _dark_texture(fr)
+		draw_texture_rect(t, Rect2((win.get_center() - t.get_size() * 1.5).round(), t.get_size() * 3.0), false)
+		return
 	else:
 		Ui.text_px(self, x, 76, "Empty", 32, faint)
 		return
@@ -106,6 +120,11 @@ func _draw_dark(spec: Dictionary, c: Vector2) -> void:
 	var fr := ShapeArt.frame_image(shape, true, PartDraw.time())
 	if fr.img == null:
 		return
+	var t := _dark_texture(fr)
+	draw_texture_rect(t, Rect2((c - t.get_size()).round(), t.get_size() * 2.0), false)
+
+
+static func _dark_texture(fr: Dictionary) -> Texture2D:
 	if not _dark.has(fr.key):
 		var im := (fr.img as Image).duplicate() as Image
 		for y in im.get_height():
@@ -113,8 +132,7 @@ func _draw_dark(spec: Dictionary, c: Vector2) -> void:
 				if im.get_pixel(px, y).a > 0.1:
 					im.set_pixel(px, y, DARK)
 		_dark[fr.key] = ImageTexture.create_from_image(im)
-	var t: Texture2D = _dark[fr.key]
-	draw_texture_rect(t, Rect2((c - t.get_size()).round(), t.get_size() * 2.0), false)
+	return _dark[fr.key]
 
 
 ## The slot art's window border alone, stretchable (for a bigger window).
