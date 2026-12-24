@@ -772,13 +772,18 @@ func _halls() -> void:
 	G.album_found.connect(func(list: Array) -> void: found.append_array(list))
 	var flukes: Array = []
 	G.fluke.connect(func(_w: Array, o: float) -> void: flukes.append(o))
-	_check("album data: %d combos" % Hall.combos().size(), Hall.combos().size() == 10)
+	_check("album data: %d combos" % Hall.combos().size(), Hall.combos().size() == 14 and Hall.blanks() == 6)
 	for c: Dictionary in Hall.combos():
 		print("    album %s: one in %s" % [c.name, G.one_in(Hall.combo_odds(c, G.mods()))])
-	_forge([Part.make(S.SQUARE, C.RED, 0), Part.make(S.SQUARE, C.RED, 1), Part.make(S.SQUARE, C.RED, 0)])
-	_check("a straight red tower fills the album", found.size() == 1 and found[0].id == "red_tower" and Hall.is_found("red_tower"))
-	_check("an album unlock opens at 1 found", Hall.unlocked("theme_ember") and not Hall.unlocked("anvil_gold"))
-	_forge([Part.make(S.SQUARE, C.RED, 0), Part.make(S.SQUARE, C.RED, 1), Part.make(S.SQUARE, C.RED, 0)])
+	_forge([Part.make(S.TRIANGLE, C.YELLOW, 0), Part.make(S.TRIANGLE, C.YELLOW, 1), Part.make(S.TRIANGLE, C.YELLOW, 0)])
+	_check("three yellow triangles fill Cheese", found.size() == 1 and found[0].id == "cheese" and Hall.is_found("cheese") and Hall.found_count() == 1)
+	_check("the album keeps the totem", Hall.found_totem(found[0]).size() == 3 and Hall.found_totem(found[0])[1].rarity == 1)
+	var by := {}
+	for c: Dictionary in Hall.combos():
+		by[c.id] = c
+	_check("epic means exactly epic", Hall.combo_fits([Part.make(S.STAR, C.RED, 3), Part.make(S.SQUARE, C.RED, 3), Part.make(S.CIRCLE, C.BLUE, 3)], by.royal_purple) and not Hall.combo_fits([Part.make(S.STAR, C.RED, 3), Part.make(S.SQUARE, C.RED, 4), Part.make(S.CIRCLE, C.BLUE, 3)], by.royal_purple))
+	_check("requirements as points", Hall.points(by.slime) == ["3 green wild shapes"] and Hall.points(by.cherry_on_top) == ["Top: mythic red circle", "Middle: common part", "Bottom: common part"])
+	_forge([Part.make(S.TRIANGLE, C.YELLOW, 0), Part.make(S.TRIANGLE, C.YELLOW, 1), Part.make(S.TRIANGLE, C.YELLOW, 0)])
 	_check("only once", found.size() == 1)
 	_forge([Part.make(S.SQUARE, C.BLUE, 0), Part.make(S.SQUARE, C.BLUE, 1), Part.make(S.CIRCLE, C.BLUE, 0)])
 	G.charges = 3

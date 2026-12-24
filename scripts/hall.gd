@@ -10,7 +10,7 @@ const ALBUM_PATH := "user://forge_album.json"
 const ALBUM_DATA := "res://data/album.json"
 static var enabled := true     # tests turn this off so they never touch your saves
 static var _data := {}
-static var _found := {}        # id -> date
+static var _found := {}        # id -> {date, parts}; older saves: id -> date
 static var _flukes: Array = []
 static var _loaded := false
 
@@ -56,14 +56,41 @@ static func unlocks() -> Array:
 	return _data.unlocks
 
 
+## How many of today's combos are found (finds of combos no longer in the album don't count).
 static func found_count() -> int:
+	return combos().filter(func(c: Dictionary) -> bool: return is_found(c.id)).size()
+
+
+## The empty boxes after the combos.
+static func blanks() -> int:
 	_load()
-	return _found.size()
+	return int(_data.get("blank", 0))
 
 
 static func is_found(id: String) -> bool:
 	_load()
 	return _found.has(id)
+
+
+## The day a combo was found ("2026-12-24").
+static func found_date(id: String) -> String:
+	var f: Variant = _found.get(id, "")
+	return f.date if f is Dictionary else str(f)
+
+
+## The totem that filled a combo. Older saves kept only the day: then a saved trophy that
+## fits, else the plainest totem that would.
+static func found_totem(combo: Dictionary) -> Array:
+	_load()
+	var f: Variant = _found.get(combo.id)
+	if f is Dictionary:
+		return f.parts.map(func(d: Dictionary) -> Part: return part_from_dict(d))
+	for t: Dictionary in _flukes:
+		var w: Array = t.parts.map(func(d: Dictionary) -> Part: return part_from_dict(d))
+		if combo_fits(w, combo):
+			return w
+	return combo.parts.map(func(s: Dictionary) -> Part:
+		return Part.make(int(SHAPES.get(s.get("shape", "any"), 0)), int(COLORS.get(s.get("color", "any"), 0)), RARITIES[s.get("rarity", s.get("min", "common"))]))
 
 
 static func unlocked(id: String) -> bool:
@@ -87,6 +114,8 @@ static func part_fits(p: Part, spec: Dictionary) -> bool:
 	var c: String = spec.get("color", "any")
 	if c != "any" and p.color != COLORS[c]:
 		return false
+	if spec.has("rarity"):
+		return p.rarity == RARITIES[spec.rarity]
 	return p.rarity >= RARITIES[spec.get("min", "common")]
 
 
@@ -105,7 +134,7 @@ static func fill(w: Array) -> Array:
 	var out: Array = []
 	for c: Dictionary in combos():
 		if not _found.has(c.id) and combo_fits(w, c):
-			_found[c.id] = Time.get_date_string_from_system()
+			_found[c.id] = {"date": Time.get_date_string_from_system(), "parts": w.map(func(p: Part) -> Dictionary: return part_to_dict(p))}
 			out.append(c)
 	if not out.is_empty():
 		_save(ALBUM_PATH, _found)
@@ -119,10 +148,38 @@ static func combo_odds(combo: Dictionary, m: Dictionary) -> float:
 		var sh := 1.0 if spec.get("shape", "any") == "any" else float(m.shape[SHAPES[spec.shape]])
 		var co := 1.0 if spec.get("color", "any") == "any" else float(m.color[COLORS[spec.color]])
 		var ra := 0.0
-		for r in range(RARITIES[spec.get("min", "common")], 6):
-			ra += float(m.rarity[r])
+		if spec.has("rarity"):
+			ra = float(m.rarity[RARITIES[spec.rarity]])
+		else:
+			for r in range(RARITIES[spec.get("min", "common")], 6):
+				ra += float(m.rarity[r])
 		x *= sh * co * ra * (m.double if spec.get("double", false) else 1.0 - m.double)
 	return x
+
+
+## A combo as short points: "3 epic parts", or one line per part ("Top: red circle").
+static func points(combo: Dictionary) -> Array[String]:
+	var ps: Array = combo.parts
+	if ps[0] == ps[1] and ps[1] == ps[2]:
+		return ["3 %ss" % spec_words(ps[0])]
+	var out: Array[String] = []
+	for i in 3:
+		out.append("%s: %s" % [["Top", "Middle", "Bottom"][i], spec_words(ps[i])])
+	return out
+
+
+## One part in words: "mythic red circle", "yellow wild shape", "any common part".
+static func spec_words(s: Dictionary) -> String:
+	var w: Array[String] = []
+	if s.has("rarity"):
+		w.append(s.rarity)
+	elif s.has("min"):
+		w.append("%s or better" % s.min)
+	if s.get("color", "any") != "any":
+		w.append(s.color)
+	var sh: String = s.get("shape", "any")
+	w.append("part" if sh == "any" else ("wild shape" if sh == "wild" else sh))
+	return " ".join(w)
 
 
 # --- Flukes ----------------------------------------------------------------
