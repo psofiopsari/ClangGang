@@ -148,6 +148,7 @@ func _run() -> void:
 	G.relic_stats = {}
 	_relics()
 	_new_content()
+	_profiles()
 	_halls()
 	_safety()
 	# Win
@@ -763,6 +764,123 @@ func _forge_limit() -> void:
 
 
 ## Handoff 2 step 6: the halls.
+# --- Profiles and the saved run ---
+
+const SAVE_ROOT := "user://test_saves/"
+
+## Plays `n` moves that only depend on the run itself.
+func _play(n: int) -> void:
+	for i in n:
+		G.cooldown_left = 0.0
+		if G.stage_done:
+			G.next_stage()
+		elif G.shop_is_open:
+			G.buy_part(0)
+			G.reroll_shop()
+			G.buy_potion(0)
+			G.buy_relic(1)
+			G.close_shop()
+		elif not G.fitting.is_empty() and i % 3 > 0:
+			G.place(G.fitting[0])
+			G.place(G.fitting[0] if not G.fitting.is_empty() else 0)
+		elif i % 4 == 3 and G.has_totem():
+			G.strike(i % 3)
+		else:
+			G.forge()
+
+
+func _snapshot() -> Dictionary:
+	var d := {}
+	for n in RunSave.names(G):
+		d[n] = RunSave.pack(G.get(n))
+	for s: Dictionary in d.shelf:
+		s.erase("odds")
+	d.erase("elapsed")
+	d.erase("cooldown_left")
+	d.erase("charge_progress")
+	return d
+
+
+func _profiles() -> void:
+	DirAccess.make_dir_recursive_absolute(SAVE_ROOT)
+	Profiles.root = SAVE_ROOT
+	Profiles.current = 1
+	for i in range(1, 4):
+		Profiles.erase(i)
+	Profiles.current = 0
+	Profiles.select(1)
+	Profiles.rename(1, "  A very long player name ")
+	_check("a profile's name is trimmed: %s" % Profiles.name_of(1), Profiles.name_of(1) == "A very long")
+	G.new_run(77)
+	G.gold += 5000
+	for id in [&"twin_yolk", &"double_down", &"wishbone", &"toaster", &"metronome", &"wishing_well"]:
+		if not Cfg.relic(id).is_empty():
+			G.gain_relic(id)
+	_play(40)
+	if G.shop_is_open:
+		G.close_shop()
+	G.bench[0] = Potion.make(Cfg.POTIONS[0].id)
+	var kid := Part.make(0, 0, 3)
+	kid.lose(3)
+	if G.bench.size() > 1:
+		G.bench[1] = kid
+	_check("a run is under way (%d forges, stage %d)" % [G.forges, G.stage], G.forges > 5 and not G.lost)
+	G.elapsed = 321.0
+	var before := _snapshot()
+	Profiles.select(2)
+	_check("another profile starts fresh", G.forges == 0 and G.gold == Cfg.START_GOLD and G.relics.is_empty() and not Profiles.exists(2))
+	_check("the first one's run is kept: stage %d, %d forges" % [Profiles.summary(1).stage, Profiles.summary(1).forges], Profiles.summary(1).forges == before.forges)
+	Profiles.select(1)
+	_check("the run comes back exactly", var_to_str(_snapshot()) == var_to_str(before) and G.elapsed == 321.0)
+	_check("bench potion and lost kid come back", G.bench[0] is Potion and (G.bench.size() < 2 or G.bench[1].lost == 3 and G.bench[1].rarity == 3))
+	# The same moves give the same run, continued or not.
+	_play(25)
+	var a := var_to_str(_snapshot())
+	RunSave.load_into(G, SAVE_ROOT + "nothing.dat")
+	G.save_progress()
+	var t0 := Time.get_ticks_usec()
+	G.save_progress()
+	print("    one save took %.1f ms" % ((Time.get_ticks_usec() - t0) / 1000.0))
+	G.forges = 0
+	G.new_run(77)
+	G.gold += 5000
+	_check("a new run removes the old one", _gone_after_save())
+	_check("going on after a load rolls the same as never leaving", a == _replay(before))
+	# Records and halls belong to the profile.
+	G.lost = true
+	G.save_progress()
+	_check("a lost run is not kept", not FileAccess.file_exists(Profiles.path(Profiles.RUN)))
+	var f := FileAccess.open(Profiles.path(Profiles.RUN), FileAccess.WRITE)
+	f.store_string("not a save at all, just some text")
+	f.close()
+	G.start_saving()
+	_check("a broken save starts a fresh run", G.forges == 0 and not G.lost and G.shelf.size() == 6)
+	Profiles.erase(1)
+	_check("an erased profile is gone", not Profiles.exists(1))
+	G.stop_saving()
+	Profiles.current = 0
+	Profiles.root = "user://"
+	Hall.reset()
+
+
+func _gone_after_save() -> bool:
+	G.save_progress()
+	return not FileAccess.file_exists(Profiles.path(Profiles.RUN))
+
+
+## Puts the snapshot back through a save file and plays the same 25 moves.
+func _replay(before: Dictionary) -> String:
+	var f := FileAccess.open(SAVE_ROOT + "again.dat", FileAccess.WRITE)
+	f.store_var({"version": RunSave.VERSION, "stage": 1, "forges": 1})
+	f.store_var(before)
+	f.close()
+	G.new_run(5)
+	RunSave.load_into(G, SAVE_ROOT + "again.dat")
+	G._set_part_rules()
+	_play(25)
+	return var_to_str(_snapshot())
+
+
 func _halls() -> void:
 	var S := Cfg.Shape
 	var C := Cfg.Col

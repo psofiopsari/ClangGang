@@ -123,6 +123,13 @@ func _ready() -> void:
 	Game.struck.connect(func(_p: int) -> void: _truth_check())
 	_rebuild_relics()
 	_on_changed()
+	# A run that goes on: whatever screen it was on when you left.
+	if Game.stage_done:
+		stage_ov.show_card(Game.stage, int(Game.stage_log[-1].bonus))
+	if Game.shop_is_open:
+		shop.reopen()
+	if Game.colour_lock < 0 and Game.has_relic(&"colour_lock"):
+		_colour_lock.ask()
 
 
 # --- Helpers ---------------------------------------------------------------

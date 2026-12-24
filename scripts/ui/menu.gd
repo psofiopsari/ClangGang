@@ -36,6 +36,10 @@ var label: Label
 func _ready() -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	size = SCREEN
+	ThemeDB.fallback_font = Ui.pixel_font()
+	Game.in_menu = true   # the run's clock waits
+	if not _by_script():
+		Profiles.begin()   # opens the last profile and its run
 	if MENU_SKY:
 		var sky := NightSky.new()
 		add_child(sky)
@@ -58,9 +62,46 @@ func _ready() -> void:
 	for s in SHAPES:
 		_add_shape(s[0], x0 + s[1] * SCALE)
 	_add_title()
+	_add_items()
+	_profiles = ProfileScreen.new()
+	_profiles.done.connect(func() -> void:
+		_add_items()
+		_show_menu(true))
+	add_child(_profiles)
+	if Profiles.current > 0 and Profiles.name_of(Profiles.current) == "":
+		_show_menu(false)
+		_profiles.ask_first()
+	Music.start("menu")
+
+
+var _profiles: ProfileScreen
+
+
+## Started by a test or tool script: never open the player's saves.
+func _by_script() -> bool:
+	return get_tree().get_script() != null and Profiles.root == "user://"
+
+
+## The title, shapes and words; hidden while the profile screen is up (the sky stays).
+func _show_menu(on: bool) -> void:
+	for c in get_children():
+		if c is AnimatedSprite2D or c is MenuTitle or c is TextFx:
+			c.visible = on
+	if not on:
+		for l: Label in _menu_items + _settings_items:
+			l.visible = false
+
+
+## The words under the shapes, written again when the profile changes.
+func _add_items() -> void:
+	for l: Label in _menu_items + _settings_items:
+		l.queue_free()
+	_menu_items = []
+	_settings_items = []
 	_add_start()
 	_add_settings()
-	Music.start("menu")
+	if _profiles != null:
+		move_child(_profiles, -1)
 
 
 func _add_title() -> void:
@@ -176,6 +217,15 @@ func _add_settings() -> void:
 			get_tree().change_scene_to_file(START_SCENE)))
 		y0 += 80.0
 	_menu_items.append(_text_button("Settings", y0, func() -> void: _show_settings(true)))
+	if Profiles.current > 0:
+		# Who is playing, small at the bottom: click to switch.
+		var who := _text_button(Profiles.name_of(Profiles.current), SCREEN.y - 76.0, func() -> void:
+			_show_menu(false)
+			_profiles.open())
+		who.add_theme_font_size_override("font_size", 32)
+		who.size = Vector2(400, 40)
+		who.position.x = (SCREEN.x - 400) / 2.0
+		_menu_items.append(who)
 	var y := FLOOR_Y + 30.0
 	var fx := _text_button("", y, func() -> void: pass)
 	var sp := _text_button("", y + 80, func() -> void: pass)
@@ -284,6 +334,8 @@ class Drift extends Node2D:
 ## Esc: out of the settings, else back into the run that is waiting.
 func _unhandled_key_input(e: InputEvent) -> void:
 	if not (e is InputEventKey and e.pressed and not e.echo and (e as InputEventKey).keycode == KEY_ESCAPE):
+		return
+	if _profiles != null and _profiles.back():
 		return
 	if not _settings_items.is_empty() and _settings_items[0].visible:
 		_show_settings(false)

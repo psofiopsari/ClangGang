@@ -119,6 +119,8 @@ func _ready() -> void:
 	struck.connect(func(pos: int) -> void:
 		if pos >= 0 and pos < anvil.size() and anvil[pos] != null and (anvil[pos] as Part).rarity == Cfg.Rarity.MYTHIC:
 			_snowball_reset())
+	changed.connect(func() -> void: _unsaved = true)
+	bench_changed.connect(func() -> void: _unsaved = true)
 	new_run()
 
 
@@ -185,6 +187,7 @@ func new_run(with_seed: int = -1) -> void:
 
 
 func _process(delta: float) -> void:
+	_tick_saving(delta)
 	# Cherries / Treasure Map follow the bench and your gold: recount the odds when they move.
 	var live := "%d|%d" % [roundi(cherries_pts() * 1000.0), roundi(treasure_pts() * 10000.0)]
 	if live != _live_odds:
@@ -1473,6 +1476,7 @@ func _wait_odds_task() -> void:
 
 
 func _exit_tree() -> void:
+	save_progress()
 	_wait_odds_task()
 
 
@@ -2073,9 +2077,67 @@ func buy_part(i: int) -> bool:
 	return true
 
 
+# --- The run in progress (user, 2026-12-24) ----------------------------------
+# Saved a moment after every change and when the game closes; gone when the run ends. Off until
+# a profile is opened from the start screen, so tests and tools never save.
+
+const SAVE_WAIT := 0.4       # seconds after a change
+const SAVE_CLOCK := 20.0     # and this often for the run's clock
+var _saving := false
+var _unsaved := false
+var _save_t := 0.0
+
+
+## Opens the profile's run (or a fresh one) and keeps it saved from now on.
+func start_saving() -> void:
+	new_run()
+	var file := Profiles.path(Profiles.RUN)
+	if RunSave.load_into(self, file):
+		_set_part_rules()
+		_queue_odds()
+	elif FileAccess.file_exists(file):
+		DirAccess.rename_absolute(file, file + ".old")   # one this version can't read: put aside
+		new_run()
+	_unsaved = false
+	_saving = true
+	changed.emit()
+	bench_changed.emit()
+
+
+## Saves the run and stops (the profile is about to change).
+func stop_saving() -> void:
+	save_progress()
+	_saving = false
+
+
+func save_progress() -> void:
+	if not _saving:
+		return
+	_unsaved = false
+	_save_t = 0.0
+	var file := Profiles.path(Profiles.RUN)
+	if forges > 0 and not is_won and not lost:
+		RunSave.save(self, file)
+	elif FileAccess.file_exists(file):
+		DirAccess.remove_absolute(file)
+
+
+func _tick_saving(delta: float) -> void:
+	if not _saving:
+		return
+	_save_t += delta
+	if _save_t >= (SAVE_WAIT if _unsaved else SAVE_CLOCK) and (_unsaved or timing and not in_menu):
+		save_progress()
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_CLOSE_REQUEST:
+		save_progress()
+
+
 # --- Run records (for the win screen, and leaderboards later) ----------------
 
-const RECORDS_PATH := "user://forge_runs.json"
+const RECORDS_PATH := "forge_runs.json"   # of the profile playing now
 const RECORDS_KEEP := 100
 var save_records := true    # tests turn this off so they never touch your records
 
@@ -2097,18 +2159,17 @@ func save_run() -> void:
 	runs.append(rec)
 	while runs.size() > RECORDS_KEEP:
 		runs.pop_front()
-	var f := FileAccess.open(RECORDS_PATH, FileAccess.WRITE) if save_records else null
-	if f != null:
-		f.store_string(JSON.stringify(runs, "\t"))
+	if save_records:
+		Profiles.write(Profiles.path(RECORDS_PATH), runs)
 	last_record = rec.duplicate()
 	last_record.best_before = best_before
 	last_record.new_best = best_before == 0 or forges < best_before
 
 
 func load_runs() -> Array:
-	if not FileAccess.file_exists(RECORDS_PATH):
+	if not FileAccess.file_exists(Profiles.path(RECORDS_PATH)):
 		return []
-	var data = JSON.parse_string(FileAccess.get_file_as_string(RECORDS_PATH))
+	var data = JSON.parse_string(FileAccess.get_file_as_string(Profiles.path(RECORDS_PATH)))
 	return data if data is Array else []
 
 

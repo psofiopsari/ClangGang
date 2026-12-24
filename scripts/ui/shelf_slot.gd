@@ -89,6 +89,7 @@ func _exit_tree() -> void:
 
 
 func _process(delta: float) -> void:
+	mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND if Game.slot_fits(index) else Control.CURSOR_ARROW
 	if _sky != null:
 		_sky.visible = Ui.art(BOX_ART) != null
 		_sky.color = Color.BLACK

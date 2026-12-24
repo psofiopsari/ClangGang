@@ -157,8 +157,19 @@ func shake() -> void:
 	_shake = 0.3
 
 
+## The pointing hand over a part you can strike, the open hand over what the bench holds.
+func _pick_cursor() -> void:
+	var c := Control.CURSOR_ARROW
+	if role == "anvil" and Game.has_totem() and not Game.is_won and not Game.shop_is_open:
+		c = Control.CURSOR_POINTING_HAND
+	elif role == "bench" and (part() != null or potion() != null):
+		c = Control.CURSOR_MOVE
+	mouse_default_cursor_shape = c
+
+
 func _process(delta: float) -> void:
 	_tick_blink(delta)
+	_pick_cursor()
 	if _shake > 0.0:
 		_shake = maxf(0.0, _shake - delta)
 	if _pop_t < 10.0:

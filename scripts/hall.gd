@@ -5,9 +5,10 @@ extends RefCounted
 ## ALBUM: fixed named totems from data/album.json, filled by a straight forge that
 ## matches one exactly. Unlocks are cosmetic.
 
-const FLUKES_PATH := "user://forge_hall.json"
-const ALBUM_PATH := "user://forge_album.json"
-const KIDS_PATH := "user://forge_kids.json"     # the lost kids found: "1".."3" -> the day
+# Files of the profile playing now (Profiles.path).
+const FLUKES_PATH := "forge_hall.json"
+const ALBUM_PATH := "forge_album.json"
+const KIDS_PATH := "forge_kids.json"     # the lost kids found: "1".."3" -> the day
 const ALBUM_DATA := "res://data/album.json"
 static var enabled := true     # tests turn this off so they never touch your saves
 static var _data := {}
@@ -28,16 +29,16 @@ static func _load() -> void:
 	_data = JSON.parse_string(FileAccess.get_file_as_string(ALBUM_DATA))
 	if not enabled:
 		return
-	if FileAccess.file_exists(ALBUM_PATH):
-		var a = JSON.parse_string(FileAccess.get_file_as_string(ALBUM_PATH))
+	if FileAccess.file_exists(Profiles.path(ALBUM_PATH)):
+		var a = JSON.parse_string(FileAccess.get_file_as_string(Profiles.path(ALBUM_PATH)))
 		if a is Dictionary:
 			_found = a
-	if FileAccess.file_exists(KIDS_PATH):
-		var k = JSON.parse_string(FileAccess.get_file_as_string(KIDS_PATH))
+	if FileAccess.file_exists(Profiles.path(KIDS_PATH)):
+		var k = JSON.parse_string(FileAccess.get_file_as_string(Profiles.path(KIDS_PATH)))
 		if k is Dictionary:
 			_kids = k
-	if FileAccess.file_exists(FLUKES_PATH):
-		var f = JSON.parse_string(FileAccess.get_file_as_string(FLUKES_PATH))
+	if FileAccess.file_exists(Profiles.path(FLUKES_PATH)):
+		var f = JSON.parse_string(FileAccess.get_file_as_string(Profiles.path(FLUKES_PATH)))
 		if f is Array:
 			_flukes = f
 
@@ -232,6 +233,4 @@ static func save_fluke(w: Array, odds: float, run_seed: int) -> void:
 static func _save(path: String, v: Variant) -> void:
 	if not enabled:
 		return
-	var f := FileAccess.open(path, FileAccess.WRITE)
-	if f != null:
-		f.store_string(JSON.stringify(v, "\t"))
+	Profiles.write(Profiles.path(path), v)

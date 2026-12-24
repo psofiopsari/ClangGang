@@ -20,7 +20,7 @@ const SHOP_ART := "shop_panel_384x284"
 const ICON_PX := 96             # 32 px art at 3x
 const NAME_PX := 32             # Monogram at 2x
 const LABEL_PX := 32            # section labels
-const TITLE_PX := 48            # "THE SHOP" (the wave's approved numbers are for 48)
+const TITLE_PX := 64            # "THE SHOP": the same size as your gold (user, 2026-12-24)
 const GOLD_PX := 64             # your gold: digits 28 px tall, the same as the 2x coin (user)
 const HINT_PX := 16
 # Shelf lines: the panel border's own two lines (user, 2026-12-18), 1 art px each.
@@ -146,7 +146,7 @@ func _rebuild() -> void:
 	title.mode = TextFx.Mode.WAVE
 	title.font_size = TITLE_PX
 	title.color = INK_GOLD
-	title.custom_minimum_size = Vector2(360, TITLE_PX + 16)
+	title.custom_minimum_size = Vector2(360, TITLE_PX)
 	head.add_child(title)
 	var sp := Control.new()
 	sp.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -173,7 +173,7 @@ func _rebuild() -> void:
 	_shelf(relics)
 	_gap(SECTION_GAP)
 	# Parts and potions share the second shelf.
-	_box.add_child(_lbl("PARTS AND POTIONS", LABEL_PX, INK_MUTED))
+	_box.add_child(_lbl("SHAPES AND POTIONS", LABEL_PX, INK_MUTED))
 	var wares: Array[Control] = []
 	for i in Game.shop_parts.size():
 		var t := ShopTile.new(&"part", i)
@@ -247,6 +247,11 @@ func _rebuild() -> void:
 			break
 	_refresh()
 	_centre.call_deferred()
+
+
+## A run that goes on with the shop open.
+func reopen() -> void:
+	_rebuild()
 
 
 var _paper: Texture2D

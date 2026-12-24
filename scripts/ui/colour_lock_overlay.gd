@@ -51,6 +51,10 @@ func _init() -> void:
 			_shown = false)
 
 
+func ask() -> void:
+	_shown = true
+
+
 func _process(_d: float) -> void:
 	# Wait until the stage card and the shop are out of the way.
 	visible = _shown and not Game.stage_done and not Game.shop_is_open and not Game.is_won and not Game.lost

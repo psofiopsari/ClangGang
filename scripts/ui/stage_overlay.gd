@@ -50,7 +50,7 @@ func _init() -> void:
 	Ui.chunky_button(b, Cfg.GOLD, Color("8a6414"), 12)
 	b.pressed.connect(func() -> void: Game.next_stage())
 	v.add_child(b)
-	Game.stage_cleared.connect(_on_cleared)
+	Game.stage_cleared.connect(show_card)
 	Game.changed.connect(func() -> void:
 		if not Game.stage_done:
 			visible = false)
@@ -61,7 +61,7 @@ func _centred(l: Label) -> Label:
 	return l
 
 
-func _on_cleared(stage: int, bonus: int) -> void:
+func show_card(stage: int, bonus: int) -> void:
 	_title.text = "Stage %d cleared!" % stage
 	var used := Game.stage_forges()
 	var left := maxi(0, Game.forge_limit() - used)
