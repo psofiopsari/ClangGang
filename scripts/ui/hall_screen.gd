@@ -225,7 +225,7 @@ class Hero extends Control:
 			_top.queue_redraw()
 
 	func _make_custom_tooltip(_t: String) -> Object:
-		return HallSlot.trophy_card(_trophy)
+		return HallSlot.trophy_card(_trophy) if not _trophy.is_empty() else null
 
 	func _draw() -> void:
 		draw_style_box(Ui.frame_style(0), Rect2(Vector2.ZERO, size))

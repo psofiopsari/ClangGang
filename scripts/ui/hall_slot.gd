@@ -59,7 +59,9 @@ static func day(date: String) -> String:
 
 
 func _make_custom_tooltip(_t: String) -> Object:
-	return trophy_card(_trophy) if not _trophy.is_empty() else combo_card(_combo)
+	if not _trophy.is_empty():
+		return trophy_card(_trophy)
+	return combo_card(_combo) if not _combo.is_empty() else null   # empty boxes and posters: none
 
 
 static func trophy_card(t: Dictionary) -> Control:

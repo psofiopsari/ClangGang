@@ -1,14 +1,17 @@
 extends Node
 ## The mouse cursors (user's art, 2026-12-24): the arrow, the pointing hand over anything you
 ## can click (a part you can strike too) and the open hand for picking up and dragging.
-## Autoload "Cursors". The art already has 3 px pixels, like the game; on a bigger screen it
-## grows by the same whole number as the picture does.
+## Autoload "Cursors". The files have 3 px pixels; they are shown with PIXEL px ones
+## (user: 3 felt huge). On a bigger screen they grow by the same whole number as the picture.
 
-# file, hotspot (px in the art), the cursor shapes it is used for
+const FILE_PIXEL := 3   # the size of one drawn pixel in the files
+const PIXEL := 2        # ... and on screen: 3 = as big as the game's own pixels, 1 = tiny
+
+# file, hotspot (in drawn pixels), the cursor shapes it is used for
 const ART := [
-	["res://art/ui/cursor_arrow.png", Vector2(1, 1), [Input.CURSOR_ARROW]],
-	["res://art/ui/cursor_hand.png", Vector2(19, 3), [Input.CURSOR_POINTING_HAND]],
-	["res://art/ui/cursor_grab.png", Vector2(25, 25), [Input.CURSOR_MOVE, Input.CURSOR_DRAG, Input.CURSOR_CAN_DROP, Input.CURSOR_FORBIDDEN]],
+	["res://art/ui/cursor_arrow.png", Vector2(0, 0), [Input.CURSOR_ARROW]],
+	["res://art/ui/cursor_hand.png", Vector2(6, 1), [Input.CURSOR_POINTING_HAND]],
+	["res://art/ui/cursor_grab.png", Vector2(8, 8), [Input.CURSOR_MOVE, Input.CURSOR_DRAG, Input.CURSOR_CAN_DROP, Input.CURSOR_FORBIDDEN]],
 ]
 
 var _scale := 0
@@ -41,10 +44,11 @@ func _apply() -> void:
 	_scale = k
 	for a: Array in ART:
 		var img: Image = (load(a[0]) as Texture2D).get_image()
-		if k > 1:
-			img.resize(img.get_width() * k, img.get_height() * k, Image.INTERPOLATE_NEAREST)
+		var by := PIXEL * k
+		img.resize(img.get_width() / FILE_PIXEL, img.get_height() / FILE_PIXEL, Image.INTERPOLATE_NEAREST)
+		img.resize(img.get_width() * by, img.get_height() * by, Image.INTERPOLATE_NEAREST)
 		for shape: Input.CursorShape in a[2]:
-			Input.set_custom_mouse_cursor(ImageTexture.create_from_image(img), shape, a[1] * k)
+			Input.set_custom_mouse_cursor(ImageTexture.create_from_image(img), shape, a[1] * by)
 
 
 ## Let go of the pictures before the engine shuts down.

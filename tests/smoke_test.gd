@@ -149,6 +149,7 @@ func _run() -> void:
 	_relics()
 	_new_content()
 	_profiles()
+	_empty_hall()
 	_halls()
 	_safety()
 	# Win
@@ -858,6 +859,30 @@ func _profiles() -> void:
 	Profiles.erase(1)
 	_check("an erased profile is gone", not Profiles.exists(1))
 	G.stop_saving()
+	Profiles.current = 0
+	Profiles.root = "user://"
+	Hall.reset()
+
+
+## A brand new profile's Hall of Fame: every box can be hovered (it crashed, user 2026-12-24).
+func _empty_hall() -> void:
+	Profiles.root = SAVE_ROOT
+	Profiles.current = 3
+	Profiles.erase(3)
+	G.stop_saving()
+	Hall.reset()
+	var h: Control = load("res://scripts/ui/hall_screen.gd").new()   # by path: it uses the autoloads
+	root.add_child(h)
+	h.open()
+	var boxes := h.find_children("*", "Control", true, false).filter(func(c: Node) -> bool: return "_trophy" in c)
+	var cards := 0
+	for b: Control in boxes:
+		var t: Object = b._make_custom_tooltip("")
+		if t != null:
+			cards += 1
+			t.free()
+	_check("an empty Hall of Fame can be hovered: %d boxes, %d cards" % [boxes.size(), cards], boxes.size() == 32 and cards == Hall.combos().size())
+	h.free()
 	Profiles.current = 0
 	Profiles.root = "user://"
 	Hall.reset()
