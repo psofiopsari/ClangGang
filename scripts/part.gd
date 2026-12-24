@@ -111,7 +111,7 @@ func is_true_triangle() -> bool:
 	return false
 
 
-## How many of its shapes count as colour `c` (rainbow counts as any colour).
+## How many of its shapes count as colour `c` (rainbow counts as every colour).
 func color_count(c: int) -> int:
 	var n := 0
 	for x in colors():
@@ -194,7 +194,7 @@ func describe() -> String:
 	var lines: Array[String] = [title()]
 	lines.append("Worth %d gold (%s rare)" % [value(), Odds.pct(rare_chance())])
 	if rainbow_count() > 0:
-		lines.append("Rainbow counts as any colour.")
+		lines.append("Rainbow counts as every colour.")
 	if wild_count() > 0:
 		lines.append("The wild shape counts as every shape.")
 	if is_double():

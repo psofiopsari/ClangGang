@@ -149,7 +149,7 @@ func _make_custom_tooltip(_for_text: String) -> Object:
 		for c: Dictionary in s.def.met:
 			met.append({"text": "Already met: %s" % ShelfData.cond_text(c), "color": Cfg.GOOD})
 		sections.append(met)
-	sections.append([{"text": "\"+\" means that rarity or better. Rainbow counts as any colour. A double counts as both shapes.", "color": TooltipCard.SUB}])
+	sections.append([{"text": "\"+\" means that rarity or better. Rainbow counts as every colour. A double counts as both shapes.", "color": TooltipCard.SUB}])
 	return TooltipCard.build({"title": s.text, "color": Cfg.GOOD if Game.slot_fits(index) else Cfg.TEXT,
 		"tag": "Stage %d - %s row%s" % [Game.stage, _row_name(), "  -  Pristine" if _pristine() else ""],
 		"tag_color": Ui.PRISTINE if _pristine() else Cfg.MUTED,

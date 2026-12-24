@@ -150,6 +150,7 @@ func _run() -> void:
 	_new_content()
 	_profiles()
 	_empty_hall()
+	_part_tags()
 	_halls()
 	_safety()
 	# Win
@@ -656,7 +657,12 @@ func _chance_rules() -> void:
 	_check("the wild shape counts as every shape", w.shape_count(Cfg.Shape.CIRCLE) == 1 and w.shape_count(Cfg.Shape.STAR) == 1)
 	var S := Cfg.Shape
 	_check("wild fills in for 3 different shapes", ShelfData.matches([Part.make(S.CIRCLE, 0, 0), Part.make(S.SQUARE, 1, 0), w], [{"t": "different_shapes"}]))
-	_check("but not for a second circle", not ShelfData.matches([Part.make(S.CIRCLE, 0, 0), Part.make(S.CIRCLE, 1, 0), w], [{"t": "different_shapes"}]))
+	_check("a wild is every shape: enough for 3 different shapes alone", ShelfData.matches([Part.make(S.CIRCLE, 0, 0), Part.make(S.CIRCLE, 1, 0), w], [{"t": "different_shapes"}]))
+	_check("two shapes are not 3", not ShelfData.matches([Part.make(S.CIRCLE, 0, 0), Part.make(S.CIRCLE, 1, 0), Part.make(S.STAR, 2, 0)], [{"t": "different_shapes"}]))
+	var rb := Part.make(S.WILD, Cfg.Col.RAINBOW, 3)
+	var top_slot := [{"t": "count", "kind": "shape", "value": S.CIRCLE, "n": 3}, {"t": "different_colors"}]
+	_check("rainbow is every colour: rainbow wild + 2 green circles = 3 circles, 3 different colours", ShelfData.matches([rb, Part.make(S.CIRCLE, 2, 2), Part.make(S.CIRCLE, 2, 1)], top_slot))
+	_check("green, green, red are not 3 colours", not ShelfData.matches([Part.make(S.CIRCLE, 2, 0), Part.make(S.CIRCLE, 2, 0), Part.make(S.CIRCLE, 0, 0)], top_slot))
 	_check("a wild part is worth more than a plain one", w.value() > Part.make(S.CIRCLE, 0, 0).value())
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 5
@@ -886,6 +892,21 @@ func _empty_hall() -> void:
 	Profiles.current = 0
 	Profiles.root = "user://"
 	Hall.reset()
+
+
+## A part's tags say exactly what it counts as, relics included (user, 2026-12-24).
+func _part_tags() -> void:
+	var T: Variant = load("res://scripts/ui/tooltip_card.gd")   # by path: it uses the autoloads
+	var shapes := ["circle", "square", "triangle", "star"]
+	var colours := ["red", "blue", "green", "yellow"]
+	_check("tags of a plain part", T.part_tags(Part.make(1, 1, 0)) == ["Common", "square", "blue"])
+	Part.rainbow_wild = false
+	var rb := Part.make(0, 4, 2)
+	_check("a rainbow has every colour tag", T.part_tags(rb) == ["Rare", "Rainbow", "circle"] + colours)
+	Part.rainbow_wild = true
+	_check("... and every shape tag with Beach Ball", T.part_tags(rb) == ["Rare", "Rainbow"] + shapes + colours)
+	Part.rainbow_wild = false
+	_check("a double has the tags of both halves", T.part_tags(Part.make(3, 0, 3, 1, 3)) == ["Epic", "Double", "square", "star", "red", "yellow"])
 
 
 func _gone_after_save() -> bool:

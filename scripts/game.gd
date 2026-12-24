@@ -591,7 +591,7 @@ func forge(forced: Array = []) -> bool:
 
 
 ## Ink Bottle: every colour of every part counts as one same colour (red, blue, green or
-## yellow; rainbow counts as any). A double needs both its colours to match.
+## yellow; rainbow counts as every colour). A double needs both its colours to match.
 static func same_colour(w: Array) -> bool:
 	if w.size() < 3:
 		return false

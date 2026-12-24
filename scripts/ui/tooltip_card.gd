@@ -5,7 +5,7 @@ extends VBoxContainer
 ## uses BIG for main text; secondary text (tags, notes, breakdowns, controls) is the same size, darker.
 ##
 ## spec = {
-##   title, color, tag, tag_color,
+##   title, color, tag (one line) or tags (a list), tag_color,
 ##   sections: [[item, ...], ...]   item = {row: [left, right, right_color]}  (main; SUB colour = secondary)
 ##                                         {sub: [left, right]}          (secondary, indented)
 ##                                         {text: "...", color: c}       (paragraph; SUB colour = secondary)
@@ -17,6 +17,7 @@ const SUB := Color("7d7a88")
 const TITLE := 48      # Monogram at 3x: the name (its own size)
 const BIG := 32        # Monogram at 2x: the main text
 const SMALL := 32      # (user, 2026-12-16: 16 was too small) secondary text, same size as the main text
+const TAG := 32         # a part's tags (user, 2026-12-24: 16 was too small)
 const DIM := Color(0.55, 0.55, 0.55)   # secondary text: the same colours, darker (grey becomes darker grey)
 const GROUP_GAP := 14  # space between groups (no divider lines)
 
@@ -34,6 +35,8 @@ func _fill(spec: Dictionary) -> void:
 	add_child(_plain(spec.get("title", ""), TITLE, spec.get("color", Cfg.TEXT)))
 	if spec.has("tag"):
 		add_child(_plain(String(spec.tag).to_upper(), SMALL, spec.get("tag_color", SUB)))
+	if spec.has("tags"):
+		add_child(_tags(spec.tags))
 	for section: Array in spec.get("sections", []):
 		if section.is_empty():
 			continue
@@ -57,15 +60,40 @@ func _fill(spec: Dictionary) -> void:
 		for k: Array in controls:
 			var h := HBoxContainer.new()
 			h.add_theme_constant_override("separation", 10)
-			var kb := PanelContainer.new()
-			kb.add_theme_stylebox_override("panel", Ui.frame_style(14))
-			kb.add_child(_label(k[0], SMALL, Cfg.TEXT))
-			h.add_child(kb)
+			h.add_child(_label(k[0], SMALL, Cfg.TEXT))   # no box (user, 2026-12-24)
 			var act := _label(k[1], SMALL, Cfg.TEXT)
 			act.modulate = DIM
 			act.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 			h.add_child(act)
 			add_child(h)
+
+
+## Many tags in a row, wrapping between tags (never inside one). Colours in their own colour, the
+## rest (the rarity too: the title shows it) in the normal text colour (user, 2026-12-24).
+func _tags(list: Array) -> HFlowContainer:
+	var f := HFlowContainer.new()
+	f.custom_minimum_size.x = WIDTH
+	f.add_theme_constant_override("h_separation", 24)
+	f.add_theme_constant_override("v_separation", 0)
+	for t: String in list:
+		var l := Words.label(t.to_upper(), 0, Cfg.TEXT)
+		l.add_theme_font_size_override("normal_font_size", TAG)
+		if Cfg.RARITY_NAMES.has(t.to_lower()):
+			l.text = t.to_upper()
+		f.add_child(l)
+	f.sort_children.connect(f.queue_redraw)
+	f.draw.connect(_draw_dots.bind(f))
+	return f
+
+
+## A 2x2 dot between two tags on the same line (user, 2026-12-24), exactly in the middle: the
+## letters end 2 px before their label does (12 px free on each side) and are 14 px tall from y 8.
+static func _draw_dots(f: HFlowContainer) -> void:
+	for i in range(1, f.get_child_count()):
+		var a: Control = f.get_child(i - 1)
+		var b: Control = f.get_child(i)
+		if a.position.y == b.position.y:
+			f.draw_rect(Rect2(a.position.x + a.size.x + 10, a.position.y + 14, 2, 2), Cfg.TEXT)
 
 
 func _gap(px: int) -> void:
@@ -125,6 +153,43 @@ static func color_of(c: int) -> Color:
 	return Cfg.PART_COLORS[mini(c, 3)] if c != Cfg.Col.RAINBOW else Color("f4f0ff")
 
 
+## Everything a part counts as right now, relics included (user, 2026-12-24): the same counts
+## the slots and relics use, so a tag is never wrong.
+static func part_tags(p: Part) -> Array[String]:
+	var out: Array[String] = [rarity_name(p.rarity)]
+	if p.is_double():
+		out.append("Double")
+	if p.rainbow_count() > 0:
+		out.append("Rainbow")
+	if p.wild_count() > 0:
+		out.append("Wild shape")
+	for s in 4:
+		if p.shape_count(s) > 0:
+			out.append(Cfg.SHAPE_NAMES[s])
+	for c in 4:
+		if p.color_count(c) > 0:
+			out.append(Cfg.COLOR_NAMES[c])
+	if p.from_shop:
+		out.append("From the shop")
+	return out
+
+
+## The owned relics that make this part count as every shape.
+static func _shape_relics(p: Part) -> Array[StringName]:
+	var out: Array[StringName] = []
+	for k in p.shapes().size():
+		var s := p.shapes()[k]
+		if s == Cfg.Shape.WILD:
+			continue
+		if Part.rainbow_wild and p.colors()[k] == Cfg.Col.RAINBOW and not out.has(&"beach_ball"):
+			out.append(&"beach_ball")
+		if Part.circle_wild and s == Cfg.Shape.CIRCLE and not out.has(&"disco_ball"):
+			out.append(&"disco_ball")
+		if Part.red_triangle_wild and s == Cfg.Shape.TRIANGLE and p.colors()[k] == Cfg.Col.RED and not out.has(&"triangle_truth"):
+			out.append(&"triangle_truth")
+	return out
+
+
 static func part_spec(p: Part, controls: Array = []) -> Dictionary:
 	if p.lost > 0:
 		return {"title": p.title(), "color": Cfg.TEXT, "tag": "???", "tag_color": SUB,
@@ -137,15 +202,6 @@ static func part_spec(p: Part, controls: Array = []) -> Dictionary:
 		title = "%s Double" % rarity_name(p.rarity)
 	else:
 		title = "%s %s %s" % [rarity_name(p.rarity), Cfg.COLOR_NAMES[p.color].capitalize(), Cfg.SHAPE_NAMES[p.shape].capitalize()]
-	var tags: Array[String] = [rarity_name(p.rarity)]
-	if p.is_double():
-		tags.append("Double")
-	if p.star_count() > 0:
-		tags.append("Star")
-	if p.rainbow_count() > 0:
-		tags.append("Rainbow")
-	if p.from_shop:
-		tags.append("From the shop")
 	var shapes: Array = []
 	if p.is_double():
 		shapes.append({"text": "%s + %s" % [p.shape_text(0).capitalize(), p.shape_text(1).capitalize()]})
@@ -159,11 +215,10 @@ static func part_spec(p: Part, controls: Array = []) -> Dictionary:
 	chance.append({"row": ["This exact part", Odds.pct(Odds.part_chance(p, m)), SUB]})
 	chance.append({"text": "Same shape, colour and rarity: any one exact part is unlikely.", "color": SUB})
 	var notes: Array = []
-	if p.rainbow_count() > 0:
-		notes.append({"text": "Rainbow counts as any colour.", "color": SUB})
-	if p.is_double():
-		notes.append({"text": "A double counts as both shapes.", "color": SUB})
-	return {"title": title, "color": rc, "tag": "  -  ".join(tags), "tag_color": rc,
+	# The tags show WHAT it counts as; this says which relic did it.
+	for id: StringName in _shape_relics(p):
+		notes.append({"text": "%s: counts as every shape." % Cfg.relic(id).name, "color": SUB})
+	return {"title": title, "color": rc, "tags": part_tags(p), "tag_color": rc,
 		"sections": [shapes, value, chance, notes], "controls": controls}
 
 

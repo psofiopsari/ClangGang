@@ -3,19 +3,19 @@ extends RefCounted
 ## Data-driven shelf slots. A slot is a list of conditions combined with AND.
 ## Condition types (dictionaries, key "t"):
 ##   shape_at   {pos, shape}          a part at pos has that shape (a double counts as both)
-##   color_at   {pos, color}          a part at pos has a shape of that colour (rainbow = any)
+##   color_at   {pos, color}          a part at pos has a shape of that colour (rainbow = every colour)
 ##   rarity_at  {pos, min}            the part at pos is at least that rarity
 ##   count      {kind, value, n}      at least n shapes (kind shape / color) or parts (kind rarity, at least value)
-##   same_color {}                    every part shares one colour (rainbow = any)
-##   different_shapes {}              one shape per part, all different
+##   same_color {}                    every part shares one colour (rainbow = every colour)
+##   different_shapes {}              3 or more shapes in the totem (wild = every shape)
 ##   double     {pos}                 a double at pos, or anywhere with pos -1
 ## New kinds (user, 2026-12-16: "sky is the limit", more variety):
 ##   mirror     {}                    top and bottom share a shape and a colour
 ##   sandwich   {}                    top and bottom share a shape, the middle shares none with them
 ##   rising     {}                    each part rarer than the one above it
-##   same_shape {}                    every part shares one shape (wild = any)
+##   same_shape {}                    every part shares one shape (wild = every shape)
 ##   same_rarity {}                   every part has the same rarity
-##   different_colors {}              one colour per part, all different (rainbow = any)
+##   different_colors {}              3 or more colours in the totem (rainbow = every colour)
 ##   exact      {shape, color}        one part is that shape in that colour, anywhere
 ##   doubles    {n}                   at least n doubles
 ## Rarity kinds (user, 2026-12-21: every variation):
@@ -359,52 +359,23 @@ static func has_exact(p: Part, s: int, col: int) -> bool:
 	return false
 
 
-## One colour picked per part, all different (a double offers either colour; rainbow any).
+## At least 3 colours in the totem. Like in every other rule a rainbow has all the colours
+## (user, 2026-12-24) and a double has both of its own.
 static func _distinct_colors(w: Array) -> bool:
-	var options: Array = []
-	for p: Part in w:
-		var o: Array[int] = []
-		for x in p.colors():
-			if x == Cfg.Col.RAINBOW:
-				o.assign([0, 1, 2, 3])
-				break
-			if not o.has(x):
-				o.append(x)
-		options.append(o)
-	for a in options[0]:
-		for b in options[1]:
-			if b == a:
-				continue
-			for c in options[2]:
-				if c != a and c != b:
-					return true
-	return false
+	var n := 0
+	for col in 4:
+		if w.any(func(p: Part) -> bool: return p != null and p.color_count(col) > 0):
+			n += 1
+	return n >= 3
 
 
-## One shape picked per part, all different (a double offers either shape; the wild shape any).
+## At least 3 shapes in the totem: the wild shape is every shape, a double both of its own.
 static func _distinct_shapes(w: Array) -> bool:
-	var options: Array = []
-	for p: Part in w:
-		if p == null:
-			return false
-		var o: Array[int] = []
-		var sh := p.shapes()
-		for k in sh.size():
-			var s := sh[k]
-			if p.counts_as_every_shape(k):
-				o.assign([0, 1, 2, 3])
-				break
-			if not o.has(s):
-				o.append(s)
-		options.append(o)
-	for a in options[0]:
-		for b in options[1]:
-			if b == a:
-				continue
-			for c in options[2]:
-				if c != a and c != b:
-					return true
-	return false
+	var n := 0
+	for s in 4:
+		if w.any(func(p: Part) -> bool: return p != null and p.shape_count(s) > 0):
+			n += 1
+	return n >= 3
 
 
 ## PRISTINE: no part has been on the bench or came from the shop (strikes are fine).
