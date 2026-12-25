@@ -89,7 +89,7 @@ func _run() -> void:
 	_check("a fresh totem is a straight forge", G.is_straight())
 	G.gold = 10
 	_check("free strike 1", G.strike(0) and G.charges == 1 and G.gold == 10)
-	_check("a struck totem is not a straight forge, but still pristine", not G.is_straight() and ShelfData.pristine(G.anvil))
+	_check("a struck totem is not a straight forge, but still pristine", not G.is_straight() and G.is_pristine())
 	_check("free strike 2", G.strike(1) and G.charges == 0)
 	_check("gold strike", G.strike(2) and G.gold == 10 - Cfg.strike_price(0))
 	G.gold = 1
@@ -325,13 +325,15 @@ func _stages() -> void:
 	G.set_shelf([{"conds": [{"t": "shape_at", "pos": 0, "shape": S.CIRCLE}], "pristine": true},
 		{"conds": [{"t": "shape_at", "pos": 0, "shape": S.CIRCLE}]}])
 	_forge([Part.make(S.CIRCLE, C.RED, 0), Part.make(S.SQUARE, C.RED, 0), Part.make(S.SQUARE, C.BLUE, 0)])
-	_check("fresh forge is pristine and fits", ShelfData.pristine(G.anvil) and G.slot_fits(0))
+	_check("fresh forge is pristine and fits", G.is_pristine() and G.slot_fits(0))
 	G.anvil_to_bench(1, 0)
 	G.bench_to_anvil(0, 1)
-	_check("a part back from the bench is not pristine", not ShelfData.pristine(G.anvil) and not G.slot_fits(0) and G.slot_needs_pristine(0) and G.slot_fits(1))
+	_check("a part back from the bench is not pristine", not G.is_pristine() and not G.slot_fits(0) and G.slot_needs_pristine(0) and G.slot_fits(1))
 	G.charges = 2
 	G.strike(1)
-	_check("striking the benched part makes it pristine again", ShelfData.pristine(G.anvil) and G.slot_fits(0))
+	_check("striking the benched part away does not make it pristine again", not G.is_pristine() and not G.slot_fits(0) and G.slot_fits(1))
+	_forge([Part.make(S.CIRCLE, C.RED, 0), Part.make(S.SQUARE, C.RED, 0), Part.make(S.SQUARE, C.BLUE, 0)])
+	_check("the next forge is pristine", G.is_pristine() and G.slot_fits(0))
 	# Clearing a stage
 	var g0: int = G.gold
 	var pays: int = G.shelf[0].gold + G.shelf[1].gold
@@ -1100,8 +1102,8 @@ func _new_content() -> void:
 	var hb := Part.make(S.STAR, C.YELLOW, 2)
 	hb.benched = true
 	G.bench[0] = hb
-	_check("small hammer: first bench part keeps the totem pristine", G.bench_to_anvil(0, 1) and ShelfData.pristine(G.anvil))
-	_check("small hammer: the second bench part breaks it", G.bench_to_anvil(0, 2) and not ShelfData.pristine(G.anvil))
+	_check("small hammer: first bench part keeps the totem pristine", G.bench_to_anvil(0, 1) and G.is_pristine())
+	_check("small hammer: the second bench part breaks it", G.bench_to_anvil(0, 2) and not G.is_pristine())
 	# Smudge: a Pristine slot no longer needs a pristine totem; only on Pristine slots.
 	G.new_run(79)
 	G.shelf[2].def.pristine = false
@@ -1114,9 +1116,13 @@ func _new_content() -> void:
 	_forge([Part.make(S.CIRCLE, C.RED, 1), Part.make(S.SQUARE, C.BLUE, 0), Part.make(S.TRIANGLE, C.GREEN, 5)])
 	G.bench[0] = Potion.make(&"star")
 	_check("star potion: the part becomes a star", G.use_potion(0, 1) and (G.anvil[1] as Part).shape == S.STAR)
-	_check("a potion breaks pristine and the straight forge", not ShelfData.pristine(G.anvil) and not G.is_straight())
+	_check("a potion breaks pristine and the straight forge", not G.is_pristine() and not G.is_straight())
 	G.bench[0] = Potion.make(&"soap")
-	_check("soap: pristine again, still not straight", G.use_potion(0, -1) and ShelfData.pristine(G.anvil) and not G.is_straight())
+	_check("soap: pristine again, still not straight", G.use_potion(0, -1) and G.is_pristine() and not G.is_straight())
+	G.charges = 2
+	var kept: Part = G.anvil[0]
+	_check("soap: a strike keeps it pristine", G.strike(0) and G.is_pristine())
+	G.anvil[0] = kept   # the checks below use this part
 	G.bench[0] = Potion.make(&"booster")
 	_check("booster refuses a mythic part", not G.potion_can_target(0, 2) and G.potion_can_target(0, 0))
 	G.bench[0] = Potion.make(&"downgrade")

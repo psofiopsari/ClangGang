@@ -223,7 +223,7 @@ func _note_fill(slot: int, _filled: int, before: int) -> void:
 func _best_move() -> bool:
 	var free: int = g.charges
 	var parts := bench_parts()
-	var start := {"t": g.anvil.duplicate(), "used": 0, "cost": 0.0, "first": [], "b": range(g.bench.size()), "clean": ShelfData.pristine(g.anvil), "inst": g.hammer_used}
+	var start := {"t": g.anvil.duplicate(), "used": 0, "cost": 0.0, "first": [], "b": range(g.bench.size()), "clean": g.is_pristine(), "inst": g.hammer_used}
 	var plans := [start]
 	var layer := [start]
 	for step in int(style.steps) + (1 if free >= 2 and style.save else 0):

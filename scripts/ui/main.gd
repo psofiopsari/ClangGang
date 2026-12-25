@@ -478,12 +478,12 @@ func _on_changed() -> void:
 	_pristine_tag.text = ""
 	_pristine_icon.visible = false
 	if _anvil_pristine != null:
-		_anvil_pristine.visible = Game.has_totem() and ShelfData.complete(Game.anvil) and ShelfData.pristine(Game.anvil)
+		_anvil_pristine.visible = Game.has_totem() and ShelfData.complete(Game.anvil) and Game.is_pristine()
 	if Game.has_totem() and not ShelfData.complete(Game.anvil):
 		_pristine_tag.text = "Missing a part"
 		_pristine_tag.add_theme_color_override("font_color", Cfg.BAD)
 	elif Game.has_totem():
-		if ShelfData.pristine(Game.anvil):
+		if Game.is_pristine():
 			_pristine_icon.visible = Ui.art(PristineBadge.ART) != null
 			_pristine_tag.text = "" if _pristine_icon.visible else "◆ PRISTINE"
 			_pristine_tag.add_theme_color_override("font_color", Ui.PRISTINE)
@@ -947,8 +947,8 @@ class PristineBadge extends Control:
 
 	func _make_custom_tooltip(_t: String) -> Object:
 		return TooltipCard.build({"title": "Pristine", "color": Ui.PRISTINE, "sections": [[
-			{"text": "Every part of this totem came straight from the forge or a strike.", "color": Cfg.TEXT},
-			{"text": "A part that was on the bench, bought in the shop, or a potion used on the totem breaks it.", "color": TooltipCard.SUB},
+			{"text": "Only the forge and strikes have touched this totem.", "color": Cfg.TEXT},
+			{"text": "A part that was on the bench, bought in the shop, or a potion used on the totem breaks it until the next forge.", "color": TooltipCard.SUB},
 			{"text": "Only a pristine totem can fill a Pristine slot.", "color": TooltipCard.SUB}]]})
 
 	func _process(_d: float) -> void:

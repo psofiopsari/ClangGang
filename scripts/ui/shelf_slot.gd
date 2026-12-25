@@ -124,7 +124,7 @@ func _make_custom_tooltip(_for_text: String) -> Object:
 		status = {"text": "Your totem fits this slot.", "color": Cfg.GOOD}
 		controls.append(["Click", "Place the totem here"])
 	elif Game.slot_needs_pristine(index):
-		status = {"text": "It matches, but it isn't Pristine: it has a bench or shop part.", "color": Ui.PRISTINE}
+		status = {"text": "It matches, but it isn't Pristine until the next forge.", "color": Ui.PRISTINE}
 	elif Game.has_totem():
 		status = {"text": "Your totem doesn't fit yet.", "color": Cfg.MUTED}
 	else:
@@ -140,7 +140,7 @@ func _make_custom_tooltip(_for_text: String) -> Object:
 	if _pristine():
 		sections.append([
 			{"row": ["Pristine", "required", Ui.PRISTINE]},
-			{"text": "No bench or shop parts in the totem. Strikes are fine.", "color": TooltipCard.SUB},
+			{"text": "No bench or shop part may touch the totem. Strikes are fine.", "color": TooltipCard.SUB},
 			{"text": "A new forge is always Pristine, so its chance is the same %s." % Odds.pct(s.odds), "color": TooltipCard.SUB},
 		])
 	sections.append([status])

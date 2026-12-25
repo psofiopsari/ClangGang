@@ -87,6 +87,7 @@ var timing := false
 
 var anvil: Array = []            # [] = nothing on the anvil, else 3 entries (Part or null)
 var anvil_struck := false       # a strike or bench move touched this totem (not a straight forge)
+var tainted := false            # a bench part, shop part or potion touched this totem: not Pristine until the next forge (user, 2026-12-25)
 var shoebox_used := false      # High Heel: this totem's free bench move is spent (user, 2026-12-15)
 var hammer_used := 0           # Small Hammer: bench parts put on this totem so far
 var paid_strikes := 0           # gold strikes on this totem (each one costs more); 0 after a forge
@@ -522,6 +523,7 @@ func forge(forced: Array = []) -> bool:
 	else:
 		anvil = forced
 	anvil_struck = false
+	tainted = false
 	shoebox_used = false
 	hammer_used = 0
 	paid_strikes = 0
@@ -1105,7 +1107,7 @@ func mulligan(i: int) -> bool:
 func slot_fits(i: int) -> bool:
 	if shelf[i].totem != null or not has_totem():
 		return false
-	if shelf[i].def.get("pristine", false) and not ShelfData.pristine(anvil):
+	if shelf[i].def.get("pristine", false) and not is_pristine():
 		return false
 	return ShelfData.matches(anvil, shelf[i].def.conds)
 
@@ -1113,13 +1115,18 @@ func slot_fits(i: int) -> bool:
 ## STRAIGHT FORGE: the totem came right off the forge: no strikes, no bench or shop parts.
 ## (Pristine allows strikes; this does not.) For the Hall of Fame, the album and relics later.
 func is_straight() -> bool:
-	return has_totem() and not anvil_struck and ShelfData.pristine(anvil)
+	return has_totem() and not anvil_struck and is_pristine()
+
+
+## PRISTINE: no bench part, shop part or potion has touched this totem since it was forged.
+func is_pristine() -> bool:
+	return not tainted and ShelfData.pristine(anvil)
 
 
 ## The totem matches the slot except that it isn't Pristine (for a hint).
 func slot_needs_pristine(i: int) -> bool:
 	return shelf[i].totem == null and has_totem() and shelf[i].def.get("pristine", false) \
-		and not ShelfData.pristine(anvil) and ShelfData.matches(anvil, shelf[i].def.conds)
+		and not is_pristine() and ShelfData.matches(anvil, shelf[i].def.conds)
 
 
 func place(i: int) -> bool:
@@ -1381,6 +1388,8 @@ func debug_clear_stage() -> void:
 
 
 func _anvil_changed() -> void:
+	if anvil.any(func(p: Part) -> bool: return p != null and not p.pristine()):
+		tainted = true   # striking that part away doesn't bring Pristine back (Soap does)
 	var now: Array[int] = []
 	for i in shelf.size():
 		if slot_fits(i):
@@ -1722,7 +1731,7 @@ func _anywhere_ok(id: StringName) -> bool:
 		&"refill":
 			return has_totem() and charges < _full_charges()
 		&"soap":
-			return has_totem() and not ShelfData.pristine(anvil)
+			return has_totem() and not is_pristine()
 		&"extra_time":
 			return true
 	return false
@@ -1775,6 +1784,7 @@ func use_potion(b: int, pos: int) -> bool:
 				text = "+%d forges" % Cfg.EXTRA_TIME_FORGES
 		if po.id == &"soap":
 			anvil_struck = true
+			tainted = false
 			for p in anvil:
 				if p != null:
 					(p as Part).washed = true
