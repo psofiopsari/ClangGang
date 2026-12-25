@@ -206,14 +206,13 @@ static func part_spec(p: Part, controls: Array = []) -> Dictionary:
 	if p.is_double():
 		shapes.append({"text": "%s + %s" % [p.shape_text(0).capitalize(), p.shape_text(1).capitalize()]})
 	var value: Array = [{"row": ["Sell value", "%d gold" % Game.part_sell_value(p), Cfg.GOLD]},
-		{"text": "Price Tag: %d times as much." % Cfg.PRICE_TAG_MULT, "color": Cfg.GOLD} if Game.part_sell_value(p) != p.value() else {},
-		{"text": "The rarer the part, the more it sells for." + ("" if is_equal_approx(p.rare_chance(), Odds.notable_chance(p, m)) else " Relics don't change its price."), "color": SUB}]
-	# The drop chance of a part this good (what the tile shows), then the exact combination.
+		{"text": "Price Tag: %d times as much." % Cfg.PRICE_TAG_MULT, "color": Cfg.GOLD} if Game.part_sell_value(p) != p.value() else {}]
+	# The drop chance of a part this good (what the tile shows), and what it is made of when that is more than its rarity.
 	var chance: Array = [{"row": ["Drop chance", Odds.pct(Odds.notable_chance(p, m)), rc]}]
-	for f: Array in Odds.notable_factors(p, m):
-		chance.append({"sub": [f[0], Odds.pct(f[1])]})
-	chance.append({"row": ["This exact part", Odds.pct(Odds.part_chance(p, m)), SUB]})
-	chance.append({"text": "Same shape, colour and rarity: any one exact part is unlikely.", "color": SUB})
+	var factors := Odds.notable_factors(p, m)
+	if factors.size() > 1:
+		for f: Array in factors:
+			chance.append({"sub": [f[0], Odds.pct(f[1])]})
 	var notes: Array = []
 	# The tags show WHAT it counts as; this says which relic did it.
 	for id: StringName in _shape_relics(p):
