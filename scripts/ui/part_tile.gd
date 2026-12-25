@@ -279,14 +279,13 @@ func _get_tooltip(_at: Vector2) -> String:
 ## The designed tooltip card (the plain text above only switches the tooltip on).
 func _make_custom_tooltip(_for_text: String) -> Object:
 	var p := part()
-	var strike := "Strike - %s" % ("free" if Game.charges > 0 else "%d gold" % Game.gold_strike_cost())
 	match role:
 		"anvil":
 			if p == null:
 				return TooltipCard.build({"title": "Empty spot", "color": Cfg.MUTED,
 					"sections": [[{"text": "Forge a single part into this spot."}]],
-					"controls": [["Click", "Forge a part - %s" % strike.get_slice("- ", 1)], ["Drag", "Drop a bench part here"]]})
-			return TooltipCard.build(TooltipCard.part_spec(p, [["Click", strike], ["Drag", "To the bench - %s" % strike.get_slice("- ", 1)]]))
+					"controls": [["Click", "Forge a part"], ["Drag", "Drop a bench part here"], TooltipCard.STRIKES]})
+			return TooltipCard.build(TooltipCard.part_spec(p, [["Click", "Strike"], ["Drag", "Bench / Swap"], TooltipCard.STRIKES]))
 		"bench":
 			if potion() != null:
 				return TooltipCard.build(TooltipCard.potion_spec(potion().id, -1,
@@ -295,7 +294,7 @@ func _make_custom_tooltip(_for_text: String) -> Object:
 				return TooltipCard.build({"title": "Empty bench slot", "color": Cfg.MUTED,
 					"sections": [[{"text": "Keep one part here for later."}]],
 					"controls": [["Drag", "Drop a totem part here to save it"]]})
-			return TooltipCard.build(TooltipCard.part_spec(p, [["Drag", "Onto the totem - %s" % strike.get_slice("- ", 1)], ["Drag", ("Into the bin" if Game.shop_is_open else "Onto Forge") + " - recycle for %d" % p.value()]]))
+			return TooltipCard.build(TooltipCard.part_spec(p, [["Drag", "Onto the totem"], TooltipCard.STRIKES, ["Drag", ("Into the bin" if Game.shop_is_open else "Onto Forge") + " - recycle for %d" % p.value()]]))
 		"shop":
 			if p != null:
 				return TooltipCard.build(TooltipCard.part_spec(p))

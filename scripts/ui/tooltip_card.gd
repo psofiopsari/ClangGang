@@ -9,7 +9,7 @@ extends VBoxContainer
 ##   sections: [[item, ...], ...]   item = {row: [left, right, right_color]}  (main; SUB colour = secondary)
 ##                                         {sub: [left, right]}          (secondary, indented)
 ##                                         {text: "...", color: c}       (paragraph; SUB colour = secondary)
-##   controls: [[key, action], ...]  e.g. ["Click", "Strike - free"]
+##   controls: [[key, action], ...]  e.g. ["Click", "Strike"]; STRIKES = the strikes left, or the price of the next
 ## }
 
 const WIDTH := 360.0
@@ -20,6 +20,8 @@ const SMALL := 32      # (user, 2026-12-16: 16 was too small) secondary text, sa
 const TAG := 32         # a part's tags (user, 2026-12-24: 16 was too small)
 const DIM := Color(0.55, 0.55, 0.55)   # secondary text: the same colours, darker (grey becomes darker grey)
 const GROUP_GAP := 14  # space between groups (no divider lines)
+const STRIKES := ["strikes"]   # the controls line that shows the strikes left (user, 2026-12-25)
+const MAX_BOLTS := 10     # more free strikes than this: one bolt and a number
 
 
 static func build(spec: Dictionary) -> Control:
@@ -58,6 +60,10 @@ func _fill(spec: Dictionary) -> void:
 	if not controls.is_empty():
 		_gap(GROUP_GAP)
 		for k: Array in controls:
+			if k == STRIKES:
+				if Game.has_totem():
+					add_child(_strikes())
+				continue
 			var h := HBoxContainer.new()
 			h.add_theme_constant_override("separation", 10)
 			h.add_child(_label(k[0], SMALL, Cfg.TEXT))   # no box (user, 2026-12-24)
@@ -66,6 +72,35 @@ func _fill(spec: Dictionary) -> void:
 			act.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 			h.add_child(act)
 			add_child(h)
+
+
+## "Strikes" and a bolt per free strike left on this totem; with none left, the next one's price
+## (the same words as above the Forge button).
+func _strikes() -> HBoxContainer:
+	var h := HBoxContainer.new()
+	h.add_theme_constant_override("separation", 10)
+	h.add_child(_label("Strikes", SMALL, Cfg.TEXT))
+	var left := Game.charges
+	if left <= 0:
+		var cost: int = Game.gold_strike_cost()
+		h.add_child(_label("Next: %d gold" % cost, SMALL, Cfg.GOLD if Game.gold >= cost else Cfg.BAD))
+		return h
+	# The 16 px icon has 3 px of space on its left; 2 px lower puts it in the middle of the letters.
+	h.add_theme_constant_override("separation", 7)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 8)
+	for i in (left if left <= MAX_BOLTS else 1):
+		var t := TextureRect.new()
+		t.texture = Ui.art("strike_icon_16")
+		t.stretch_mode = TextureRect.STRETCH_KEEP_CENTERED
+		var low := MarginContainer.new()
+		low.add_theme_constant_override("margin_top", 4)
+		low.add_child(t)
+		row.add_child(low)
+	if left > MAX_BOLTS:
+		row.add_child(_label("x%d" % left, SMALL, Cfg.GOOD))
+	h.add_child(row)
+	return h
 
 
 ## Many tags in a row, wrapping between tags (never inside one). Colours in their own colour, the
