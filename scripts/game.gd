@@ -1093,7 +1093,7 @@ func mulligan(i: int) -> bool:
 	var def := {"conds": (pick.conds as Array).duplicate(true), "pristine": s.def.get("pristine", false),
 		"band": band, "odds": pick.odds, "mulled": true}
 	shelf[i] = {"def": def, "text": ShelfData.text_of(def), "totem": null, "odds": float(pick.odds),
-		"gold": Stages.slot_gold(float(pick.odds))}
+		"gold": Stages.slot_gold(stage, i)}
 	pyramids[stage - 1][i] = def.duplicate(true)
 	refresh_odds()
 	_anvil_changed()
@@ -1367,9 +1367,8 @@ func set_shelf(defs: Array, background := false) -> void:
 		refresh_odds()
 	else:
 		compute_odds()
-	# What each slot pays: from its chance without relics, so relics never change it.
-	for s in shelf:
-		s.gold = Stages.slot_gold(float(s.def.odds) if s.def.has("odds") else s.odds)
+	for i in shelf.size():
+		shelf[i].gold = Stages.slot_gold(stage, i)
 	_anvil_changed()
 
 

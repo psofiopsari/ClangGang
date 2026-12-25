@@ -58,10 +58,11 @@ func _per_stage(m: Dictionary, outcomes: Array, mean_sale: float) -> void:
 			var odds: Array = []
 			var g := 0
 			var need := 0.0
-			for slot: Dictionary in run[s]:
+			for i in run[s].size():
+				var slot: Dictionary = run[s][i]
 				var o := Odds.slot_odds(slot.conds, m, outcomes)
 				odds.append(o)
-				g += Stages.slot_gold(o)
+				g += Stages.slot_gold(s + 1, i)
 				need += 1.0 / o
 			odds.sort()
 			per[s].mid.append(odds[odds.size() / 2])

@@ -136,7 +136,7 @@ func _make_custom_tooltip(_for_text: String) -> Object:
 	]
 	var sections: Array = [odds]
 	sections.append([{"row": ["Pays when filled", "%d gold" % s.get("gold", 0), Cfg.GOLD]},
-		{"text": "Harder slots pay more.", "color": TooltipCard.SUB}])
+		{"text": "Higher slots and later stages pay more.", "color": TooltipCard.SUB}])
 	if _pristine():
 		sections.append([
 			{"row": ["Pristine", "required", Ui.PRISTINE]},

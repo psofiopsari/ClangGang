@@ -25,9 +25,10 @@ const TOP_STEP := 0.25
 const PRISTINE_COUNT := [0, 0, 1, 1, 2, 2, 2, 3, 3, 3]   # stage 1 .. 10
 const PRISTINE_EASE := 0.4          # a Pristine slot's band is this much easier (d)
 
-# GOLD. Each slot pays when you fill it: SLOT_GOLD[0] + SLOT_GOLD[1] x d, where d is how
-# hard it is (d 1 = 1 in 10 per forge, d 3 = 1 in 1,000). Harder slots pay more.
-const SLOT_GOLD := [2.0, 5.0]
+# GOLD. What a slot pays when you fill it, by its row and the stage (user, 2026-12-25: round
+# numbers that grow; before, it went by how hard the slot was). [top, middle, bottom] of stage 1 .. 10.
+const SLOT_GOLD := [[30, 10, 5], [40, 10, 5], [50, 15, 5], [60, 15, 10], [70, 20, 10],
+	[80, 20, 10], [90, 25, 10], [100, 25, 15], [110, 30, 15], [120, 30, 15]]
 # FORGE LIMIT per stage (placeholders, tune by playtest): generous early, tighter late.
 # Each forge you don't use pays LEFTOVER_BONUS gold when the stage is cleared.
 const FORGE_LIMIT := [35, 36, 38, 40, 43, 46, 49, 52, 56, 60]   # stage 1 .. 10 (Handoff 2: stage 1 about 35; was 45 .. 70)
@@ -41,9 +42,9 @@ const LIMIT_CARRIES := false
 static var _pool: Array = []
 
 
-static func slot_gold(odds: float) -> int:
-	var d := -log(maxf(odds, 1e-12)) / log(10.0)
-	return maxi(1, roundi(SLOT_GOLD[0] + SLOT_GOLD[1] * d))
+## Slot `i` of a stage: 0 is the top, 1 and 2 the middle, the rest the bottom row.
+static func slot_gold(stage: int, i: int) -> int:
+	return SLOT_GOLD[clampi(stage, 1, SLOT_GOLD.size()) - 1][0 if i == 0 else 1 if i < 3 else 2]
 
 
 static func limit(stage: int) -> int:

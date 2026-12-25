@@ -161,7 +161,7 @@ func _run() -> void:
 	G.stage = Stages.COUNT
 	_check("win when the last slot of the last stage fills", G.place(G.shelf.size() - 1) and G.is_won)
 	_check("the win is recorded: %d forges" % G.forges, G.last_record.get("forges", -1) == G.forges and G.last_record.get("new_best", false))
-	_check("harder slots pay more", Stages.slot_gold(0.001) > Stages.slot_gold(0.1) and Stages.slot_gold(0.5) >= 1)
+	_check("a slot pays by its row and the stage", range(1, 11).map(func(s: int) -> int: return range(6).reduce(func(a: int, i: int) -> int: return a + Stages.slot_gold(s, i), 0)) == [65, 75, 95, 120, 140, 150, 170, 195, 215, 225] and Stages.slot_gold(1, 0) == 30 and Stages.slot_gold(10, 5) == 15)
 	_check("leftover bonus: %d per unused forge" % Stages.LEFTOVER_BONUS, Stages.bonus(2) == 2 * Stages.LEFTOVER_BONUS and Stages.bonus(0) == 0)
 	_forge_limit()
 
@@ -370,9 +370,9 @@ func _relics() -> void:
 	G.open_shop()
 	var price_ok := true
 	for o in G.shop_relics:
-		price_ok = price_ok and o.price == roundi(Cfg.relic_price(Cfg.relic(o.id)) * 1.5)
+		price_ok = price_ok and o.price == roundi(Cfg.relic_price(Cfg.relic(o.id)) * 1.725)
 	G.close_shop()
-	_check("shop relic prices x1.5", price_ok and Cfg.boosted(Cfg.RELIC_TIER_PRICES[0]) == 45)
+	_check("shop relic prices x1.725", price_ok and Cfg.boosted(Cfg.RELIC_TIER_PRICES[0]) == 52)
 	_check("10 legendary relics", Cfg.RELICS.filter(func(r: Dictionary) -> bool: return r.tier == Cfg.Tier.LEGENDARY).size() == 10)
 	_check("trigger texts: 'On sell: +1 gold...', passive ones plain", Cfg.relic_text(&"growing_anvil").begins_with("On sell: +1 gold") and Cfg.relic_text(&"lucky_anvil") == "Rare chance +3%" and Cfg.relic_text(&"hot_hand").begins_with("On fill:"))
 	_check("the tag says Stacks (max 2) for Traffic Cone", Cfg.relic_tag(&"deep_bench") == "Rare  -  Stacks (max 2)")

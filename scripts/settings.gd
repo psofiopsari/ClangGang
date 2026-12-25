@@ -8,8 +8,12 @@ enum Effect { POP, REEL }
 const EFFECT_NAMES := ["Pop", "Reel"]
 const SPEED_NAMES := ["Off", "1x", "2x"]
 
-static var effect := Effect.POP
-static var speed := 1          # 0 off, 1 normal, 2 double
+# What a new player starts with (user, 2026-12-25): Reel at 2x.
+const EFFECT_DEFAULT := Effect.REEL
+const SPEED_DEFAULT := 2
+
+static var effect := EFFECT_DEFAULT
+static var speed := SPEED_DEFAULT   # 0 off, 1 normal, 2 double
 static var music := Cfg.VOLUME_DEFAULT     # steps 0-3 (Cfg.VOLUME_DB)
 static var sfx := Cfg.VOLUME_DEFAULT
 static var _loaded := false
@@ -21,9 +25,9 @@ static func load_once() -> void:
 	_loaded = true
 	var cf := ConfigFile.new()
 	if cf.load(FILE) == OK:
-		var e := int(cf.get_value("anim", "effect", Effect.POP))
-		effect = (e if e >= 0 and e < EFFECT_NAMES.size() else Effect.POP) as Effect   # a removed effect: Pop
-		speed = clampi(int(cf.get_value("anim", "speed", 1)), 0, SPEED_NAMES.size() - 1)
+		var e := int(cf.get_value("anim", "effect", EFFECT_DEFAULT))
+		effect = (e if e >= 0 and e < EFFECT_NAMES.size() else EFFECT_DEFAULT) as Effect   # a removed effect: the default
+		speed = clampi(int(cf.get_value("anim", "speed", SPEED_DEFAULT)), 0, SPEED_NAMES.size() - 1)
 		music = clampi(int(cf.get_value("sound", "music", music)), 0, Cfg.VOLUME_DB.size() - 1)
 		sfx = clampi(int(cf.get_value("sound", "sfx", sfx)), 0, Cfg.VOLUME_DB.size() - 1)
 	apply_volume()
