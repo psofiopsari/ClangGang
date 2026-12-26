@@ -921,6 +921,20 @@ func _lost_and_found() -> void:
 			art = art and s.art(i, r.id) != null and s.art(i, r.id).get_width() <= 32
 	_check("lost and found: every one has its icon", art)
 	s.free()
+	Profiles.rename(3, "Tester")
+	var menu: Node = load("res://scenes/menu.tscn").instantiate()
+	root.add_child(menu)
+	var words := menu.find_children("*", "Label", false, false).filter(func(l: Label) -> bool: return l.text == "Lost and Found" and l.visible)
+	var press := InputEventMouseButton.new()
+	press.button_index = MOUSE_BUTTON_LEFT
+	press.pressed = true
+	if words.size() == 1:
+		words[0].gui_input.emit(press)
+	var opened: bool = menu._lost.visible and not words[0].visible
+	menu._lost.visible = false
+	_check("lost and found: opens from the start screen and goes back to it", opened and words[0].visible and not menu._settings_items[0].visible)
+	menu.free()
+	G.in_menu = false
 	Profiles.select(2)
 	_check("lost and found: each profile has its own", Found.count("relic", Cfg.RELICS) == 0)
 	G.stop_saving()

@@ -68,6 +68,15 @@ func _ready() -> void:
 		_add_items()
 		_show_menu(true))
 	add_child(_profiles)
+	_lost = FoundScreen.new()
+	var th := Theme.new()
+	th.default_font = Ui.pixel_font()
+	_lost.theme = th
+	_lost.visibility_changed.connect(func() -> void:
+		if not _lost.visible:
+			_show_settings(false)
+			_show_menu(true))
+	add_child(_lost)
 	if Profiles.current > 0 and Profiles.name_of(Profiles.current) == "":
 		_show_menu(false)
 		_profiles.ask_first()
@@ -75,6 +84,7 @@ func _ready() -> void:
 
 
 var _profiles: ProfileScreen
+var _lost: FoundScreen
 
 
 ## Started by a test or tool script: never open the player's saves.
@@ -102,6 +112,8 @@ func _add_items() -> void:
 	_add_settings()
 	if _profiles != null:
 		move_child(_profiles, -1)
+	if _lost != null:
+		move_child(_lost, -1)
 
 
 func _add_title() -> void:
@@ -216,6 +228,10 @@ func _add_settings() -> void:
 			Game.in_menu = false
 			get_tree().change_scene_to_file(START_SCENE)))
 		y0 += 80.0
+	_menu_items.append(_text_button("Lost and Found", y0, func() -> void:
+		_show_menu(false)
+		_lost.open()))
+	y0 += 80.0
 	_menu_items.append(_text_button("Settings", y0, func() -> void: _show_settings(true)))
 	if Profiles.current > 0:
 		# Who is playing, small at the bottom: click to switch.
