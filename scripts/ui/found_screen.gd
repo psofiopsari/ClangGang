@@ -12,6 +12,7 @@ const TOP := 130.0
 const SIDE := Rect2(1022, 130, 328, 800)
 const SIDE_FILL := Color("1a1622")
 const DARK := Color("2c2638")       # an icon not found yet
+const LOCK_COL := Color("4a4258")
 
 var _pages: Array[Control] = []
 var _tabs: Array[Button] = []
@@ -160,7 +161,14 @@ func _show_pick(id: StringName) -> void:
 	var says := "Not found yet."
 	if known:
 		says = Cfg.relic_text(id) if _page == 0 else Cfg.potion_text(id)
-	var body := _put(_side, says, 16, Cfg.TEXT if known else Cfg.MUTED, Vector2(m, 370), w, centre)
+	var y := 370.0
+	var locked := not Unlocks.is_open(KINDS[_page], id)
+	if locked:
+		_put(_side, "Locked", 16, Cfg.GOLD, Vector2(m, y), w, centre)
+		_put(_side, Unlocks.progress(KINDS[_page], id), 16, Cfg.MUTED, Vector2(m, 520), w, centre)
+		says = Unlocks.goal(KINDS[_page], id)
+		y = 420.0
+	var body := _put(_side, says, 16, Cfg.TEXT if known or locked else Cfg.MUTED, Vector2(m, y), w, centre)
 	body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	body.custom_minimum_size.x = w
 	body.set_deferred("size", Vector2(w, 0))
@@ -173,6 +181,7 @@ func _unhandled_key_input(e: InputEvent) -> void:
 
 
 class Icon extends Control:
+	const LOCK := ["..####..", ".#....#.", ".#....#.", "########", "########", "###..###", "###..###", "########"]
 	var id: StringName
 	var _s: FoundScreen
 	var _i := 0
@@ -192,8 +201,16 @@ class Icon extends Control:
 
 	func _draw() -> void:
 		var known := Found.has(KINDS[_i], id)
+		var locked := not Unlocks.is_open(KINDS[_i], id)
+		if locked:
+			var px := _k * 2
+			var at := (size - Vector2.ONE * 8 * px) * 0.5
+			for y in 8:
+				for x in 8:
+					if LOCK[y][x] == "#":
+						draw_rect(Rect2(at + Vector2(x, y) * px, Vector2.ONE * px), LOCK_COL)
 		var t := FoundScreen.art(_i, id) if known else FoundScreen.shape(_i, id)
-		if t != null:
+		if t != null and not locked:
 			var sz := t.get_size() * maxi(1, mini(_k, int(size.x / t.get_width())))
 			draw_texture_rect(t, Rect2(((size - sz) * 0.5).round(), sz), false, Color.WHITE if known else DARK)
 		if not _big and _s._picks[_i] == id:

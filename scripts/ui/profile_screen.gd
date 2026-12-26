@@ -91,30 +91,42 @@ func _show_list() -> void:
 	_link(_list, "Back", Vector2(SCREEN.x * 0.5 - 100, 960), 200).pressed.connect(func() -> void: back())
 
 
-## Rename and Delete under a box; Delete asks first.
+## Rename, Delete and Unlock all under a box; the last two ask first.
 func _foot(i: int, x: float) -> void:
 	var y := BOX_Y + BOX.y + 16
 	var ren := _link(_list, "Rename", Vector2(x + 40, y), 150)
 	var del := _link(_list, "Delete", Vector2(x + BOX.x - 190, y), 150)
-	var sure := Main.label("Erase it for good?", 20, Cfg.BAD)
+	var all := _link(_list, "Unlock all", Vector2(x + 100, y + 40), 200)
+	var has_all := Unlocks.has_all(i)
+	var sure := Main.label("", 20, Cfg.BAD)
 	sure.position = Vector2(x, y)
 	sure.size = Vector2(BOX.x, 40)
 	sure.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_list.add_child(sure)
-	var yes := _link(_list, "Erase", Vector2(x + 40, y + 40), 150)
-	var no := _link(_list, "Keep", Vector2(x + BOX.x - 190, y + 40), 150)
-	var asking := func(on: bool) -> void:
+	var yes := _link(_list, "", Vector2(x + 40, y + 40), 150)
+	var no := _link(_list, "", Vector2(x + BOX.x - 190, y + 40), 150)
+	var todo := [Callable()]
+	# `what`: [question, yes, no, what yes does], or [] for the plain links.
+	var asking := func(what: Array) -> void:
+		var on := not what.is_empty()
 		ren.visible = not on
 		del.visible = not on
+		all.visible = not on and not has_all
 		sure.visible = on
 		yes.visible = on
 		no.visible = on
-	asking.call(false)
+		if on:
+			sure.text = what[0]
+			yes.text = what[1]
+			no.text = what[2]
+			todo[0] = what[3]
+	asking.call([])
 	ren.pressed.connect(func() -> void: _ask_name(i, false))
-	del.pressed.connect(func() -> void: asking.call(true))
-	no.pressed.connect(func() -> void: asking.call(false))
+	del.pressed.connect(func() -> void: asking.call(["Erase it for good?", "Erase", "Keep", Profiles.erase.bind(i)]))
+	all.pressed.connect(func() -> void: asking.call(["Unlock everything?", "Unlock", "No", Unlocks.unlock_all.bind(i)]))
+	no.pressed.connect(func() -> void: asking.call([]))
 	yes.pressed.connect(func() -> void:
-		Profiles.erase(i)
+		(todo[0] as Callable).call()
 		_show_list())
 
 

@@ -30,6 +30,7 @@ signal colour_lock_wanted       # Colour Lock: a stage started, pick a colour
 signal fluke(totem: Array, odds: float)      # a straight forge rarer than Cfg.HALL_ODDS
 signal album_found(combos: Array)               # album entries this forge filled
 signal potion_used(id: StringName, where: String, text: String)   # a potion was spent
+signal unlocked(kind: String, id: StringName)   # "relic" or "potion": a goal in Unlocks was met
 
 var seed_value := 0
 var rng_forge := RandomNumberGenerator.new()
@@ -65,15 +66,20 @@ var well_pts := 0.0            # Wishing Well: wild shape chance it added this r
 var wish_pts := 0.0            # Wishbone: legendary chance it added this run
 var snow_pts := 0.0            # Snowball: mythic chance it built up since the last mythic part
 var toaster_n := 0             # Toaster: strikes on the totem on the anvil (reset by each forge)
+var totem_strikes := 0         # strikes on the totem on the anvil, however they were paid
 var _live_odds := ""           # Cherries / Treasure Map: what their bonus is built from, to notice changes
 var _well_live := false        # off while new_run sets the starting gold
 
 ## Gold. Every increase is one gold gain (On gold: Wishing Well); spending is not.
 var gold := 0:
 	set(v):
-		if v > gold and _well_live:
+		var gain := v - gold
+		if gain > 0 and _well_live:
 			_on_gold_gain()
 		gold = v
+		if _saving and _well_live:
+			Unlocks.add("gold_gained", gain)
+			Unlocks.best("gold_held", v)
 var free_forge := false        # the forge after a fill costs nothing (only with Cfg.FREE_FORGE_AFTER_FILL)
 var forges := 0
 var stage_start_forges := 0     # `forges` when this stage was dealt
@@ -122,6 +128,8 @@ func _ready() -> void:
 			_snowball_reset())
 	changed.connect(func() -> void: _unsaved = true)
 	bench_changed.connect(func() -> void: _unsaved = true)
+	bench_changed.connect(_goal_bench)
+	potion_used.connect(func(_id: StringName, _w: String, _t: String) -> void: _goal("potions"))
 	new_run()
 
 
@@ -527,6 +535,7 @@ func forge(forced: Array = []) -> bool:
 	timing = true
 	cooldown_left = forge_cooldown()
 	toaster_n = 0   # Toaster: a new totem, a cold forge
+	totem_strikes = 0
 	if forced.is_empty():
 		anvil = Roller.roll_totem(rng_forge, mods(), forges)
 	else:
@@ -592,6 +601,8 @@ func forge(forced: Array = []) -> bool:
 	var left := forges_left()
 	if left == Stages.LOW_FORGES or left == 1:
 		Sfx.forge_limit_warning()
+	for p: Part in anvil:
+		_goal_part(p)
 	forged.emit(anvil)
 	_anvil_changed()
 	_hall_check()
@@ -673,6 +684,7 @@ func _sell_anvil() -> void:
 	midas = false
 	Sfx.sell()
 	sold.emit(price)
+	_goal_sold(sold_parts)
 	_cauldron(sold_parts)
 	# Spare Parts: one random part of the sold totem drops onto the bench.
 	if has_relic(&"spare_parts"):
@@ -766,6 +778,7 @@ func strike(pos: int) -> bool:
 	_roll_lost(p)
 	anvil[pos] = p
 	anvil_struck = true
+	_goal_part(p)
 	# Colour Bleed: each other part may take the new part's colour (rainbow spreads too).
 	if has_relic(&"colour_bleed"):
 		for n in 3:
@@ -882,6 +895,7 @@ func _trigger(id: StringName, chain: Dictionary) -> void:
 					break
 				var p := Roller.roll_part(rng_relic, mods())
 				p.benched = true
+				_goal_part(p)
 				bench[slot] = p
 				bench_changed.emit()
 				relic_fired.emit(id, "bench:%d" % slot, "")
@@ -955,6 +969,9 @@ func _trigger(id: StringName, chain: Dictionary) -> void:
 ## After any strike (a reroll, a swap or a bench move, free or paid): the On strike relics
 ## (Free Sample acts in the payment itself).
 func _after_strike(_where: String) -> void:
+	totem_strikes += 1
+	if _saving:
+		Unlocks.best("totem_strikes", totem_strikes)
 	var chain := {&"steady_hands": true}
 	for id in owned_with(&"strike"):
 		_trigger(id, chain)
@@ -965,7 +982,7 @@ func _after_strike(_where: String) -> void:
 func _cauldron(parts: Array) -> void:
 	if not has_relic(&"cauldron"):
 		return
-	var legend := Cfg.POTIONS.filter(func(p: Dictionary) -> bool: return p.tier == Cfg.Tier.LEGENDARY)
+	var legend := Cfg.POTIONS.filter(func(p: Dictionary) -> bool: return p.tier == Cfg.Tier.LEGENDARY and Unlocks.is_open("potion", p.id))
 	for p in parts:
 		if p == null or (p as Part).rarity != Cfg.Rarity.MYTHIC or legend.is_empty():
 			continue
@@ -1030,7 +1047,7 @@ func random_potion(rng: RandomNumberGenerator) -> StringName:
 	var tier := Roller.roll_weighted(rng, Cfg.POTION_TIER_WEIGHTS)
 	for k in 4:
 		var t := (tier - k + 4) % 4
-		var of_tier := Cfg.POTIONS.filter(func(p: Dictionary) -> bool: return p.tier == t)
+		var of_tier := Cfg.POTIONS.filter(func(p: Dictionary) -> bool: return p.tier == t and Unlocks.is_open("potion", p.id))
 		if not of_tier.is_empty():
 			return of_tier[rng.randi_range(0, of_tier.size() - 1)].id
 	return Cfg.POTIONS[0].id
@@ -1153,11 +1170,13 @@ func place(i: int) -> bool:
 		for j in shelf.size():
 			if j != i and slot_fits(j) and (second < 0 or float(shelf[j].odds) < float(shelf[second].odds)):
 				second = j
+	_goal_filled(i)
 	shelf[i].totem = anvil.duplicate()
 	free_forge = Cfg.FREE_FORGE_AFTER_FILL
 	_fill_rewards(i)
 	placed.emit(i)
 	if second >= 0:
+		_goal_filled(second)
 		shelf[second].totem = anvil.duplicate()
 		var pay: int = shelf[second].gold
 		if pay > 0:
@@ -1229,6 +1248,7 @@ func end_run() -> void:
 		return
 	lost = true
 	timing = false
+	_goal("losses")
 	Sfx.denied()
 	run_lost.emit()
 	changed.emit()
@@ -1258,8 +1278,11 @@ func _check_win() -> void:
 		if carry > 0:
 			relic_fired.emit(&"umbrella", "forges", "+%d" % carry)
 	gold += b
+	if not bench.has(null):
+		_goal("full_bench")
 	if stage >= Stages.COUNT:
 		is_won = true
+		_goal("wins")
 		timing = false
 		save_run()
 		Sfx.win()
@@ -1284,6 +1307,8 @@ func next_stage() -> void:
 		_trigger(id, chain)
 	stage_done = false
 	stage += 1
+	if _saving:
+		Unlocks.best("stage", stage)
 	_deal_stage()
 	Sfx.stage_start()
 	if has_relic(&"wild_card"):
@@ -1417,6 +1442,7 @@ func debug_clear_stage() -> void:
 
 
 func _anvil_changed() -> void:
+	_goal_totem()
 	if anvil.any(func(p: Part) -> bool: return p != null and not p.pristine()):
 		tainted = true   # striking that part away doesn't bring Pristine back (Soap does)
 	var now: Array[int] = []
@@ -1840,6 +1866,7 @@ func use_potion(b: int, pos: int) -> bool:
 					p.rarity -= 1
 				&"booster":
 					p.rarity += 1
+					_goal_part(p)
 				&"gamble":
 					var up := rng_relic.randf() < Cfg.GAMBLE_UP
 					p.rarity = clampi(p.rarity + (1 if up else -1), 0, Cfg.Rarity.MYTHIC)
@@ -1970,6 +1997,56 @@ func _grow_bench() -> void:
 	bench_changed.emit()
 
 
+# --- Goals that unlock relics and potions (Unlocks) ---
+# Counted only while a profile is playing (_saving), never in tests, tools or robots.
+
+func _goal(key: String, n := 1) -> void:
+	if _saving:
+		Unlocks.add(key, n)
+
+
+static func _doubles(parts: Array) -> int:
+	return parts.filter(func(p: Variant) -> bool: return p is Part and (p as Part).is_double()).size()
+
+
+## A part you got (forge, strike, shop, Parcel, Booster).
+func _goal_part(p: Part) -> void:
+	if p != null and p.rarity == Cfg.Rarity.LEGENDARY:
+		_goal("legendaries")
+
+
+func _goal_bench() -> void:
+	if _saving:
+		Unlocks.best("bench_doubles", _doubles(bench))
+
+
+## The totem as it is now, forged or put together (the same tests as the relics these unlock).
+func _goal_totem() -> void:
+	if not _saving or not has_totem():
+		return
+	Unlocks.best("totem_doubles", _doubles(anvil))
+	if _all_parts(func(p: Part) -> bool: return p.shape_count(Cfg.LADYBUG_SHAPE) > 0):
+		Unlocks.best("three_stars", 1)
+	if _all_parts(func(p: Part) -> bool: return p.rainbow_count() == p.colors().size()):
+		Unlocks.best("three_rainbow", 1)
+	if _all_parts(func(p: Part) -> bool: return p.rarity >= Cfg.WISHBONE_RARITY):
+		Unlocks.best("three_rare", 1)
+	if _all_parts(func(p: Part) -> bool: return p.rarity >= Cfg.TROPHY_RARITY):
+		Unlocks.best("three_epic", 1)
+
+
+func _goal_sold(parts: Array) -> void:
+	_goal("totems_sold")
+	_goal("doubles_sold", _doubles(parts))
+	_goal("mythics_sold", parts.filter(func(p: Variant) -> bool: return p is Part and (p as Part).rarity == Cfg.Rarity.MYTHIC).size())
+
+
+func _goal_filled(i: int) -> void:
+	_goal("slots")
+	if shelf[i].def.get("pristine", false):
+		_goal("pristine")
+
+
 # --- The shop ------------------------------------------------------------
 
 func open_shop() -> void:
@@ -1991,7 +2068,7 @@ func _stock_shop() -> void:
 	# Unique relics you own are out of the pool; stackable ones stay until their max.
 	var pool: Array[Dictionary] = []
 	for r in Cfg.RELICS:
-		if not relic_maxed(r.id):
+		if not relic_maxed(r.id) and Unlocks.is_open("relic", r.id):
 			pool.append(r)
 	for i in Cfg.SHOP_RELICS:
 		if pool.is_empty():
@@ -2114,6 +2191,7 @@ func buy_part(i: int) -> bool:
 		return false
 	o.sold = true
 	bench[slot] = (o.part as Part).copy()
+	_goal_part(o.part)
 	Sfx.buy()
 	bench_changed.emit()
 	changed.emit()
@@ -2143,7 +2221,9 @@ func start_saving() -> void:
 		new_run()
 	_unsaved = false
 	_saving = true
-	Found.first_look(relics, bench, load_runs())
+	var runs := load_runs()
+	Found.first_look(relics, bench, runs)
+	Unlocks.first_look(self, runs.size())
 	changed.emit()
 	bench_changed.emit()
 
@@ -2157,6 +2237,7 @@ func stop_saving() -> void:
 func save_progress() -> void:
 	if not _saving:
 		return
+	Unlocks.flush()
 	_unsaved = false
 	_save_t = 0.0
 	var file := Profiles.path(Profiles.RUN)

@@ -151,6 +151,7 @@ func _run() -> void:
 	_profiles()
 	_empty_hall()
 	_lost_and_found()
+	_locks()
 	_part_tags()
 	_halls()
 	_safety()
@@ -931,6 +932,137 @@ func _lost_and_found() -> void:
 	Hall.enabled = was
 	Hall.reset()
 	Found.reset()
+
+
+## The locks (Unlocks): each goal is reached by playing, never by calling it.
+func _locks() -> void:
+	var roll := func(w: Array) -> void:   # the shop comes every 10 forges
+		_forge(w)
+		if G.shop_is_open:
+			G.close_shop()
+	var S := Cfg.Shape
+	var C := Cfg.Col
+	var was := Hall.enabled
+	var rel := func() -> int: return Cfg.RELICS.size() - Unlocks.only_open("relic", Cfg.RELICS).size()
+	var pot := func() -> int: return Cfg.POTIONS.size() - Unlocks.only_open("potion", Cfg.POTIONS).size()
+	_check("locks: none without a profile (tests, robots)", rel.call() == 0 and pot.call() == 0)
+	Profiles.root = SAVE_ROOT
+	G.stop_saving()
+	Hall.enabled = true
+	for i in [2, 3]:
+		Profiles.erase(i)
+	Profiles.current = 0
+	Profiles.select(3)
+	_check("locks: a new profile has %d relics and %d potions locked, no commons" % [rel.call(), pot.call()], rel.call() == 20 and pot.call() == 4 and Unlocks.GOALS.size() == 24 \
+		and Cfg.RELICS.all(func(r: Dictionary) -> bool: return r.tier > 0 or Unlocks.is_open("relic", r.id)))
+	var seen := {}
+	G.new_run(5)
+	for i in 150:
+		G._stock_shop()
+		for o: Dictionary in G.shop_relics:
+			seen["relic:%s" % o.id] = true
+		for o: Dictionary in G.shop_potions:
+			seen["potion:%s" % o.id] = true
+	_check("locks: a locked one is never in the shop (%d kinds seen)" % seen.size(), seen.size() > 55 and seen.keys().all(func(k: String) -> bool: return not Unlocks.GOALS.has(k)))
+	var news: Array = []
+	var hear := func(kind: String, id: StringName) -> void: news.append("%s:%s" % [kind, id])
+	G.unlocked.connect(hear)
+	var got := func(what: String) -> bool: return news.count(what) == 1 and Unlocks.is_open(what.get_slice(":", 0), StringName(what.get_slice(":", 1)))
+	var plain := func(sh: int, col: int, rar: int) -> Array: return [Part.make(sh, col, rar), Part.make(sh, col, rar), Part.make(sh, col, rar)]
+	G.gold = 499
+	_check("locks: 499 gold is not 500", not got.call("relic:treasure_map"))
+	G.gold = 500
+	_check("locks: hold 500 -> Treasure Map", got.call("relic:treasure_map"))
+	G.gold = 100
+	roll.call(plain.call(S.STAR, C.RED, 0))
+	_check("locks: 3 stars -> Ladybug, told once", got.call("relic:ladybug") and news.size() == 2)
+	roll.call([Part.make(S.CIRCLE, C.RAINBOW, 0), Part.make(S.SQUARE, C.RAINBOW, 0), Part.make(S.SQUARE, C.RED, 0)])
+	G.bench[0] = Potion.make(&"rainbow")
+	_check("locks: 2 rainbow are not enough", not got.call("relic:four_leaf_clover"))
+	G.use_potion(0, 2)
+	_check("locks: a potion helps: 3 rainbow -> Four-Leaf Clover", got.call("relic:four_leaf_clover"))
+	roll.call(plain.call(S.CIRCLE, C.RED, 2))
+	_check("locks: 3 rare -> Wishbone, not Trophy", got.call("relic:wishbone") and not got.call("relic:trophy"))
+	roll.call(plain.call(S.CIRCLE, C.RED, 3))
+	_check("locks: 3 epic -> Trophy", got.call("relic:trophy"))
+	roll.call([Part.make(S.CIRCLE, C.RED, 5, S.SQUARE, C.BLUE), Part.make(S.CIRCLE, C.RED, 0, S.SQUARE, C.BLUE), Part.make(S.SQUARE, C.RED, 0)])
+	_check("locks: 2 doubles on a totem -> Jackpot", got.call("relic:jackpot"))
+	roll.call(plain.call(S.CIRCLE, C.RED, 0))
+	_check("locks: a mythic sold -> Cauldron; 2 of 10 doubles sold", got.call("relic:cauldron") and Unlocks.progress("relic", &"price_tag") == "2 / 10")
+	for i in 4:
+		roll.call([Part.make(S.CIRCLE, C.RED, 0, S.SQUARE, C.BLUE), Part.make(S.CIRCLE, C.RED, 0, S.SQUARE, C.BLUE), Part.make(S.SQUARE, C.RED, 4)])
+	roll.call(plain.call(S.CIRCLE, C.RED, 4))
+	_check("locks: 10 doubles sold -> Price Tag", got.call("relic:price_tag"))
+	_check("locks: 7 legendary parts so far", Unlocks.progress("relic", &"crown") == "7 / 10")
+	roll.call(plain.call(S.CIRCLE, C.RED, 4))
+	_check("locks: 10 legendary parts -> Crown Temple", got.call("relic:crown"))
+	G.gold = 100000
+	_check("locks: 5000 gained -> Wishing Well", got.call("relic:wishing_well"))
+	for i in 9:
+		G.strike(0)
+	_check("locks: 9 strikes are not 10", not got.call("relic:toaster"))
+	G.strike(0)
+	_check("locks: 10 strikes on one totem -> Toaster", got.call("relic:toaster"))
+	G.bench[0] = Part.make(S.CIRCLE, C.RED, 0, S.SQUARE, C.BLUE)
+	G.bench[1] = Part.make(S.CIRCLE, C.RED, 0, S.SQUARE, C.BLUE)
+	G.bench_changed.emit()
+	_check("locks: 2 doubles on the bench -> Cherries", got.call("relic:cherries"))
+	for i in 25:   # one may be refused: the struck part can already be red
+		G.bench[0] = Potion.make([&"red", &"blue"][i % 2])
+		G.use_potion(0, 0)
+	_check("locks: 25 potions used -> Mirror", got.call("potion:mirror"))
+	# Fill whole stages the honest way: easy slots, one of them pristine.
+	var filled := 0
+	for st in 10:
+		var before: int = G.stage
+		for i in G.shelf.size():
+			G.shelf[i].def = {"conds": [], "text": "", "pristine": st < 5 and i < 2}
+			G._anvil_changed()
+			roll.call(plain.call(S.CIRCLE, C.RED, 0))
+			filled += int(G.place(i))
+			if filled == 1:
+				_check("locks: the first pristine slot -> Small Hammer", got.call("relic:small_hammer"))
+			if st == 0 and i == 4:
+				_check("locks: the bench is not checked before the stage ends", not got.call("relic:sourdough"))
+				G.bench[0] = Part.make(S.CIRCLE, C.RED, 0)
+		if st == 0:
+			_check("locks: a full bench at the end of a stage -> Sourdough", G.stage_done and got.call("relic:sourdough"))
+		G.next_stage()
+		var want: String = {4: "relic:head_start", 6: "relic:hourglass", 8: "relic:disco_ball", 10: "potion:mulligan"}.get(G.stage, "")
+		if want != "" and G.stage > before:
+			_check("locks: reach stage %d -> %s" % [G.stage, want], got.call(want))
+	_check("locks: win -> Anchor; 10 pristine -> Smudge; %d slots" % filled, G.is_won and filled == 60 and got.call("relic:anchor") and got.call("potion:smudge"))
+	G.new_run(6)
+	G.gold = 1000000
+	for i in 100 - int(Unlocks._n.totems_sold) + 1:
+		roll.call(plain.call(S.CIRCLE, C.RED, 0))
+	_check("locks: 100 totems sold -> Oven Mitt", got.call("relic:spare_parts"))
+	_check("locks: Domino counts slots over runs: %s" % Unlocks.progress("relic", &"domino"), Unlocks.progress("relic", &"domino") == "60 / 100" and rel.call() == 1)
+	G.end_run()
+	_check("locks: lose -> Extra Time; each told once", got.call("potion:extra_time") and news.size() == 23)
+	G.unlocked.disconnect(hear)
+	G.save_progress()
+	Unlocks.reset()
+	_check("locks: kept on disk", rel.call() == 1 and pot.call() == 0 and Unlocks.progress("relic", &"domino") == "60 / 100")
+	Profiles.select(2)
+	_check("locks: another profile has its own", rel.call() == 20)
+	G.gold = 40
+	G.save_progress()
+	_check("locks: its file doesn't hide the Help window", FileAccess.file_exists(Profiles.path(Unlocks.FILE)) and Profiles.first_day())
+	Found.add("relic", &"trophy")
+	_check("locks: something already found is never locked", Unlocks.is_open("relic", &"trophy") and rel.call() == 19)
+	Unlocks.unlock_all(2)
+	_check("locks: Unlock all, still not found", rel.call() == 0 and pot.call() == 0 and Unlocks.has_all(2) and not Unlocks.has_all(3) and not Found.has("relic", &"anchor"))
+	G.stop_saving()
+	for i in [2, 3]:
+		Profiles.erase(i)
+	G.stop_saving()
+	Profiles.current = 0
+	Profiles.root = "user://"
+	Hall.enabled = was
+	Hall.reset()
+	Found.reset()
+	Unlocks.reset()
 
 
 ## A brand new profile's Hall of Fame: every box can be hovered (it crashed, user 2026-12-24).

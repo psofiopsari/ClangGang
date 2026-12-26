@@ -108,6 +108,9 @@ func _ready() -> void:
 		ov.z_index = 10
 	_apply_cosmetics()
 	Game.album_found.connect(func(_c: Array) -> void: _apply_cosmetics())
+	var note := UnlockNote.new()
+	note.z_index = 11   # over the shop and the other overlays
+	add_child(note)
 	_debug = DebugPanel.new()
 	add_child(_debug)
 

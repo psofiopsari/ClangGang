@@ -50,6 +50,7 @@ static func select(i: int) -> void:
 	_save_index()
 	Hall.reset()
 	Found.reset()
+	Unlocks.reset()
 	_game().start_saving()
 
 
@@ -87,6 +88,7 @@ static func erase(i: int) -> void:
 	if i == current:
 		Hall.reset()
 		Found.reset()
+		Unlocks.reset()
 		_game().start_saving()
 
 
@@ -97,7 +99,7 @@ static func first_day() -> bool:
 		return false
 	var played: bool = _game().forges > 0
 	for f in _files(current):
-		played = played or not f.begins_with(RUN)
+		played = played or not (f.begins_with(RUN) or f == Unlocks.FILE)
 	write(path(SEEN), {"help": true})
 	return not played
 
