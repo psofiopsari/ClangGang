@@ -33,6 +33,7 @@ var _meter: Control
 var _colour_lock: ColourLockOverlay
 var _fluke: FlukeOverlay
 var _hall: HallScreen
+var _lost: FoundScreen
 var _bg: TextureRect
 var _anvil_panel: Panel
 var _anvil_pristine: Control   # (user, 2026-12-16) the anvil border in the Pristine colour with a soft glow, shown while the totem is Pristine
@@ -92,6 +93,7 @@ func _ready() -> void:
 	add_child(_colour_lock)
 	_fluke = FlukeOverlay.new()
 	_hall = HallScreen.new()
+	_lost = FoundScreen.new()
 	_help = HelpOverlay.new()
 	var stage_ov := StageOverlay.new()
 	var win_ov := WinOverlay.new()
@@ -99,9 +101,10 @@ func _ready() -> void:
 	add_child(win_ov)
 	add_child(_fluke)
 	add_child(_hall)
+	add_child(_lost)
 	add_child(_help)
 	# Overlays sit above the hammer (z 5, so its wind-up reaches over the right panel).
-	for ov: Control in [shop, _colour_lock, stage_ov, win_ov, _fluke, _hall, _help]:
+	for ov: Control in [shop, _colour_lock, stage_ov, win_ov, _fluke, _hall, _lost, _help]:
 		ov.z_index = 10
 	_apply_cosmetics()
 	Game.album_found.connect(func(_c: Array) -> void: _apply_cosmetics())
@@ -384,12 +387,13 @@ func _build_right() -> void:
 	_relic_row.size = Vector2(OddsPanel.TABLE_W, 60)
 	_relic_row.add_theme_constant_override("h_separation", RELIC_GAP)
 	add_child(_relic_row)
-	# The quiet line at the foot of the panel (user, 2026-12-23): plain faint words, no boxes.
-	# The Hall of Fame is also on H.
+	# The two quiet lines at the foot of the panel (user, 2026-12-23): plain faint words, no boxes.
+	# The Hall of Fame is also on H, Lost and Found on L.
 	var foot_y := RIGHT.end.y - 60
-	_quiet_link("Hall of Fame", Vector2(x, foot_y), 144).pressed.connect(func() -> void: _hall.open())
-	_quiet_link("Help", Vector2(x + 172, foot_y), 48).pressed.connect(func() -> void: _help.open())
-	_sky_btn = _quiet_link("Night sky", Vector2(x + 248, foot_y), 108)   # says the sky it switches to
+	_quiet_link("Hall of Fame", Vector2(x, foot_y - FOOT_H), 144).pressed.connect(func() -> void: _hall.open())
+	_quiet_link("Lost and Found", Vector2(x + 172, foot_y - FOOT_H), 168).pressed.connect(func() -> void: _lost.open())
+	_quiet_link("Help", Vector2(x, foot_y), 48).pressed.connect(func() -> void: _help.open())
+	_sky_btn = _quiet_link("Night sky", Vector2(x + 76, foot_y), 108)   # says the sky it switches to
 	_sky_btn.visible = not Ui.PLAIN_BLACK
 	_sky_btn.pressed.connect(func() -> void: _set_background(NightSky.NIGHT if _bg_mode() == NightSky.DAY else NightSky.DAY))
 	_sky_btn_look()
@@ -749,17 +753,24 @@ func _unhandled_input(e: InputEvent) -> void:
 		match e.keycode:
 			KEY_ESCAPE:
 				# Back to the start screen (settings, a new game); the run waits (user, 2026-12-20).
-				if not Game.shop_is_open and not _fluke.visible and not _hall.visible and not _help.visible:
+				if not Game.shop_is_open and not _fluke.visible and not _hall.visible and not _lost.visible and not _help.visible:
 					Game.in_menu = true
 					get_viewport().set_input_as_handled()
 					get_tree().change_scene_to_file("res://scenes/menu.tscn")
 			KEY_H:
 				if not _fluke.visible:
 					_hall.visible = not _hall.visible
+					_lost.visible = false
 					if _hall.visible:
 						_hall.open()
+			KEY_L:
+				if not _fluke.visible:
+					_lost.visible = not _lost.visible
+					_hall.visible = false
+					if _lost.visible:
+						_lost.open()
 			KEY_SPACE:
-				if not Game.shop_is_open and not Game.is_won and not Game.stage_done and not _fluke.visible and not _hall.visible and not _help.visible:
+				if not Game.shop_is_open and not Game.is_won and not Game.stage_done and not _fluke.visible and not _hall.visible and not _lost.visible and not _help.visible:
 					_forge_btn.smack()
 				get_viewport().set_input_as_handled()
 			KEY_ENTER, KEY_KP_ENTER:

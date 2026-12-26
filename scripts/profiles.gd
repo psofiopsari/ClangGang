@@ -49,6 +49,7 @@ static func select(i: int) -> void:
 	DirAccess.make_dir_recursive_absolute(dir(current))
 	_save_index()
 	Hall.reset()
+	Found.reset()
 	_game().start_saving()
 
 
@@ -85,6 +86,7 @@ static func erase(i: int) -> void:
 	_save_index()
 	if i == current:
 		Hall.reset()
+		Found.reset()
 		_game().start_saving()
 
 

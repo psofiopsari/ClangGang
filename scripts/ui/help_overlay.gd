@@ -9,7 +9,7 @@ const WIN := Vector2(384, 336)
 const FS := 32
 const LINE := 32
 const LUCK := ["Bad luck? Move them around, save one on the bench,", "drink something, buy something weird. There's always a way."]
-const KEYS := "Space forge    H hall of fame    M mute    F11 fullscreen"
+const KEYS := "Space forge    H hall of fame    L lost and found    M mute    F11 fullscreen"
 const ARROW := preload("res://art/ui/help_arrow.png")   # the user's, 15x8
 
 var _pics: Control

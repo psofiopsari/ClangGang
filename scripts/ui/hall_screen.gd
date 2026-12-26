@@ -40,10 +40,10 @@ func _init() -> void:
 	title.position = Vector2(LEFT + 6, 40)
 	card.add_child(title)
 	for i in 2:
-		var b := _link(card, ["Trophies", "Album"][i], Vector2(PANEL.size.x * 0.5 - 160 + i * 160, 40))
+		var b := link(card, ["Trophies", "Album"][i], Vector2(PANEL.size.x * 0.5 - 160 + i * 160, 40))
 		b.pressed.connect(func() -> void: _show_page(i))
 		_tabs.append(b)
-	_link(card, "Close", Vector2(LEFT + WIDE - 154, 40), HORIZONTAL_ALIGNMENT_RIGHT).pressed.connect(func() -> void: visible = false)
+	link(card, "Close", Vector2(LEFT + WIDE - 154, 40), HORIZONTAL_ALIGNMENT_RIGHT).pressed.connect(func() -> void: visible = false)
 	for i in 2:
 		var p := Control.new()
 		p.position = Vector2(LEFT, TOP)
@@ -54,7 +54,7 @@ func _init() -> void:
 
 
 ## A word that works as a button (like the foot line of the game).
-func _link(on: Control, text: String, at: Vector2, align := HORIZONTAL_ALIGNMENT_CENTER) -> Button:
+static func link(on: Control, text: String, at: Vector2, align := HORIZONTAL_ALIGNMENT_CENTER) -> Button:
 	var b := Button.new()
 	b.text = text
 	b.focus_mode = Control.FOCUS_NONE

@@ -150,6 +150,7 @@ func _run() -> void:
 	_new_content()
 	_profiles()
 	_empty_hall()
+	_lost_and_found()
 	_part_tags()
 	_halls()
 	_safety()
@@ -875,6 +876,61 @@ func _profiles() -> void:
 	Profiles.current = 0
 	Profiles.root = "user://"
 	Hall.reset()
+
+
+## Lost and Found: fills in as you get relics and potions, one per profile.
+func _lost_and_found() -> void:
+	var was := Hall.enabled
+	Profiles.root = SAVE_ROOT
+	G.stop_saving()
+	Hall.enabled = true
+	for i in [2, 3]:
+		Profiles.erase(i)
+	Profiles.current = 0
+	Profiles.select(3)
+	_check("lost and found: a new profile has nothing", Found.count("relic", Cfg.RELICS) == 0 and Found.count("potion", Cfg.POTIONS) == 0 and not FileAccess.file_exists(Profiles.path(Found.FILE)))
+	G.new_run(5)
+	G.gain_relic(&"apple")
+	G._give_potion(&"soap")
+	Found.paused = true
+	G.gain_relic(&"comet")
+	Found.paused = false
+	G.new_run(6)
+	Found.reset()
+	_check("lost and found: kept after the run, on disk; debug gifts don't count", Found.has("relic", &"apple") and Found.has("potion", &"soap") and not Found.has("relic", &"comet"))
+	G.gold = 999
+	G.open_shop()
+	G.buy_relic(0)
+	G.buy_potion(0)
+	_check("lost and found: bought in the shop counts", Found.has("relic", G.shop_relics[0].id) and Found.has("potion", G.shop_potions[0].id))
+	G.close_shop()
+	var s: Control = load("res://scripts/ui/found_screen.gd").new()
+	root.add_child(s)
+	s.open()
+	var icons := s.find_children("*", "Control", true, false).filter(func(c: Node) -> bool: return "_big" in c and not c._big)
+	for i in 2:
+		s._show_page(i)
+		for c: Control in icons:
+			if c._i == i:   # only the open page can be hovered
+				c.mouse_entered.emit()
+	_check("lost and found: an icon for every relic and potion (%d), all can be hovered" % icons.size(), icons.size() == Cfg.RELICS.size() + Cfg.POTIONS.size())
+	var art := true
+	for i in 2:
+		for r: Dictionary in s.rows(i):
+			art = art and s.art(i, r.id) != null and s.art(i, r.id).get_width() <= 32
+	_check("lost and found: every one has its icon", art)
+	s.free()
+	Profiles.select(2)
+	_check("lost and found: each profile has its own", Found.count("relic", Cfg.RELICS) == 0)
+	G.stop_saving()
+	for i in [2, 3]:
+		Profiles.erase(i)
+	G.stop_saving()
+	Profiles.current = 0
+	Profiles.root = "user://"
+	Hall.enabled = was
+	Hall.reset()
+	Found.reset()
 
 
 ## A brand new profile's Hall of Fame: every box can be hovered (it crashed, user 2026-12-24).

@@ -48,10 +48,14 @@ func _init() -> void:
 	var relic_pick := _opt(names, 0)
 	relrow.add_child(relic_pick)
 	relrow.add_child(_btn("Give it", func() -> void:
-		Game.gain_relic(Cfg.RELICS[relic_pick.selected].id)))
+		Found.paused = true   # gifts from here don't count as found
+		Game.gain_relic(Cfg.RELICS[relic_pick.selected].id)
+		Found.paused = false))
 	relrow.add_child(_btn("Give all", func() -> void:
+		Found.paused = true
 		for r in Cfg.RELICS:
-			Game.gain_relic(r.id)))
+			Game.gain_relic(r.id)
+		Found.paused = false))
 	v.add_child(relrow)
 
 	# Potions go to the first free bench slot (nothing happens when the bench is full).
@@ -63,10 +67,14 @@ func _init() -> void:
 	var potion_pick := _opt(pnames, 0)
 	potrow.add_child(potion_pick)
 	potrow.add_child(_btn("Give it", func() -> void:
+		Found.paused = true
 		Game._give_potion(Cfg.POTIONS[potion_pick.selected].id)
+		Found.paused = false
 		Game.changed.emit()))
 	potrow.add_child(_btn("+1 bench slot", func() -> void:
-		Game.gain_relic(&"deep_bench")))
+		Found.paused = true
+		Game.gain_relic(&"deep_bench")
+		Found.paused = false))
 	v.add_child(potrow)
 
 	v.add_child(Main.label("Forge a chosen totem (top, middle, bottom)", 18, Cfg.TEXT))

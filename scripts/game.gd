@@ -1020,6 +1020,7 @@ func _give_potion(potion_id: StringName) -> int:
 	var slot := free_bench_slot()
 	if slot >= 0 and not Cfg.potion(potion_id).is_empty():
 		bench[slot] = Potion.make(potion_id)
+		Found.add("potion", potion_id)
 		bench_changed.emit()
 	return slot
 
@@ -1927,6 +1928,7 @@ func buy_potion(i: int) -> bool:
 		return false
 	o.sold = true
 	bench[slot] = Potion.make(o.id)
+	Found.add("potion", o.id)
 	Sfx.buy()
 	bench_changed.emit()
 	changed.emit()
@@ -2072,6 +2074,7 @@ func gain_relic(id: StringName) -> void:
 	if relic_maxed(id):
 		return
 	relics.append(id)
+	Found.add("relic", id)
 	_set_part_rules()
 	if id == &"colour_lock":
 		colour_lock_wanted.emit()
@@ -2140,6 +2143,7 @@ func start_saving() -> void:
 		new_run()
 	_unsaved = false
 	_saving = true
+	Found.first_look(relics, bench, load_runs())
 	changed.emit()
 	bench_changed.emit()
 
