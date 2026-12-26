@@ -61,7 +61,9 @@ const STRIKE_PRICES: Array[int] = [5, 7, 10, 14]
 const STRIKE_PRICE_GROWTH := 1.4
 
 # --- Bench ---------------------------------------------------------------
-const BENCH_START := 2                    # (user 2026-12-18: was 1; still max 4 with Traffic Cones)
+const BENCH_START := 2                    # (user 2026-12-18: was 1)
+const BENCH_MAX := 4                      # always (user, 2026-12-26): Traffic Cones and Leaky Bucket together
+const BENCH_RELICS: Array[StringName] = [&"deep_bench", &"leaky_bucket"]   # not sold once the bench is at its max
 const BENCH_SHOP_PARTS_ONLY := false
 
 # --- Shop ----------------------------------------------------------------
@@ -140,6 +142,8 @@ const HOT_HAND_COUNTS := true               # (flag) Chili Pepper's free forge s
 const BULLSEYE_FLOOR := Rarity.RARE         # Bullseye: the middle part's lowest rarity
 const DEEP_BENCH_SLOTS := 1                 # Traffic Cone: per copy
 const DEEP_BENCH_MAX := 2                   # Traffic Cone: max copies (bench 2 + 2 = 4)
+const LEAKY_BUCKET_SLOTS := 1               # Leaky Bucket: bench slots
+const LEAKY_BUCKET_DROP := 1                # Leaky Bucket: rarities one random bench part loses each stage start
 const EARLY_BIRD_MAX := 3                   # Early Bird: max copies (user 2026-12-18): the shop comes 1 forge earlier per copy
 const MIRROR_ANVIL_CHANCE := 0.20           # Matchbox: the bottom part copies the top part
 const GROWING_ANVIL_START := 1              # Basil
@@ -185,7 +189,7 @@ const RELICS: Array[Dictionary] = [
 	{"id": &"yellow_crayon", "name": "Yellow Crayon", "tier": Tier.UNCOMMON, "stack": true, "trigger": &"passive", "odds": true, "crayon": Col.YELLOW},
 	{"id": &"hot_hand", "name": "Chili Pepper", "tier": Tier.UNCOMMON, "stack": false, "trigger": &"fill"},
 	{"id": &"bullseye", "name": "Bullseye", "tier": Tier.RARE, "stack": false, "trigger": &"forge", "odds": true},
-	{"id": &"deep_bench", "name": "Traffic Cone", "tier": Tier.RARE, "stack": true, "max": DEEP_BENCH_MAX, "trigger": &"passive"},
+	{"id": &"deep_bench", "name": "Traffic Cone", "tier": Tier.LEGENDARY, "stack": true, "max": DEEP_BENCH_MAX, "trigger": &"passive"},
 	{"id": &"early_bird", "name": "Early Bird", "tier": Tier.RARE, "stack": true, "max": EARLY_BIRD_MAX, "trigger": &"passive"},
 	{"id": &"triangle_truth", "name": "Ketchup", "tier": Tier.RARE, "stack": false, "trigger": &"passive", "odds": true},
 	{"id": &"mirror_anvil", "name": "Matchbox", "tier": Tier.RARE, "stack": false, "trigger": &"forge", "odds": true},
@@ -232,6 +236,8 @@ const RELICS: Array[Dictionary] = [
 	# Handoff 3 (2026-12-21).
 	{"id": &"sourdough", "name": "Sourdough", "tier": Tier.RARE, "stack": false, "trigger": &"stage_end"},
 	{"id": &"small_hammer", "name": "Small Hammer", "tier": Tier.RARE, "stack": false, "trigger": &"passive"},
+	# (user, 2026-12-26; name placeholder) a bench slot with a price: it leaks a rarity each stage.
+	{"id": &"leaky_bucket", "name": "Leaky Bucket", "tier": Tier.RARE, "stack": false, "trigger": &"passive"},
 ]
 
 # Handoff 2 new relics' numbers (placeholders).
@@ -508,6 +514,8 @@ static func _relic_body(id: StringName) -> String:
 			return "if all three parts are %s or better, permanently gain Legendary +%s%%." % [RARITY_NAMES[WISHBONE_RARITY].capitalize(), _pts(WISHBONE_POINTS)]
 		&"small_hammer":
 			return "The first bench part you put on each totem doesn't break pristine." if SMALL_HAMMER_FREE_PARTS == 1 else "The first %d bench parts you put on each totem don't break pristine." % SMALL_HAMMER_FREE_PARTS
+		&"leaky_bucket":
+			return "+%d bench slot. At the start of each stage, a random part on your bench drops %s." % [LEAKY_BUCKET_SLOTS, "one rarity" if LEAKY_BUCKET_DROP == 1 else "%d rarities" % LEAKY_BUCKET_DROP]
 		&"sourdough":
 			return "every part on your bench goes up %s." % ("one rarity" if SOURDOUGH_STEPS == 1 else "%d rarities" % SOURDOUGH_STEPS)
 		&"toaster":

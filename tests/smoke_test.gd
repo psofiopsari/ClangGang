@@ -361,7 +361,7 @@ func _relics() -> void:
 		if Cfg.relic_text(r.id) == "":
 			_check("%s has a text" % r.name, false)
 	print("  relics: %d in the shop, %d disabled" % [Cfg.RELICS.size(), Cfg.RELICS_DISABLED.size()])
-	_check("69 relics", Cfg.RELICS.size() == 69)
+	_check("70 relics", Cfg.RELICS.size() == 70)
 	_check("renamed: Nyx, Piggy Bank", Cfg.relic(&"lucky_anvil").name == "Nyx" and Cfg.relic(&"coin_magnet").name == "Piggy Bank")
 	_check("apple text: 'Circle +3%%' (%s)" % Cfg.relic_text(&"apple"), Cfg.relic_text(&"apple") == "Circle +3%")
 	var b0: Dictionary = Roller.default_mods()
@@ -375,9 +375,9 @@ func _relics() -> void:
 		price_ok = price_ok and o.price == roundi(Cfg.relic_price(Cfg.relic(o.id)) * 1.725)
 	G.close_shop()
 	_check("shop relic prices x1.725", price_ok and Cfg.boosted(Cfg.RELIC_TIER_PRICES[0]) == 52)
-	_check("10 legendary relics", Cfg.RELICS.filter(func(r: Dictionary) -> bool: return r.tier == Cfg.Tier.LEGENDARY).size() == 10)
+	_check("11 legendary relics", Cfg.RELICS.filter(func(r: Dictionary) -> bool: return r.tier == Cfg.Tier.LEGENDARY).size() == 11)
 	_check("trigger texts: 'On sell: +1 gold...', passive ones plain", Cfg.relic_text(&"growing_anvil").begins_with("On sell: +1 gold") and Cfg.relic_text(&"lucky_anvil") == "Rare chance +3%" and Cfg.relic_text(&"hot_hand").begins_with("On fill:"))
-	_check("the tag says Stacks (max 2) for Traffic Cone", Cfg.relic_tag(&"deep_bench") == "Rare  -  Stacks (max 2)")
+	_check("the tag says Stacks (max 2) for Traffic Cone", Cfg.relic_tag(&"deep_bench") == "Legendary  -  Stacks (max 2)")
 	# Stacking and uniques.
 	G.gain_relic(&"lucky_anvil")
 	G.gain_relic(&"lucky_anvil")
@@ -994,11 +994,11 @@ func _new_content() -> void:
 	var C := Cfg.Col
 	if G.shop_is_open:
 		G.close_shop()
-	_check("69 relics and 24 potions", Cfg.RELICS.size() == 69 and Cfg.POTIONS.size() == 24)
+	_check("70 relics and 24 potions", Cfg.RELICS.size() == 70 and Cfg.POTIONS.size() == 24)
 	var tiers := [0, 0, 0, 0]
 	for r in Cfg.RELICS:
 		tiers[r.tier] += 1
-	_check("relic tiers 14 / 19 / 26 / 10 (%s)" % str(tiers), tiers == [14, 19, 26, 10])
+	_check("relic tiers 14 / 19 / 26 / 11 (%s)" % str(tiers), tiers == [14, 19, 26, 11])
 	var ptiers := [0, 0, 0, 0]
 	for p in Cfg.POTIONS:
 		ptiers[p.tier] += 1
@@ -1094,6 +1094,41 @@ func _new_content() -> void:
 	G.debug_clear_stage()
 	G.next_stage()
 	_check("sourdough: mythic stays mythic", (G.bench[0] as Part).rarity == Cfg.Rarity.MYTHIC)
+	# Leaky Bucket: a bench slot; each stage start one random bench part that can drops a rarity.
+	G.new_run(82)
+	G.gain_relic(&"leaky_bucket")
+	G.gain_relic(&"leaky_bucket")
+	_check("leaky bucket: one more bench slot, unique", G.bench.size() == Cfg.BENCH_START + 1 and G.relic_count(&"leaky_bucket") == 1)
+	G.bench[0] = Part.make(S.STAR, C.RED, Cfg.Rarity.EPIC)
+	G.bench[1] = Part.make(S.CIRCLE, C.BLUE, Cfg.Rarity.COMMON)
+	G.bench[2] = Potion.make(&"star")
+	G.debug_clear_stage()
+	_check("leaky bucket: nothing before Continue", (G.bench[0] as Part).rarity == Cfg.Rarity.EPIC)
+	G.next_stage()
+	_check("leaky bucket: epic -> rare; common and potion stay", (G.bench[0] as Part).rarity == Cfg.Rarity.RARE and (G.bench[1] as Part).rarity == Cfg.Rarity.COMMON and G.bench[2] is Potion)
+	G.bench[1] = Part.make(S.CIRCLE, C.BLUE, Cfg.Rarity.MYTHIC)
+	G.debug_clear_stage()
+	G.next_stage()
+	_check("leaky bucket: only one part drops", (G.bench[0] as Part).rarity + (G.bench[1] as Part).rarity == Cfg.Rarity.RARE + Cfg.Rarity.MYTHIC - 1)
+	for k in 3:
+		G.gain_relic(&"deep_bench")
+	_check("the bench never goes past 4: bucket and one cone", G.bench.size() == 4 and G.relic_count(&"deep_bench") == 1)
+	G.new_run(83)
+	G.gain_relic(&"deep_bench")
+	G.gold = 9999
+	G.open_shop()
+	G.shop_relics.assign([{"id": &"leaky_bucket", "price": 10, "sold": false}, {"id": &"deep_bench", "price": 10, "sold": false}])
+	G.buy_relic(1)
+	var bg: int = G.gold
+	_check("a bench relic past 4 spots is refused and costs nothing", G.bench.size() == 4 and not G.buy_relic(0) and G.gold == bg and not G.has_relic(&"leaky_bucket"))
+	G.close_shop()
+	var bench_out := true
+	for k in 40:
+		G.open_shop()
+		for o in G.shop_relics:
+			bench_out = bench_out and not Cfg.BENCH_RELICS.has(o.id)
+		G.close_shop()
+	_check("a full bench: no more bench relics in the shop", bench_out)
 	# Small Hammer: the first bench part put on each totem doesn't break pristine; the second does.
 	G.new_run(81)
 	G.gain_relic(&"small_hammer")

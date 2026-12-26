@@ -32,7 +32,7 @@ it changes ("+1% Uncommon"). No explaining where the chance comes from.
 | 20 | (new) | Yellow Crayon | Uncommon | Stacks | Yellow +5%. | As the handoff. | Built |
 | 21 | Hot Hand | Chili Pepper | Uncommon | Unique | On fill: your next forge is free. | As the handoff. | Built |
 | 22 | Gilded Edge | Bullseye | Rare | Unique | On forge: middle part is Rare or better. | As the handoff. | Built |
-| 23 | Deep Bench | Traffic Cone | Rare | Stacks (max 2) | +1 bench slot. | As the handoff. | Built |
+| 23 | Deep Bench | Traffic Cone | Legendary | Stacks (max 2) | +1 bench slot. | As the handoff. | Built |
 | 24 | Triangle Truth | Ketchup | Rare | Unique | Red triangles count as every shape. | As the handoff. | Built |
 | 25 | Mirror Anvil | Matchbox | Rare | Unique | On forge: 20% chance the bottom part copies the top part. | As the handoff. | Built |
 | 26 | Head Start | Pineapple | Rare | Unique | At the start of each stage, one random requirement is already met. | As the handoff. | Built |

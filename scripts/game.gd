@@ -373,7 +373,16 @@ func strike_text() -> String:
 
 
 func bench_capacity() -> int:
-	return Cfg.BENCH_START + Cfg.DEEP_BENCH_SLOTS * relic_count(&"deep_bench")
+	return mini(Cfg.BENCH_MAX, Cfg.BENCH_START + Cfg.DEEP_BENCH_SLOTS * relic_count(&"deep_bench") \
+		+ (Cfg.LEAKY_BUCKET_SLOTS if has_relic(&"leaky_bucket") else 0))
+
+
+## You can't gain this relic: owned (unique), at its max copies, or a bench slot past the max.
+func relic_maxed(id: StringName) -> bool:
+	var r := Cfg.relic(id)
+	if relic_count(id) >= (int(r.get("max", 1 << 30)) if r.get("stack", false) else 1):
+		return true
+	return Cfg.BENCH_RELICS.has(id) and bench_capacity() >= Cfg.BENCH_MAX
 
 
 func forges_to_shop() -> int:
@@ -1299,6 +1308,7 @@ func _deal_stage() -> void:
 	stage_started.emit(stage)
 	for h: Dictionary in head_start:
 		relic_fired.emit(&"head_start", "slot:%d" % h.slot, "Met")
+	_leaky_bucket()   # before Parcel and Spellbook, so their gifts are safe this stage
 	# The other start-of-stage relics (Pineapple already met its requirement above).
 	var chain := {&"head_start": true}
 	for id in owned_with(&"stage"):
@@ -1306,6 +1316,24 @@ func _deal_stage() -> void:
 	colour_lock = -1
 	if has_relic(&"colour_lock"):
 		colour_lock_wanted.emit()
+
+
+## Leaky Bucket: one random bench part drops a rarity. Common parts can't drop, so they are never
+## picked. Only a real stage start does this (Jackpot and Four-Leaf Clover don't repeat it).
+func _leaky_bucket() -> void:
+	if not has_relic(&"leaky_bucket"):
+		return
+	var can: Array[int] = []
+	for i in bench.size():
+		if bench[i] is Part and (bench[i] as Part).rarity > Cfg.Rarity.COMMON:
+			can.append(i)
+	if can.is_empty():
+		return
+	var slot: int = can[rng_relic.randi_range(0, can.size() - 1)]
+	var p: Part = bench[slot]
+	p.rarity = maxi(p.rarity - Cfg.LEAKY_BUCKET_DROP, Cfg.Rarity.COMMON)
+	bench_changed.emit()
+	relic_fired.emit(&"leaky_bucket", "bench:%d" % slot, Cfg.RARITY_NAMES[p.rarity].capitalize())
 
 
 ## Head Start: per copy, one random requirement of one random slot is already met
@@ -1961,7 +1989,7 @@ func _stock_shop() -> void:
 	# Unique relics you own are out of the pool; stackable ones stay until their max.
 	var pool: Array[Dictionary] = []
 	for r in Cfg.RELICS:
-		if r.stack and relic_count(r.id) < int(r.get("max", 1 << 30)) or not r.stack and not relics.has(r.id):
+		if not relic_maxed(r.id):
 			pool.append(r)
 	for i in Cfg.SHOP_RELICS:
 		if pool.is_empty():
@@ -2027,6 +2055,11 @@ func buy_relic(i: int) -> bool:
 	var o := shop_relics[i]
 	if o.sold:
 		return false
+	if Cfg.BENCH_RELICS.has(o.id) and relic_maxed(o.id):
+		# Two bench relics in one shop, and the first one filled the last spot.
+		Sfx.denied()
+		denied.emit("Bench max %d" % Cfg.BENCH_MAX, "relic:%d" % i)
+		return false
 	if not _pay_offer(o, "relic:%d" % i):
 		return false
 	o.sold = true
@@ -2036,9 +2069,7 @@ func buy_relic(i: int) -> bool:
 
 
 func gain_relic(id: StringName) -> void:
-	if relic_count(id) >= int(Cfg.relic(id).get("max", 1 << 30)):
-		return
-	if relics.has(id) and not Cfg.relic(id).get("stack", false):
+	if relic_maxed(id):
 		return
 	relics.append(id)
 	_set_part_rules()
