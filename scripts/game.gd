@@ -397,6 +397,12 @@ func forges_to_shop() -> int:
 	return maxi(1, shop_every() - since_shop)
 
 
+## The shop is due (user, 2026-12-26): it no longer opens over the roll. The forge button says
+## Shop and pressing it goes in; until then the totem can be used, but nothing is forged.
+func shop_waiting() -> bool:
+	return since_shop >= shop_every() and not shop_is_open and not is_won and not lost and not stage_done
+
+
 func shop_every() -> int:
 	var every := Cfg.SHOP_BELL_EVERY if has_relic(&"shop_bell") else Cfg.SHOP_EVERY
 	return every - relic_count(&"early_bird")   # Early Bird: 1 forge earlier per copy (max 3)
@@ -502,7 +508,7 @@ func forge_short() -> bool:
 
 
 func can_forge() -> bool:
-	return not is_won and not lost and not stage_done and not shop_is_open and cooldown_left <= 0.0
+	return not is_won and not lost and not stage_done and not shop_is_open and not shop_waiting() and cooldown_left <= 0.0
 
 
 ## Forge a new totem. Selling the one on the anvil first, automatically.
@@ -607,8 +613,7 @@ func forge(forced: Array = []) -> bool:
 	_anvil_changed()
 	_hall_check()
 	since_shop += 1
-	if since_shop >= shop_every():
-		open_shop()
+	changed.emit()   # the forge button may say Shop now
 	return true
 
 
@@ -1196,7 +1201,7 @@ func place(i: int) -> bool:
 	_anvil_changed()
 	_check_win()
 	# Out of forges with nothing left on the anvil: nothing more can be done.
-	if out_of_forges() and not stage_done and not is_won:
+	if out_of_forges() and not stage_done and not is_won and not shop_waiting():
 		end_run()
 	return true
 
@@ -1227,7 +1232,7 @@ func out_of_forges() -> bool:
 ## Out of forges with nothing left that could make the totem fit: no free strike, not
 ## enough gold for a paid one, no potion on the bench and no free High Heel swap.
 func stuck() -> bool:
-	if not out_of_forges() or lost or is_won or stage_done or shop_is_open or pitch_pending:
+	if not out_of_forges() or lost or is_won or stage_done or shop_is_open or shop_waiting() or pitch_pending:
 		return false
 	if not has_totem():
 		return true
@@ -1344,7 +1349,7 @@ func _deal_stage() -> void:
 		colour_lock_wanted.emit()
 
 
-## Leaky Bucket: one random bench part drops a rarity. Common parts can't drop, so they are never
+## Moth: one random bench part drops a rarity. Common parts can't drop, so they are never
 ## picked. Only a real stage start does this (Jackpot and Four-Leaf Clover don't repeat it).
 func _leaky_bucket() -> void:
 	if not has_relic(&"leaky_bucket"):

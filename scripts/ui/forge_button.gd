@@ -13,10 +13,17 @@ const FONT_SIZE := 16 * PX         # Monogram is drawn on a 16 px grid
 const INNER := Rect2i(2, 2, 124, 28)   # inside the plate's rim, art pixels
 const LINE1_BASE := 13             # baselines in art pixels (caps are 7 tall)
 const LINE2_BASE := 23
+const SHOP_BASE := 19              # one line alone: the middle of the plate
 const INK := Color("fff4e6")
 const INK2 := Color("c9c3b8")
 const INK_OFF := Color("6a6672")
 const SHADOW := Color("1a1a1a")
+const SHOP_LOCK := 1.0             # s after a roll before Shop can be pressed, so the roll is seen
+const GOLD_SWAP := {"515656": "d29a28", "626768": "e6b443", "9c9fa0": "ffe9a0", "9e7f92": "ffe9a0", "66495a": "a86a1a", "735668": "a86a1a", "3d1c2e": "5a3413"}
+const INK_GOLD := Color("2a1608")
+const SHADOW_GOLD := Color("f0c860")
+const SHINE_EVERY := 3.0           # s between two passes of the shine
+const SHINE_TIME := 0.7            # s one pass takes
 
 var hammer: ForgeHammer = null     # set by Main; null = forge on the press itself
 var push := 0                      # art pixels the plate is pressed down (the hammer's hit)
@@ -25,8 +32,11 @@ var shake_px := Vector2i.ZERO      # whole art pixels of shake from the hit
 
 var _shake := 0.0
 var _base := Vector2.ZERO
+var _shop_lock := 0.0      # just forged: a press can't go into the shop yet
 var _end_armed := 0.0     # out of forges: the first press arms "End run", a second within 2 s ends it
 static var _tex: Texture2D
+static var _gold_tex: Texture2D
+var _shine := 0.0         # seconds since the plate turned gold
 
 
 
@@ -37,6 +47,7 @@ func _init() -> void:
 	for s in ["normal", "hover", "pressed", "disabled", "focus", "hover_pressed"]:
 		add_theme_stylebox_override(s, StyleBoxEmpty.new())
 	pressed.connect(smack)
+	Game.forged.connect(func(_w: Array) -> void: _shop_lock = SHOP_LOCK)
 
 
 static func plate() -> Texture2D:
@@ -45,12 +56,33 @@ static func plate() -> Texture2D:
 	return _tex
 
 
+## The plate in gold, for when the shop is due (user, 2026-12-26): the same art, each stone
+## colour swapped for a gold one.
+static func gold_plate() -> Texture2D:
+	if _gold_tex == null and plate() != null:
+		var im := plate().get_image()
+		if im.is_compressed():
+			im.decompress()
+		im.convert(Image.FORMAT_RGBA8)
+		for y in im.get_height():
+			for x in im.get_width():
+				var c := im.get_pixel(x, y).to_html(false)
+				if GOLD_SWAP.has(c) and im.get_pixel(x, y).a > 0.0:
+					im.set_pixel(x, y, Color(GOLD_SWAP[c]))
+		_gold_tex = ImageTexture.create_from_image(im)
+	return _gold_tex
+
+
 static func pixel_font() -> Font:
 	return Ui.pixel_font()
 
 
 ## A press (click or Space): the hammer swings and the forge happens when it lands.
 func smack() -> void:
+	if Game.shop_waiting():
+		if _shop_lock <= 0.0 and Game.cooldown_left <= 0.0:
+			Game.open_shop()
+		return
 	if hammer == null:
 		_act()
 	else:
@@ -59,6 +91,8 @@ func smack() -> void:
 
 ## What a press does, run when the hammer hits.
 func _act() -> void:
+	if Game.shop_waiting():
+		return
 	if Game.out_of_forges() and Game.can_forge():
 		if _end_armed > 0.0:
 			Game.end_run()
@@ -85,6 +119,8 @@ func set_base(p: Vector2) -> void:
 func _process(delta: float) -> void:
 	_shake = maxf(0.0, _shake - delta)
 	_end_armed = maxf(0.0, _end_armed - delta)
+	_shop_lock = maxf(0.0, _shop_lock - delta)
+	_shine = _shine + delta if _gold() else 0.0
 	disabled = Game.shop_is_open or Game.is_won or Game.lost or Game.stage_done
 	var sx := 0.0
 	if _shake > 0.0:
@@ -98,7 +134,7 @@ func _draw() -> void:
 	if is_pressed() and is_hovered() and hammer == null:
 		down = 1
 	var y0 := float(down * PX)
-	var tex := plate()
+	var tex := gold_plate() if _gold() else plate()
 	if tex != null:
 		draw_texture_rect(tex, Rect2(0, y0, 128 * PX, 32 * PX), false)
 	else:
@@ -135,8 +171,14 @@ func _draw() -> void:
 		elif parts.is_empty():
 			parts.append("Free")
 		line2 = "  ".join(parts)
-	_text(line1, LINE1_BASE, y0, ink)
-	_text(line2, LINE2_BASE, y0, ink2)
+	if _gold():
+		_draw_shine(y0)
+		_text("SHOP", SHOP_BASE, y0, INK_GOLD, SHADOW_GOLD)
+	elif Game.shop_waiting():
+		_text("SHOP", SHOP_BASE, y0, INK_OFF)
+	else:
+		_text(line1, LINE1_BASE, y0, ink)
+		_text(line2, LINE2_BASE, y0, ink2)
 	# Cooldown: a dark cover sinking from the top, in whole art pixels.
 	var k := Game.cooldown_left / Game.forge_cooldown() if Game.forge_cooldown() > 0.0 else 0.0
 	if k > 0.0:
@@ -147,13 +189,32 @@ func _draw() -> void:
 		draw_rect(inner, Color(1, 1, 1, 0.85))
 
 
+## The plate is gold: the shop is due and the roll has been seen.
+func _gold() -> bool:
+	return Game.shop_waiting() and _shop_lock <= 0.0 and not _bin_dragging()
+
+
+## A slanted shine crossing the gold plate every few seconds, in whole art pixels.
+func _draw_shine(y0: float) -> void:
+	var t := fmod(_shine, SHINE_EVERY) / SHINE_TIME
+	if t >= 1.0:
+		return
+	var at := roundi(lerpf(-16.0, INNER.size.x + 14.0, t))
+	for row in INNER.size.y:
+		for band: Vector2i in [Vector2i(0, 8), Vector2i(11, 3)]:   # a wide band and a thin one behind it
+			var x0 := maxi(0, at - row / 2 + band.x)
+			var x1 := mini(INNER.size.x, at - row / 2 + band.x + band.y)
+			if x1 > x0:
+				draw_rect(Rect2((INNER.position.x + x0) * PX, (INNER.position.y + row) * PX + y0, (x1 - x0) * PX, PX), Color(1, 0.96, 0.82, 0.45))
+
+
 ## One line of Monogram, centred on whole art pixels, with a 1 px shadow below.
-func _text(t: String, base_art: int, y0: float, col: Color) -> void:
+func _text(t: String, base_art: int, y0: float, col: Color, shadow := SHADOW) -> void:
 	var f := pixel_font()
 	var w := f.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, FONT_SIZE).x
 	var x := float(roundi((size.x - w) * 0.5 / PX) * PX)
 	var y := float(base_art * PX) + y0
-	draw_string(f, Vector2(x, y + PX), t, HORIZONTAL_ALIGNMENT_LEFT, -1, FONT_SIZE, SHADOW)
+	draw_string(f, Vector2(x, y + PX), t, HORIZONTAL_ALIGNMENT_LEFT, -1, FONT_SIZE, shadow)
 	draw_string(f, Vector2(x, y), t, HORIZONTAL_ALIGNMENT_LEFT, -1, FONT_SIZE, col)
 
 

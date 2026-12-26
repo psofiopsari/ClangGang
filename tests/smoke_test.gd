@@ -57,6 +57,13 @@ func _forge(w: Array = []) -> bool:
 	return G.forge(w)
 
 
+## The shop waits behind the forge button: goes in when it is due. True while in it.
+func _shop_due() -> bool:
+	if G.shop_waiting():
+		G.open_shop()
+	return G.shop_is_open
+
+
 func _run() -> void:
 	_stages()
 	G.new_run(42)
@@ -119,7 +126,10 @@ func _run() -> void:
 	_check("a totem with an empty spot fits no slot", G.fitting.is_empty() and not G.slot_fits(7))
 	_check("swap from bench", G.bench_to_anvil(0, 2) and (G.anvil[2] as Part).shape == S.STAR and (G.bench[0] as Part).color == C.BLUE)
 	# Step 6: shop every 10 forges
-	while not G.shop_is_open:
+	while not G.shop_waiting():
+		_forge()
+	_check("the shop waits: the roll is on the anvil, the shop is not open, no forging", not G.shop_is_open and G.has_totem() and not _forge() and G.forges_to_shop() == 1)
+	while not _shop_due():
 		_forge()
 	_check("shop opened at %d forges" % G.forges, G.shop_is_open and G.shop_relics.size() == 3 and G.shop_parts.size() == Cfg.SHOP_PARTS and G.shop_potions.size() == Cfg.SHOP_POTIONS)
 	_check("no forging in the shop", not _forge())
@@ -234,7 +244,7 @@ func _stage_screenshot(path: String) -> void:
 			G.next_stage()
 		for k in 9 + G.stage:
 			_forge()
-			if G.shop_is_open:
+			if _shop_due():
 				G.close_shop()
 		G.debug_clear_stage()
 	for i in 40:
@@ -356,7 +366,7 @@ func _stages() -> void:
 func _relics() -> void:
 	var S := Cfg.Shape
 	var C := Cfg.Col
-	if G.shop_is_open:
+	if _shop_due():
 		G.close_shop()
 	G.new_run(31)
 	for r in Cfg.RELICS:
@@ -611,7 +621,7 @@ func _relics() -> void:
 func _safety() -> void:
 	var S := Cfg.Shape
 	var C := Cfg.Col
-	if G.shop_is_open:
+	if _shop_due():
 		G.close_shop()
 	G.set_shelf([{"conds": [{"t": "shape_at", "pos": 0, "shape": S.CIRCLE}]}])
 	_forge([Part.make(S.CIRCLE, C.RED, 0), Part.make(S.SQUARE, C.RED, 0), Part.make(S.SQUARE, C.BLUE, 0)])
@@ -633,7 +643,7 @@ func _safety() -> void:
 	_forge([Part.make(S.SQUARE, C.RED, 0), Part.make(S.SQUARE, C.RED, 0), Part.make(S.SQUARE, C.BLUE, 0)])
 	G.cooldown_left = 0.0
 	_check("no fit: presses go straight through", G.fitting.is_empty() and G.try_forge())
-	if G.shop_is_open:
+	if _shop_due():
 		G.close_shop()
 
 
@@ -785,7 +795,7 @@ func _play(n: int) -> void:
 		G.cooldown_left = 0.0
 		if G.stage_done:
 			G.next_stage()
-		elif G.shop_is_open:
+		elif _shop_due():
 			G.buy_part(0)
 			G.reroll_shop()
 			G.buy_potion(0)
@@ -828,7 +838,7 @@ func _profiles() -> void:
 		if not Cfg.relic(id).is_empty():
 			G.gain_relic(id)
 	_play(40)
-	if G.shop_is_open:
+	if _shop_due():
 		G.close_shop()
 	G.bench[0] = Potion.make(Cfg.POTIONS[0].id)
 	var kid := Part.make(0, 0, 3)
@@ -952,7 +962,7 @@ func _lost_and_found() -> void:
 func _locks() -> void:
 	var roll := func(w: Array) -> void:   # the shop comes every 10 forges
 		_forge(w)
-		if G.shop_is_open:
+		if _shop_due():
 			G.close_shop()
 	var S := Cfg.Shape
 	var C := Cfg.Col
@@ -1194,7 +1204,7 @@ func _halls() -> void:
 func _new_content() -> void:
 	var S := Cfg.Shape
 	var C := Cfg.Col
-	if G.shop_is_open:
+	if _shop_due():
 		G.close_shop()
 	_check("70 relics and 24 potions", Cfg.RELICS.size() == 70 and Cfg.POTIONS.size() == 24)
 	var tiers := [0, 0, 0, 0]
@@ -1296,22 +1306,22 @@ func _new_content() -> void:
 	G.debug_clear_stage()
 	G.next_stage()
 	_check("sourdough: mythic stays mythic", (G.bench[0] as Part).rarity == Cfg.Rarity.MYTHIC)
-	# Leaky Bucket: a bench slot; each stage start one random bench part that can drops a rarity.
+	# Moth (id leaky_bucket): a bench slot; each stage start one random bench part that can drops a rarity.
 	G.new_run(82)
 	G.gain_relic(&"leaky_bucket")
 	G.gain_relic(&"leaky_bucket")
-	_check("leaky bucket: one more bench slot, unique", G.bench.size() == Cfg.BENCH_START + 1 and G.relic_count(&"leaky_bucket") == 1)
+	_check("moth: one more bench slot, unique", G.bench.size() == Cfg.BENCH_START + 1 and G.relic_count(&"leaky_bucket") == 1)
 	G.bench[0] = Part.make(S.STAR, C.RED, Cfg.Rarity.EPIC)
 	G.bench[1] = Part.make(S.CIRCLE, C.BLUE, Cfg.Rarity.COMMON)
 	G.bench[2] = Potion.make(&"star")
 	G.debug_clear_stage()
-	_check("leaky bucket: nothing before Continue", (G.bench[0] as Part).rarity == Cfg.Rarity.EPIC)
+	_check("moth: nothing before Continue", (G.bench[0] as Part).rarity == Cfg.Rarity.EPIC)
 	G.next_stage()
-	_check("leaky bucket: epic -> rare; common and potion stay", (G.bench[0] as Part).rarity == Cfg.Rarity.RARE and (G.bench[1] as Part).rarity == Cfg.Rarity.COMMON and G.bench[2] is Potion)
+	_check("moth: epic -> rare; common and potion stay", (G.bench[0] as Part).rarity == Cfg.Rarity.RARE and (G.bench[1] as Part).rarity == Cfg.Rarity.COMMON and G.bench[2] is Potion)
 	G.bench[1] = Part.make(S.CIRCLE, C.BLUE, Cfg.Rarity.MYTHIC)
 	G.debug_clear_stage()
 	G.next_stage()
-	_check("leaky bucket: only one part drops", (G.bench[0] as Part).rarity + (G.bench[1] as Part).rarity == Cfg.Rarity.RARE + Cfg.Rarity.MYTHIC - 1)
+	_check("moth: only one part drops", (G.bench[0] as Part).rarity + (G.bench[1] as Part).rarity == Cfg.Rarity.RARE + Cfg.Rarity.MYTHIC - 1)
 	for k in 3:
 		G.gain_relic(&"deep_bench")
 	_check("the bench never goes past 4: bucket and one cone", G.bench.size() == 4 and G.relic_count(&"deep_bench") == 1)

@@ -155,6 +155,7 @@ func _force(w: Array) -> void:
 	Game.cooldown_left = 0.0
 	if Game.shop_is_open:
 		Game.close_shop()
+	Game.since_shop = 0 if Game.shop_waiting() else Game.since_shop   # a forced forge skips the shop
 	Game.forge(w)
 
 

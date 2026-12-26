@@ -479,7 +479,7 @@ func _on_changed() -> void:
 	_stage_forges.text = "%d / %d" % [left, Game.forge_limit()]
 	_stage_forges.add_theme_color_override("font_color", Cfg.BAD if left <= 0 else (Cfg.GOLD if left <= Stages.LOW_FORGES else Cfg.TEXT))
 	_stats_glow.visible = left <= Stages.LOW_FORGES
-	_shop_in.text = "Open" if Game.shop_is_open else str(Game.forges_to_shop())
+	_shop_in.text = "Open" if Game.shop_is_open or Game.shop_waiting() else str(Game.forges_to_shop())
 	_seed.text = "Run #%d" % Game.seed_value
 	_filled.text = "%d / %d filled" % [Game.filled_count(), Game.shelf.size()]
 	_pristine_tag.text = ""

@@ -62,7 +62,7 @@ const STRIKE_PRICE_GROWTH := 1.4
 
 # --- Bench ---------------------------------------------------------------
 const BENCH_START := 2                    # (user 2026-12-18: was 1)
-const BENCH_MAX := 4                      # always (user, 2026-12-26): Traffic Cones and Leaky Bucket together
+const BENCH_MAX := 4                      # always (user, 2026-12-26): Traffic Cones and Moth together
 const BENCH_RELICS: Array[StringName] = [&"deep_bench", &"leaky_bucket"]   # not sold once the bench is at its max
 const BENCH_SHOP_PARTS_ONLY := false
 
@@ -142,8 +142,8 @@ const HOT_HAND_COUNTS := true               # (flag) Chili Pepper's free forge s
 const BULLSEYE_FLOOR := Rarity.RARE         # Bullseye: the middle part's lowest rarity
 const DEEP_BENCH_SLOTS := 1                 # Traffic Cone: per copy
 const DEEP_BENCH_MAX := 2                   # Traffic Cone: max copies (bench 2 + 2 = 4)
-const LEAKY_BUCKET_SLOTS := 1               # Leaky Bucket: bench slots
-const LEAKY_BUCKET_DROP := 1                # Leaky Bucket: rarities one random bench part loses each stage start
+const LEAKY_BUCKET_SLOTS := 1               # Moth: bench slots
+const LEAKY_BUCKET_DROP := 1                # Moth: rarities one random bench part loses each stage start
 const EARLY_BIRD_MAX := 3                   # Early Bird: max copies (user 2026-12-18): the shop comes 1 forge earlier per copy
 const MIRROR_ANVIL_CHANCE := 0.20           # Matchbox: the bottom part copies the top part
 const GROWING_ANVIL_START := 1              # Basil
@@ -237,7 +237,7 @@ const RELICS: Array[Dictionary] = [
 	{"id": &"sourdough", "name": "Sourdough", "tier": Tier.RARE, "stack": false, "trigger": &"stage_end"},
 	{"id": &"small_hammer", "name": "Small Hammer", "tier": Tier.RARE, "stack": false, "trigger": &"passive"},
 	# (user, 2026-12-26; name placeholder) a bench slot with a price: it leaks a rarity each stage.
-	{"id": &"leaky_bucket", "name": "Leaky Bucket", "tier": Tier.RARE, "stack": false, "trigger": &"passive"},
+	{"id": &"leaky_bucket", "name": "Moth", "tier": Tier.RARE, "stack": false, "trigger": &"passive"},   # was Leaky Bucket (user, 2026-12-26); the id stays for saves
 ]
 
 # Handoff 2 new relics' numbers (placeholders).

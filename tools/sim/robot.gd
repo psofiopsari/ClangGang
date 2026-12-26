@@ -640,6 +640,8 @@ func play_run(seed_v: int, given: Array) -> Dictionary:
 			g.next_stage()
 			_book("start", g.gold - before)
 			continue
+		if g.shop_waiting():
+			g.open_shop()
 		if g.shop_is_open:
 			shop()
 			refresh()
@@ -666,7 +668,7 @@ func play_run(seed_v: int, given: Array) -> Dictionary:
 		_book("sales", g.gold - before)
 		if say.is_valid():
 			_log("forges: %s" % " / ".join(g.anvil.map(func(p: Part) -> String: return p.title())))
-		if g.shop_is_open:
+		if g.shop_waiting():
 			continue
 		if g.forges % 5 == 0 or g.stage_forges() == 1:
 			refresh()   # chances that creep up are looked at now and then

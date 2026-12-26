@@ -47,7 +47,7 @@ const DRAW := {
 	"rubber_duck": "duck", "toolbox": "toolbox", "receipt": "receipt", "chili_pepper": "chili",
 	"bullseye": "bullseye", "traffic_cone": "cone", "pineapple": "pineapple", "oven_mitt": "mitt",
 	"tuning_fork": "fork", "batteries": "battery", "wishing_well": "well", "crown_temple": "crown", "comet": "comet", "early_bird": "bird",
-	"top_hat": "top_hat", "belt": "belt", "old_boot": "old_boot", "snowball": "snowball", "wishbone": "wishbone", "cherries": "cherries", "treasure_map": "treasure_map", "toaster": "toaster", "leaky_bucket": "bucket",
+	"top_hat": "top_hat", "belt": "belt", "old_boot": "old_boot", "snowball": "snowball", "wishbone": "wishbone", "cherries": "cherries", "treasure_map": "treasure_map", "toaster": "toaster",
 }
 
 
@@ -486,22 +486,6 @@ func treasure_map() -> void:
 	line(Vector2(20, 9), Vector2(24, 13), 1.6, Color("c8202c"))
 	line(Vector2(24, 9), Vector2(20, 13), 1.6, Color("c8202c"))
 	rect(9, 10, 4, 3, Color("7aa04a"))
-
-
-func bucket() -> void:
-	# A tin bucket with a wire handle, water inside, and two drops leaking out of a hole.
-	line(Vector2(6, 9), Vector2(11, 3), 1.4, Color("8a96a4"))
-	line(Vector2(11, 3), Vector2(21, 3), 1.4, Color("8a96a4"))
-	line(Vector2(21, 3), Vector2(26, 9), 1.4, Color("8a96a4"))
-	poly(PackedVector2Array([Vector2(5, 10), Vector2(27, 10), Vector2(23, 25), Vector2(9, 25)]), Color("a4b2c0"))
-	poly(PackedVector2Array([Vector2(20, 10), Vector2(27, 10), Vector2(23, 25), Vector2(19, 25)]), Color("7c8a9a"))
-	ellipse(16, 10, 11, 3, Color("d4dee8"))
-	ellipse(16, 10.5, 9, 2, Color("3c8ce0"))
-	rect(9, 14, 2, 6, Color("eef4fa"))
-	rect(14, 20, 3, 3, Color("2a2e38"))
-	rect(15, 23, 1, 3, Color("5cb0ff"))
-	rect(14, 28, 3, 2, Color("5cb0ff"))
-	rect(15, 27, 1, 1, Color("5cb0ff"))
 
 
 func toaster() -> void:
