@@ -4,6 +4,18 @@ extends Control
 ## refill timer; a new forge gives fresh ones). Then the price of the next paid strike.
 
 const ICON_X := 96.0   # the first strike icon, just after "Strikes"
+const STEP := 24.0     # from one icon to the next
+# A used strike pops (user, 2026-12-27): twice its size, white for a moment, then green, then
+# it lifts off and fades. Whole-number scale, so the pixels stay square.
+const POP_WHITE := 0.07
+const POP_HOLD := 0.12
+const POP_FADE := 0.20
+const POP_RISE := 12.0
+
+var _pops := {}        # icon index -> seconds since it was used
+var _had := 0          # free strikes last frame
+var _on_forge := -1    # and the forge they belonged to
+static var _white: Texture2D
 
 
 func _init() -> void:
@@ -12,7 +24,18 @@ func _init() -> void:
 	tooltip_text = " "
 
 
-func _process(_d: float) -> void:
+func _process(d: float) -> void:
+	for i: int in _pops.keys():
+		_pops[i] += d
+		if _pops[i] >= POP_WHITE + POP_HOLD + POP_FADE:
+			_pops.erase(i)
+	if Game.forges != _on_forge or not Game.has_totem():
+		_pops.clear()   # a new totem's strikes: nothing was used
+	else:
+		for i in range(Game.charges, _had):
+			_pops[i] = 0.0
+	_on_forge = Game.forges
+	_had = Game.charges
 	queue_redraw()
 
 
@@ -31,16 +54,41 @@ func _draw() -> void:
 		if icon:
 			# The user's 16 px strike icon at 1x (true size); a used strike is a dark silhouette.
 			var m := Color.WHITE if i < Game.charges else Color(0.16, 0.15, 0.2, 1)
-			Ui.draw_art(self, "strike_icon_16", Vector2(x + i * 24, 7), 1, m)
+			Ui.draw_art(self, "strike_icon_16", Vector2(x + i * STEP, 7), 1, m)
 			continue
 		var c := Vector2(x + i * 30 + 10, 15)
 		draw_circle(c, 10, Color("2a2a34"))
 		if i < Game.charges:
 			draw_circle(c, 8, Cfg.GOOD)
+	if icon:
+		for i: int in _pops:
+			_draw_pop(Vector2(x + i * STEP, 7), _pops[i])
 	# After the pips, on the same line: what the next strike costs once the free ones are gone.
 	if Game.has_totem() and Game.charges <= 0:
 		var c := Cfg.TEXT if Game.gold >= Game.gold_strike_cost() else Cfg.BAD
-		draw_string(font, Vector2(x + pips * (24 if icon else 30) + 12, 22), "Next: %d gold" % Game.gold_strike_cost(), HORIZONTAL_ALIGNMENT_LEFT, -1, Ui.fs(14), c)
+		draw_string(font, Vector2(x + pips * (STEP if icon else 30.0) + 12, 22), "Next: %d gold" % Game.gold_strike_cost(), HORIZONTAL_ALIGNMENT_LEFT, -1, Ui.fs(14), c)
+
+
+## One used icon, `t` seconds after its strike; `at` is where it sat.
+func _draw_pop(at: Vector2, t: float) -> void:
+	var tex := Ui.art("strike_icon_16")
+	var sz := tex.get_size()
+	var fade := clampf((t - POP_WHITE - POP_HOLD) / POP_FADE, 0.0, 1.0)
+	var r := Rect2(at - sz * 0.5 - Vector2(0, roundf(POP_RISE * fade)), sz * 2.0)
+	draw_texture_rect(_white_of(tex) if t < POP_WHITE else tex, r, false, Color(1, 1, 1, 1.0 - fade))
+
+
+static func _white_of(tex: Texture2D) -> Texture2D:
+	if _white == null:
+		var img := tex.get_image()
+		if img.is_compressed():
+			img.decompress()
+		img.convert(Image.FORMAT_RGBA8)
+		for y in img.get_height():
+			for x in img.get_width():
+				img.set_pixel(x, y, Color(1, 1, 1, img.get_pixel(x, y).a))
+		_white = ImageTexture.create_from_image(img)
+	return _white
 
 
 func _make_custom_tooltip(_for_text: String) -> Object:

@@ -1351,6 +1351,24 @@ func _relics_eleven() -> void:
 	_forge([Part.make(S.CIRCLE, C.RAINBOW, 0), Part.make(S.CIRCLE, C.RAINBOW, 0), Part.make(S.CIRCLE, C.RAINBOW, 0)])
 	_check("every relic owned at once: a rainbow forge works", G.has_totem() and G.relics.size() == Cfg.RELICS.size())
 	G.new_run(93)
+	# A used free strike pops on the meter; a new totem with fewer strikes doesn't.
+	var meter: Control = load("res://scripts/ui/charge_meter.gd").new()
+	_forge(plain.call(0))
+	G.charges = 3
+	meter._process(0.0)
+	G.charges = 2
+	meter._process(0.0)
+	var popped: bool = meter._pops.keys() == [2]
+	meter._process(1.0)
+	popped = popped and meter._pops.is_empty()
+	G.charges = 5
+	meter._process(0.0)
+	if _shop_due():
+		G.close_shop()
+	_forge(plain.call(0))
+	meter._process(0.0)
+	_check("a used strike's icon pops, a new totem's don't", popped and G.charges < 5 and meter._pops.is_empty())
+	meter.free()
 
 
 ## Handoff 2 (2026-12-17): the 14 new relics, the 23 potions, chains and requirements.
