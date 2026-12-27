@@ -918,12 +918,12 @@ func _trigger(id: StringName, chain: Dictionary) -> void:
 					_trigger(r, chain)
 		&"ladybug":
 			if _all_parts(func(p: Part) -> bool: return p.shape_count(Cfg.LADYBUG_SHAPE) > 0):
-				var i := meet_requirement(true)
+				var i := meet_requirement()
 				if i >= 0:
 					relic_fired.emit(id, "slot:%d" % i, "Met")
 		&"double_rainbow":
 			if anvil.any(func(p: Variant) -> bool: return p != null and (p as Part).is_double() and (p as Part).rainbow_count() > 0):
-				var i := meet_requirement(true)
+				var i := meet_requirement()
 				if i >= 0:
 					relic_fired.emit(id, "slot:%d" % i, "Met")
 		&"trophy":
@@ -978,7 +978,7 @@ func _trigger(id: StringName, chain: Dictionary) -> void:
 				relic_fired.emit(id, "bench:%d" % slot, "")
 		&"head_start":
 			for k in n:
-				var i := meet_requirement(true)
+				var i := meet_requirement()
 				if i >= 0:
 					relic_fired.emit(id, "slot:%d" % i, "Met")
 		&"sourdough":
@@ -1047,7 +1047,7 @@ func _trigger(id: StringName, chain: Dictionary) -> void:
 			relic_fired.emit(id, "gold", "+%d" % g)
 		&"domino":
 			if rng_relic.randf() < minf(1.0, Cfg.DOMINO_CHANCE * n):
-				var i := meet_requirement(true)
+				var i := meet_requirement()
 				if i >= 0:
 					relic_fired.emit(id, "slot:%d" % i, "Met")
 		&"hourglass":
@@ -1222,17 +1222,17 @@ func random_potion(rng: RandomNumberGenerator) -> StringName:
 	return Cfg.POTIONS[0].id
 
 
-## Meet one random unmet requirement of a random unfilled slot (or of `slot`). `auto`
-## sources (Pineapple, Ladybug) never meet a slot's last unmet requirement; Wish can, and
-## fills the slot outright (unless it is Pristine: then any Pristine totem fills it).
-## A requirement is never met twice (it leaves the slot). Pristine is never a requirement
-## these meet. Returns the slot, or -1.
-func meet_requirement(auto: bool, slot := -1) -> int:
+## Meet one random unmet requirement of a random unfilled slot (or of `slot`). Every source works
+## the same (user, 2026-12-27: Pineapple, Ladybug, Domino, Double Rainbow, Wish): it can be the
+## slot's last one, which fills the slot outright (unless it is Pristine: then any Pristine totem
+## fills it). A requirement is never met twice (it leaves the slot). Pristine is never a
+## requirement these meet. Returns the slot, or -1.
+func meet_requirement(slot := -1) -> int:
 	var can: Array[int] = []
 	for i in shelf.size():
 		if slot >= 0 and i != slot or shelf[i].totem != null:
 			continue
-		if (shelf[i].def.conds as Array).size() >= (2 if auto else 1):
+		if (shelf[i].def.conds as Array).size() >= 1:
 			can.append(i)
 	if can.is_empty():
 		return -1
@@ -1358,7 +1358,7 @@ func place(i: int) -> bool:
 	free_forge = Cfg.FREE_FORGE_AFTER_FILL
 	_fill_rewards(i)
 	placed.emit(i)
-	if second >= 0:
+	if second >= 0 and shelf[second].totem == null:   # Domino may have filled it
 		_goal_filled(second)
 		shelf[second].totem = anvil.duplicate()
 		totem_points += points_of(shelf[second].totem)
@@ -1449,6 +1449,8 @@ func filled_count() -> int:
 
 
 func _check_win() -> void:
+	if stage_done or is_won or lost:   # an On fill relic (Domino) already finished it
+		return
 	if filled_count() < shelf.size():
 		return
 	var used := stage_forges()
@@ -1516,11 +1518,15 @@ func _deal_stage() -> void:
 		pitch_pending = false
 		anvil = []
 	var defs: Array = pyramids[stage - 1].duplicate(true)
-	head_start = _head_start(defs)
 	set_shelf(defs, true)
 	stage_started.emit(stage)
-	for h: Dictionary in head_start:
-		relic_fired.emit(&"head_start", "slot:%d" % h.slot, "Met")
+	# Pineapple: the pyramid itself never changes, only this stage's copy.
+	head_start = []
+	for k in relic_count(&"head_start"):
+		var i := meet_requirement()
+		if i >= 0:
+			head_start.append({"slot": i, "cond": shelf[i].def.met[-1]})
+			relic_fired.emit(&"head_start", "slot:%d" % i, "Met")
 	_leaky_bucket()   # before Parcel and Spellbook, so their gifts are safe this stage
 	# The other start-of-stage relics (Pineapple already met its requirement above).
 	var chain := {&"head_start": true}
@@ -1547,26 +1553,6 @@ func _leaky_bucket() -> void:
 	p.rarity = maxi(p.rarity - Cfg.LEAKY_BUCKET_DROP, Cfg.Rarity.COMMON)
 	bench_changed.emit()
 	relic_fired.emit(&"leaky_bucket", "bench:%d" % slot, Cfg.RARITY_NAMES[p.rarity].capitalize())
-
-
-## Head Start: per copy, one random requirement of one random slot is already met
-## (taken out of that slot's conditions; its gold stays). Only slots with 2+ requirements,
-## so a slot never asks for nothing. The pyramid itself never changes.
-func _head_start(defs: Array) -> Array:
-	var out: Array = []
-	for k in relic_count(&"head_start"):
-		var can: Array = []
-		for i in defs.size():
-			if (defs[i].conds as Array).size() >= 2:
-				can.append(i)
-		if can.is_empty():
-			break
-		var i: int = can[rng_relic.randi_range(0, can.size() - 1)]
-		var conds: Array = defs[i].conds
-		var c: Dictionary = conds.pop_at(rng_relic.randi_range(0, conds.size() - 1))
-		defs[i].met = (defs[i].get("met", []) as Array) + [c]
-		out.append({"slot": i, "cond": c})
-	return out
 
 
 ## Colour Lock: pick the colour that is twice as likely this stage.
@@ -2114,7 +2100,7 @@ func use_potion_slot(b: int, i: int) -> bool:
 	match po.id:
 		&"wish":
 			shelf[i].def.wished = true
-			meet_requirement(false, i)
+			meet_requirement(i)
 			text = "Met"
 		&"mulligan":
 			mulligan(i)

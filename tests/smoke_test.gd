@@ -389,7 +389,7 @@ func _relics() -> void:
 		price_ok = price_ok and o.price == roundi(Cfg.relic_price(Cfg.relic(o.id)) * 1.725)
 	G.close_shop()
 	_check("shop relic prices x1.725", price_ok and Cfg.boosted(Cfg.RELIC_TIER_PRICES[0]) == 52)
-	_check("15 legendary relics", Cfg.RELICS.filter(func(r: Dictionary) -> bool: return r.tier == Cfg.Tier.LEGENDARY).size() == 15)
+	_check("16 legendary relics", Cfg.RELICS.filter(func(r: Dictionary) -> bool: return r.tier == Cfg.Tier.LEGENDARY).size() == 16)
 	_check("trigger texts: 'On sell: +1 gold...', passive ones plain", Cfg.relic_text(&"growing_anvil").begins_with("On sell: +1 gold") and Cfg.relic_text(&"lucky_anvil") == "Rare chance +3%" and Cfg.relic_text(&"hot_hand").begins_with("On fill:"))
 	_check("the tag says Stacks (max 2) for Traffic Cone", Cfg.relic_tag(&"deep_bench") == "Legendary  -  Stacks (max 2)")
 	# Stacking and uniques.
@@ -1223,6 +1223,18 @@ func _end_of_run() -> void:
 		return (G.shelf[0].def.get("met", []) as Array).size()
 	_check("double rainbow: one rainbow half meets one requirement", met.call(Part.make(S.CIRCLE, C.RED, 0, S.CIRCLE, C.RAINBOW)) == 1)
 	_check("double rainbow: a plain double or a single rainbow does nothing", met.call(Part.make(S.CIRCLE, C.RED, 0, S.CIRCLE, C.RED)) == 0 and met.call(Part.make(S.CIRCLE, C.RAINBOW, 0)) == 0)
+	# It can meet the last requirement too: the slot fills, or (Pristine) takes any pristine totem.
+	var last := func(pristine: bool) -> void:
+		G.new_run(91)
+		G.gain_relic(&"double_rainbow")
+		G.set_shelf([{"conds": [{"t": "shape_at", "pos": 0, "shape": S.STAR}], "pristine": pristine}])
+		_forge([Part.make(S.CIRCLE, C.RED, 0, S.CIRCLE, C.RAINBOW), Part.make(S.SQUARE, C.RED, 0), Part.make(S.TRIANGLE, C.GREEN, 0)])
+	last.call(true)
+	_check("double rainbow: a pristine slot's last one, then this totem fits", G.shelf[0].totem == null and G.slot_fits(0) and G.place(0) and G.stage_done)
+	last.call(false)
+	_check("double rainbow: a slot's last one fills it and clears the stage", G.shelf[0].totem != null and G.stage_done and not G.lost)
+	G.next_stage()
+	_check("and the next stage goes on", G.stage == 2 and not G.stage_done and _forge())
 	# Ice Cube: every blue square a forge or a strike rolls.
 	G.new_run(91)
 	G.gain_relic(&"ice_cube")
@@ -1477,7 +1489,7 @@ func _new_content() -> void:
 	var tiers := [0, 0, 0, 0]
 	for r in Cfg.RELICS:
 		tiers[r.tier] += 1
-	_check("relic tiers 15 / 21 / 32 / 15 (%s)" % str(tiers), tiers == [15, 21, 32, 15])
+	_check("relic tiers 15 / 21 / 31 / 16 (%s)" % str(tiers), tiers == [15, 21, 31, 16])
 	var ptiers := [0, 0, 0, 0]
 	for p in Cfg.POTIONS:
 		ptiers[p.tier] += 1
@@ -1531,16 +1543,46 @@ func _new_content() -> void:
 	_forge([Part.make(S.CIRCLE, C.RED, 0), Part.make(S.SQUARE, C.RED, 0), Part.make(S.STAR, C.RED, 0)])
 	var sale: int = 0
 	_check("metronome: ink bottle twice on the 10th forge", G.gold - g == 2 * Cfg.INK_BOTTLE_GOLD)
-	# Ladybug: all stars meet one requirement, never a slot's last one.
+	# Ladybug: all stars meet one requirement, a slot's last one too.
 	G.new_run(76)
 	G.gain_relic(&"ladybug")
-	G.set_shelf([{"conds": [{"t": "shape_at", "pos": 0, "shape": S.CIRCLE}]},
+	G.set_shelf([{"conds": [{"t": "shape_at", "pos": 0, "shape": S.CIRCLE}, {"t": "color_at", "pos": 0, "color": C.RED}]},
 		{"conds": [{"t": "shape_at", "pos": 0, "shape": S.SQUARE}, {"t": "color_at", "pos": 1, "color": C.BLUE}]}])
 	_forge([Part.make(S.STAR, C.RED, 0), Part.make(S.STAR, C.GREEN, 0), Part.make(S.STAR, C.YELLOW, 0)])
-	_check("ladybug: the two-requirement slot has one met, the other slot untouched",
-		(G.shelf[1].def.conds as Array).size() == 1 and (G.shelf[1].def.met as Array).size() == 1 and (G.shelf[0].def.conds as Array).size() == 1)
+	_check("ladybug: one requirement met", G.shelf.reduce(func(n: int, s: Dictionary) -> int: return n + (s.def.get("met", []) as Array).size(), 0) == 1)
+	G.shelf[0].def.conds = [{"t": "shape_at", "pos": 0, "shape": S.CIRCLE}]
+	G.shelf[1].def.conds = [{"t": "shape_at", "pos": 0, "shape": S.CIRCLE}]
 	_forge([Part.make(S.STAR, C.RED, 0), Part.make(S.STAR, C.GREEN, 0), Part.make(S.STAR, C.YELLOW, 0)])
-	_check("ladybug never meets a last requirement", (G.shelf[1].def.conds as Array).size() == 1 and G.shelf[1].totem == null)
+	_check("ladybug meets a last requirement and fills the slot", G.shelf.filter(func(s: Dictionary) -> bool: return s.totem != null).size() == 1)
+	# Domino finishing the stage from inside another fill clears it once.
+	G.new_run(76)
+	G.gain_relic(&"domino")
+	var once := true
+	var fills := 0
+	for k in 60:
+		G.stage = 1
+		G.stage_done = false
+		G.stage_log.clear()
+		G.set_shelf([{"conds": [{"t": "shape_at", "pos": 0, "shape": S.CIRCLE}]}, {"conds": [{"t": "shape_at", "pos": 0, "shape": S.SQUARE}]}])
+		_forge([Part.make(S.CIRCLE, C.RED, 0), Part.make(S.STAR, C.GREEN, 0), Part.make(S.STAR, C.YELLOW, 0)])
+		G.place(0)
+		var both: bool = G.shelf[1].totem != null
+		fills += 1 if both else 0
+		once = once and G.stage_done == both and G.stage_log.size() == (1 if both else 0)
+		G.stage_done = false
+		if _shop_due():
+			G.close_shop()
+	_check("domino: finishing a stage clears it once (%d of 60)" % fills, once and fills > 0)
+	# Pineapple: a one-requirement slot is filled at the start of the stage.
+	G.new_run(76)
+	G.gain_relic(&"head_start")
+	G.pyramids[1] = [{"conds": [{"t": "shape_at", "pos": 0, "shape": S.CIRCLE}], "band": Vector2(0, 1)}, {"conds": [{"t": "shape_at", "pos": 0, "shape": S.SQUARE}], "band": Vector2(0, 1)}]
+	G.debug_clear_stage()
+	G.next_stage()
+	_check("pineapple can fill a slot at the start", G.stage == 2 and G.filled_count() == 1 and not G.stage_done)
+	# Wish needs its slot open.
+	G.new_run(76)
+	G.set_shelf([{"conds": [{"t": "shape_at", "pos": 0, "shape": S.CIRCLE}, {"t": "shape_at", "pos": 1, "shape": S.CIRCLE}]}, {"conds": [{"t": "shape_at", "pos": 0, "shape": S.SQUARE}]}])
 	# Wish: meets the last requirement and fills the slot; once per slot.
 	G.bench[0] = Potion.make(&"wish")
 	g = G.gold

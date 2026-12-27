@@ -203,7 +203,7 @@ const RELICS: Array[Dictionary] = [
 	{"id": &"metronome", "name": "Metronome", "tier": Tier.COMMON, "stack": false, "trigger": &"passive"},
 	{"id": &"dirty_sock", "name": "Dirty Sock", "tier": Tier.COMMON, "stack": false, "trigger": &"forge", "art": "socks"},
 	{"id": &"parcel", "name": "Parcel", "tier": Tier.UNCOMMON, "stack": true, "trigger": &"stage"},
-	{"id": &"ladybug", "name": "Ladybug", "tier": Tier.RARE, "stack": false, "trigger": &"forge"},
+	{"id": &"ladybug", "name": "Ladybug", "tier": Tier.LEGENDARY, "stack": false, "trigger": &"forge"},
 	{"id": &"trophy", "name": "Trophy", "tier": Tier.RARE, "stack": false, "trigger": &"forge"},
 	{"id": &"beach_ball", "name": "Beach Ball", "tier": Tier.RARE, "stack": false, "trigger": &"passive", "odds": true},
 	{"id": &"umbrella", "name": "Umbrella", "tier": Tier.LEGENDARY, "stack": false, "trigger": &"passive"},
