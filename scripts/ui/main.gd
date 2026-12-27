@@ -545,7 +545,7 @@ func _on_relic_fired(id: StringName, where: String, text: String) -> void:
 	var at := _where_pos(where)
 	if at == Vector2.INF:
 		return
-	var big := id == &"pocket_furnace"
+	var big := id in [&"pocket_furnace", &"cash_register"]
 	FloatText.spawn(_fx, at, text, Cfg.GOLD if big or where == "gold" else Cfg.TIER_COLORS[int(Cfg.relic(id).get("tier", 0))].lightened(0.3), 46 if big else 26)
 	if big:
 		Burst.spawn(_fx, at, Color("ff8a1e"), 26, 0.8)

@@ -288,6 +288,21 @@ static func counter_line(id: StringName) -> String:
 			return "Now: legendary +%s%%, mythic +%s%%" % [String.num(Cfg.TOASTER_LEGENDARY * Game.toaster_n * 100.0, 2), String.num(Cfg.TOASTER_MYTHIC * Game.toaster_n * 100.0, 2)] if Game.toaster_n > 0 and Game.has_relic(&"toaster") else ""
 		&"snowball":
 			return "Now: mythic +%s%%" % String.num(Game.snow_pts * 100.0, 1) if Game.snow_pts > 0.0 else ""
+		&"cash_register":
+			var left := Game.register_left()
+			return "The next sale pays x%d" % Cfg.CASH_REGISTER_MULT if left == 1 else "x%d in %d sales" % [Cfg.CASH_REGISTER_MULT, left]
+		&"fishing_rod":
+			return "Now: %d%% chance" % roundi(Game.rod_chance() * 100.0)
+		&"birthday_cake":
+			return "Your next forge has a double" if Game.cake_ready else ""
+		&"lantern":
+			return "Now: mythic +%s%%" % String.num(Game.lantern_pts * 100.0, 2)
+		&"worm":
+			var fed: Array[String] = []
+			for i in Game.worm_pts.size():
+				if Game.worm_pts[i] > 0.0:
+					fed.append("%s +%s%%" % [Cfg.RARITY_NAMES[i], String.num(Game.worm_pts[i] * 100.0, 1)])
+			return "Now: " + ", ".join(fed) if not fed.is_empty() else ""
 		&"cherries":
 			return "Now: double shapes +%s%%" % String.num(Game.cherries_pts() * 100.0, 1)
 		&"treasure_map":

@@ -238,6 +238,18 @@ const RELICS: Array[Dictionary] = [
 	{"id": &"small_hammer", "name": "Small Hammer", "tier": Tier.RARE, "stack": false, "trigger": &"passive"},
 	# (user, 2026-12-26; name placeholder) a bench slot with a price: it leaks a rarity each stage.
 	{"id": &"leaky_bucket", "name": "Moth", "tier": Tier.RARE, "stack": false, "trigger": &"passive"},   # was Leaky Bucket (user, 2026-12-26); the id stays for saves
+	# Eleven designed with the user (2026-12-27), his art.
+	{"id": &"band_aid", "name": "Band-Aid", "tier": Tier.COMMON, "stack": true, "trigger": &"strike", "art": "band_aid"},
+	{"id": &"cash_register", "name": "Cash Register", "tier": Tier.UNCOMMON, "stack": false, "trigger": &"passive"},
+	{"id": &"yo_yo", "name": "Yo-Yo", "tier": Tier.UNCOMMON, "stack": false, "trigger": &"strike", "art": "yo_yo"},
+	{"id": &"worm", "name": "Worm", "tier": Tier.RARE, "stack": false, "trigger": &"recycle", "odds": true},
+	{"id": &"balloon", "name": "Balloon", "tier": Tier.RARE, "stack": false, "trigger": &"fill"},
+	{"id": &"fishing_rod", "name": "Fishing Rod", "tier": Tier.RARE, "stack": false, "trigger": &"sell"},
+	{"id": &"birthday_cake", "name": "Birthday Cake", "tier": Tier.RARE, "stack": false, "trigger": &"fill"},
+	{"id": &"rubber_band", "name": "Rubber Band", "tier": Tier.RARE, "stack": false, "trigger": &"forge"},
+	{"id": &"ice_cream", "name": "Ice Cream", "tier": Tier.LEGENDARY, "stack": false, "trigger": &"fill"},
+	{"id": &"sardine", "name": "Sardine", "tier": Tier.LEGENDARY, "stack": false, "trigger": &"recycle"},
+	{"id": &"lantern", "name": "Lantern", "tier": Tier.LEGENDARY, "stack": false, "trigger": &"gold", "odds": true},
 ]
 
 # Handoff 2 new relics' numbers (placeholders).
@@ -268,6 +280,14 @@ const TREASURE_MAP_POINTS := 0.0025         # Treasure Map: mythic +0.25% ...
 const TREASURE_MAP_STEP := 100              # ... for every this much gold you have
 const SOURDOUGH_STEPS := 1                  # Sourdough: rarities up per bench part, each stage end (mythic stays)
 const SMALL_HAMMER_FREE_PARTS := 1         # Small Hammer: bench parts per totem that don't break pristine (user, 2026-12-21)
+# The eleven of 2026-12-27.
+const BAND_AID_GOLD := 3                    # Band-Aid: per copy, when a strike lowers the part's rarity
+const CASH_REGISTER_EVERY := 5              # Cash Register: every Nth sale ...
+const CASH_REGISTER_MULT := 2               # ... pays this many times as much
+const WORM_POINTS := 0.002                  # Worm: +0.2% of the recycled part's rarity, for the run
+const FISHING_ROD_STEP := 0.01              # Fishing Rod: its first chance, and what each sale without a potion adds
+const ICE_CREAM_FORGES := 1                 # Ice Cream: forges per filled slot
+const LANTERN_POINTS := 0.0001              # Lantern: mythic +0.01% per gold gain, for the run, uncapped
 # Relics that trigger other relics: which relics count as which kind.
 const FORGE_RELICS: Array[StringName] = [&"ink_bottle", &"bullseye", &"mirror_anvil", &"dirty_sock", &"ladybug", &"trophy", &"jackpot", &"four_leaf_clover"]
 const FILL_RELICS: Array[StringName] = [&"growing_anvil", &"hot_hand", &"perfect_pitch"]
@@ -564,6 +584,26 @@ static func _relic_body(id: StringName) -> String:
 			return "epic chance +%s%% for the rest of the stage." % _pts(HOURGLASS_POINTS)
 		&"cauldron":
 			return "each mythic part on the totem becomes a random legendary potion on your bench, if there's room."
+		&"band_aid":
+			return "if the part drops in rarity, gain %d gold." % BAND_AID_GOLD
+		&"cash_register":
+			return "Every %s sale pays x%d." % [ordinal(CASH_REGISTER_EVERY), CASH_REGISTER_MULT]
+		&"yo_yo":
+			return "if the part keeps its shape, the strike is free."
+		&"worm":
+			return "permanently gain +%s%% of that rarity." % _pts(WORM_POINTS)
+		&"balloon", &"sardine":
+			return "a random part on your bench goes up one rarity."
+		&"fishing_rod":
+			return "%s%% chance to gain a random potion. +%s%% each sale, resets when you get one." % [_pts(FISHING_ROD_STEP), _pts(FISHING_ROD_STEP)]
+		&"birthday_cake":
+			return "your next forge has a double."
+		&"rubber_band":
+			return "if all three parts are common, get the forge back."
+		&"ice_cream":
+			return "+%d forge this stage." % ICE_CREAM_FORGES
+		&"lantern":
+			return "permanently gain Mythic +%s%%." % String.num(LANTERN_POINTS * 100.0, 2)
 	return ""
 
 

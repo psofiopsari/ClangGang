@@ -138,7 +138,7 @@ func _build(i: int) -> void:
 			var ic := Icon.new(self, i, of_tier[k].id)
 			ic.position = Vector2(LEFT + (k % COLS) * PITCH, y + (k / COLS) * PITCH)
 			p.add_child(ic)
-		y += ceili(of_tier.size() / float(COLS)) * PITCH + 26
+		y += ceili(of_tier.size() / float(COLS)) * PITCH + 18
 	_put(p, "%d / %d found" % [Found.count(KINDS[i], rows(i)), rows(i).size()], 22, Cfg.TEXT, Vector2(LEFT, 908))
 
 

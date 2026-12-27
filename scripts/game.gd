@@ -66,6 +66,15 @@ var well_pts := 0.0            # Wishing Well: wild shape chance it added this r
 var wish_pts := 0.0            # Wishbone: legendary chance it added this run
 var snow_pts := 0.0            # Snowball: mythic chance it built up since the last mythic part
 var toaster_n := 0             # Toaster: strikes on the totem on the anvil (reset by each forge)
+var worm_pts: Array[float] = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0]   # Worm: chance it added to each rarity this run
+var lantern_pts := 0.0         # Lantern: mythic chance it added this run
+var register_n := 0            # Cash Register: sales since its last x2
+var rod_n := 0                 # Fishing Rod: sales since its last potion
+var cake_ready := false        # Birthday Cake: the next forge gets a double
+var _recycled: Part = null     # the part in the bin, while its On recycle relics run
+var _dropped := false          # this strike lowered the part's rarity (Band-Aid)
+var _same_shape := false       # this strike kept the part's shape (Yo-Yo)
+var _paid := -1                # what this strike cost: 0 a free strike, more = gold, -1 nothing
 var totem_strikes := 0         # strikes on the totem on the anvil, however they were paid
 var _live_odds := ""           # Cherries / Treasure Map: what their bonus is built from, to notice changes
 var _well_live := false        # off while new_run sets the starting gold
@@ -149,6 +158,11 @@ func new_run(with_seed: int = -1) -> void:
 	wish_pts = 0.0
 	snow_pts = 0.0
 	toaster_n = 0
+	worm_pts = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+	lantern_pts = 0.0
+	register_n = 0
+	rod_n = 0
+	cake_ready = false
 	stage = 1
 	stage_done = false
 	lost = false
@@ -257,7 +271,7 @@ func mods() -> Dictionary:
 	# Toaster: strikes on this totem heat it (only strikes roll after the first one).
 	if toaster_n > 0 and has_relic(&"toaster"):
 		m.rarity = Chances.raise_tier(m.rarity, Cfg.Rarity.LEGENDARY, Cfg.TOASTER_LEGENDARY * toaster_n)[0]
-	var mythic := snow_pts + treasure_pts()
+	var mythic := snow_pts + treasure_pts() + lantern_pts
 	if toaster_n > 0 and has_relic(&"toaster"):
 		mythic += Cfg.TOASTER_MYTHIC * toaster_n
 	if mythic > 0.0:
@@ -265,6 +279,10 @@ func mods() -> Dictionary:
 	# Hourglass: epic, built up by this stage's forges.
 	if hourglass_pts > 0.0:
 		m.rarity = Chances.raise_tier(m.rarity, Cfg.Rarity.EPIC, hourglass_pts)[0]
+	# Worm: the rarities it was fed. Common has no lower tier to pay for it, so the others all shrink.
+	for t in worm_pts.size():
+		if worm_pts[t] > 0.0:
+			m.rarity = Chances.raise(m.rarity, 0, worm_pts[t]) if t == 0 else Chances.raise_tier(m.rarity, t, worm_pts[t])[0]
 	# Shapes and colours: one option rises, the others shrink in proportion.
 	for r in Cfg.RELICS:
 		if r.has("shape_up") and relic_count(r.id) > 0:
@@ -339,6 +357,7 @@ func strike_off() -> int:
 ## Pay for one strike: a free charge, else gold at the rising price. False (and a "Not
 ## enough gold" denial at `where`) when neither is there.
 func _pay_strike(where: String) -> bool:
+	_paid = -1
 	if pitch_pending:
 		Sfx.denied()
 		denied.emit("Pick a second slot, or forge to skip", where)
@@ -348,6 +367,8 @@ func _pay_strike(where: String) -> bool:
 		if _free_sample():
 			charges += 1   # refund: the free strike is not used up
 			relic_fired.emit(&"steady_hands", where, "Free")
+		else:
+			_paid = 0
 		return true
 	var cost := gold_strike_cost()
 	if gold >= cost:
@@ -357,6 +378,7 @@ func _pay_strike(where: String) -> bool:
 				_on_gold_gain()   # the refund counts as one gold gain (On gold)
 			return true   # refund: no gold taken, the price doesn't rise
 		gold -= cost
+		_paid = cost
 		paid_strikes += 1
 		if relic_count(&"spark_plug") > 0:
 			relic_fired.emit(&"spark_plug", where, "-%d" % (Cfg.COUPON_OFF * relic_count(&"spark_plug")))
@@ -465,7 +487,17 @@ func _bench_parts() -> int:
 
 ## What selling the totem on the anvil pays (before a Pocket Furnace double).
 func sale_price() -> int:
-	return _base_sale() + sale_bonus() if has_totem() else 0
+	return (_base_sale() + sale_bonus()) * (Cfg.CASH_REGISTER_MULT if register_left() == 1 else 1) if has_totem() else 0
+
+
+## Cash Register: sales until one pays more (5 down to 1 = the next one). 0 without it.
+func register_left() -> int:
+	return Cfg.CASH_REGISTER_EVERY - register_n if has_relic(&"cash_register") else 0
+
+
+## Fishing Rod: the chance the next sale gives a potion.
+func rod_chance() -> float:
+	return minf(1.0, Cfg.FISHING_ROD_STEP * (rod_n + 1))
 
 
 ## The totem's own price, doubled by a Midas potion.
@@ -490,6 +522,13 @@ func _pay_sale(base: int, where: String) -> int:
 		mult = 2
 		price *= 2
 		relic_fired.emit(&"pocket_furnace", where, "x2  +%d" % price)
+	if has_relic(&"cash_register"):
+		register_n += 1
+		if register_n >= Cfg.CASH_REGISTER_EVERY:
+			register_n = 0
+			mult *= Cfg.CASH_REGISTER_MULT
+			price *= Cfg.CASH_REGISTER_MULT
+			relic_fired.emit(&"cash_register", where, "x%d  +%d" % [Cfg.CASH_REGISTER_MULT, price])
 	# Basil ("On sell: gain X gold") pays as its own gold gain; the rest is the sale itself.
 	var basil := growing_bonus * mult if has_relic(&"growing_anvil") else 0
 	# So do Piggy Bank and Toolbox (user, 2026-12-23): each relic is one gain, copies added.
@@ -562,17 +601,11 @@ func forge(forced: Array = []) -> bool:
 	# Twin Yolk: the first forge of each stage gets a double on one random part.
 	if has_relic(&"double_down") and not yolk_used and forced.is_empty():
 		yolk_used = true
-		var singles: Array = []
-		for i in anvil.size():
-			if anvil[i] != null and not (anvil[i] as Part).is_double():
-				singles.append(i)
-		if not singles.is_empty():
-			var i: int = singles[rng_relic.randi_range(0, singles.size() - 1)]
-			var q: Part = anvil[i]
-			var m := mods()
-			q.shape2 = Chances.pick(rng_relic, m.shape)
-			q.color2 = Chances.pick(rng_relic, m.color)
-			q.yolk = true
+		_make_double(&"double_down")
+	# Birthday Cake: the forge after a fill gets one too (another part, if both are due).
+	if cake_ready and forced.is_empty():
+		cake_ready = false
+		_make_double(&"birthday_cake")
 	if forced.is_empty():
 		for p: Part in anvil:
 			_roll_lost(p)
@@ -584,8 +617,6 @@ func forge(forced: Array = []) -> bool:
 			relic_fired.emit(&"mirror_anvil", "anvil:%d" % i, "Copy")
 		if q != null and q.floored:
 			relic_fired.emit(&"bullseye", "anvil:%d" % i, Cfg.RARITY_NAMES[q.rarity].capitalize())
-		if q != null and q.yolk:
-			relic_fired.emit(&"double_down", "anvil:%d" % i, "Double")
 	midas = false
 	# On-forge relics, checked once on the totem exactly as it landed. Bullseye and Matchbox
 	# already acted in the roll. Metronome: every Nth forge of the run, they trigger again.
@@ -615,6 +646,23 @@ func forge(forced: Array = []) -> bool:
 	since_shop += 1
 	changed.emit()   # the forge button may say Shop now
 	return true
+
+
+## A random single part of the new totem becomes a double, thanks to relic `id`.
+func _make_double(id: StringName) -> void:
+	var singles: Array = []
+	for i in anvil.size():
+		if anvil[i] != null and not (anvil[i] as Part).is_double():
+			singles.append(i)
+	if singles.is_empty():
+		return
+	var i: int = singles[rng_relic.randi_range(0, singles.size() - 1)]
+	var q: Part = anvil[i]
+	var m := mods()
+	q.shape2 = Chances.pick(rng_relic, m.shape)
+	q.color2 = Chances.pick(rng_relic, m.color)
+	q.yolk = true
+	relic_fired.emit(id, "anvil:%d" % i, "Double")
 
 
 ## Ink Bottle: every colour of every part counts as one same colour (red, blue, green or
@@ -691,6 +739,7 @@ func _sell_anvil() -> void:
 	sold.emit(price)
 	_goal_sold(sold_parts)
 	_cauldron(sold_parts)
+	_fish()
 	# Spare Parts: one random part of the sold totem drops onto the bench.
 	if has_relic(&"spare_parts"):
 		var slot := free_bench_slot()
@@ -804,7 +853,11 @@ func strike(pos: int) -> bool:
 				q.color = p.color
 				if q.is_double():
 					q.color2 = p.color
+	_dropped = old != null and p.rarity < old.rarity
+	_same_shape = old != null and _shapes(p) == _shapes(old)
 	_after_strike("anvil:%d" % pos)
+	_dropped = false
+	_same_shape = false
 	Sfx.strike()
 	Sfx.forge_roll(p.rarity, p.special_count() > 0)
 	struck.emit(pos)
@@ -928,6 +981,42 @@ func _trigger(id: StringName, chain: Dictionary) -> void:
 			toaster_n += 1
 			relic_fired.emit(id, "", "Hotter")
 			_queue_odds()
+		&"band_aid":
+			if _dropped:
+				var g := Cfg.BAND_AID_GOLD * n
+				gold += g
+				relic_fired.emit(id, "gold", "+%d" % g)
+		&"yo_yo":
+			# The strike was paid before the roll: give back what it cost.
+			if _same_shape and _paid >= 0:
+				if _paid == 0:
+					charges += 1
+				else:
+					paid_strikes -= 1
+					gold += _paid
+				_paid = -1
+				relic_fired.emit(id, "charges", "Free")
+		&"balloon", &"sardine":
+			_bench_up(id)
+		&"worm":
+			if _recycled != null:
+				worm_pts[_recycled.rarity] += Cfg.WORM_POINTS
+				relic_fired.emit(id, "", "")
+				_queue_odds()
+		&"fishing_rod":
+			_fish()
+		&"birthday_cake":
+			cake_ready = true   # never stacks with itself
+			relic_fired.emit(id, "", "")
+		&"rubber_band":
+			if _all_parts(func(p: Part) -> bool: return p.rarity == Cfg.Rarity.COMMON):
+				bonus_forges += 1
+				relic_fired.emit(id, "forges", "+1 forge")
+		&"ice_cream":
+			bonus_forges += Cfg.ICE_CREAM_FORGES
+			relic_fired.emit(id, "forges", "+%d forge" % Cfg.ICE_CREAM_FORGES)
+		&"lantern":
+			_lantern()
 		&"bowling_pin":
 			var g := Cfg.BOWLING_PIN_GOLD * n
 			gold += g
@@ -982,6 +1071,41 @@ func _after_strike(_where: String) -> void:
 		_trigger(id, chain)
 
 
+## A part's shapes in a fixed order, to tell whether a strike kept them.
+static func _shapes(p: Part) -> Array:
+	var s := [p.shape, p.shape2]
+	s.sort()
+	return s
+
+
+## Balloon and Sardine: a random bench part goes up one rarity (never picks a mythic).
+func _bench_up(id: StringName) -> void:
+	var can: Array[int] = []
+	for i in bench.size():
+		if bench[i] is Part and (bench[i] as Part).rarity < Cfg.Rarity.MYTHIC:
+			can.append(i)
+	if can.is_empty():
+		return
+	var slot: int = can[rng_relic.randi_range(0, can.size() - 1)]
+	var p: Part = bench[slot]
+	p.rarity += 1
+	bench_changed.emit()
+	relic_fired.emit(id, "bench:%d" % slot, Cfg.RARITY_NAMES[p.rarity].capitalize())
+
+
+## Fishing Rod: a sale may bring a random potion; each one that doesn't makes the next likelier.
+## With a full bench there is nothing to catch, but the chance keeps growing.
+func _fish() -> void:
+	if not has_relic(&"fishing_rod"):
+		return
+	if free_bench_slot() >= 0 and rng_relic.randf() < rod_chance():
+		rod_n = 0
+		var slot := _give_potion(random_potion(rng_relic))
+		relic_fired.emit(&"fishing_rod", "bench:%d" % slot, "Potion")
+	else:
+		rod_n += 1
+
+
 ## Cauldron: each mythic part of a sold totem becomes a random legendary potion on the
 ## bench while there is room (one with no room is lost).
 func _cauldron(parts: Array) -> void:
@@ -1000,6 +1124,14 @@ func _cauldron(parts: Array) -> void:
 func _on_gold_gain() -> void:
 	if has_relic(&"wishing_well"):
 		_wishing_well()
+	if has_relic(&"lantern"):
+		_lantern()
+
+
+func _lantern() -> void:
+	lantern_pts += Cfg.LANTERN_POINTS
+	relic_fired.emit(&"lantern", "", "")
+	_queue_odds()
 
 
 func _wishing_well() -> void:
@@ -1101,9 +1233,9 @@ func _fill_rewards(i: int) -> void:
 	if has_relic(&"hot_hand"):
 		chili_ready = true   # never stacks with itself
 		relic_fired.emit(&"hot_hand", "charges", "Next totem +%d strikes" % Cfg.CHILI_STRIKES)
-	# Medal and Domino (On fill).
+	# The other On fill relics.
 	var chain := {}
-	for id: StringName in [&"medal", &"domino"]:
+	for id: StringName in [&"medal", &"domino", &"balloon", &"birthday_cake", &"ice_cream"]:
 		_trigger(id, chain)
 
 
@@ -1189,7 +1321,8 @@ func place(i: int) -> bool:
 			slot_paid.emit(second, pay)
 		placed.emit(second)
 		relic_fired.emit(&"perfect_pitch", "slot:%d" % second, "Filled too")
-		_trigger(&"medal", {})
+		for id: StringName in [&"medal", &"balloon", &"ice_cream"]:
+			_trigger(id, {})
 	pitch_pending = false
 	if has_relic(&"second_wind") and charges < max_charges():
 		charges = max_charges()
@@ -1703,16 +1836,18 @@ func bin_bench(b: int) -> bool:
 		return false
 	var was_part: bool = bench[b] is Part
 	var price := bench_recycle_value(b)
+	_recycled = bench[b] if was_part else null
 	bench[b] = null
 	gold += price
 	Sfx.bin_recycle()
 	sold.emit(price)
 	binned.emit(b, price)
-	# On recycle (a bench part, not a potion): Funnel.
+	# On recycle (a bench part, not a potion): Funnel, Worm, Sardine.
 	if was_part:
 		var chain := {}
 		for id in owned_with(&"recycle"):
 			_trigger(id, chain)
+	_recycled = null
 	bench_changed.emit()
 	changed.emit()
 	return true
@@ -2319,7 +2454,7 @@ func _tally_relic(id: StringName, where: String, text: String) -> void:
 	var s: Dictionary = relic_stats[id]
 	var m := RegEx.create_from_string("([+-])(\\d+)").search(text)
 	var n := int(m.get_string(2)) if m != null else 0
-	if id == &"pocket_furnace" and m != null:
+	if id in [&"pocket_furnace", &"cash_register"] and m != null:
 		s.gold += n / 2   # the doubled sale: half of it is the relic's
 	elif where == "gold" and m != null:
 		s.gold += n

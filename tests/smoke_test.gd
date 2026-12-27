@@ -158,6 +158,7 @@ func _run() -> void:
 	G.relic_stats = {}
 	_relics()
 	_new_content()
+	_relics_eleven()
 	_profiles()
 	_empty_hall()
 	_lost_and_found()
@@ -373,7 +374,7 @@ func _relics() -> void:
 		if Cfg.relic_text(r.id) == "":
 			_check("%s has a text" % r.name, false)
 	print("  relics: %d in the shop, %d disabled" % [Cfg.RELICS.size(), Cfg.RELICS_DISABLED.size()])
-	_check("70 relics", Cfg.RELICS.size() == 70)
+	_check("81 relics", Cfg.RELICS.size() == 81)
 	_check("renamed: Nyx, Piggy Bank", Cfg.relic(&"lucky_anvil").name == "Nyx" and Cfg.relic(&"coin_magnet").name == "Piggy Bank")
 	_check("apple text: 'Circle +3%%' (%s)" % Cfg.relic_text(&"apple"), Cfg.relic_text(&"apple") == "Circle +3%")
 	var b0: Dictionary = Roller.default_mods()
@@ -387,7 +388,7 @@ func _relics() -> void:
 		price_ok = price_ok and o.price == roundi(Cfg.relic_price(Cfg.relic(o.id)) * 1.725)
 	G.close_shop()
 	_check("shop relic prices x1.725", price_ok and Cfg.boosted(Cfg.RELIC_TIER_PRICES[0]) == 52)
-	_check("11 legendary relics", Cfg.RELICS.filter(func(r: Dictionary) -> bool: return r.tier == Cfg.Tier.LEGENDARY).size() == 11)
+	_check("14 legendary relics", Cfg.RELICS.filter(func(r: Dictionary) -> bool: return r.tier == Cfg.Tier.LEGENDARY).size() == 14)
 	_check("trigger texts: 'On sell: +1 gold...', passive ones plain", Cfg.relic_text(&"growing_anvil").begins_with("On sell: +1 gold") and Cfg.relic_text(&"lucky_anvil") == "Rare chance +3%" and Cfg.relic_text(&"hot_hand").begins_with("On fill:"))
 	_check("the tag says Stacks (max 2) for Traffic Cone", Cfg.relic_tag(&"deep_bench") == "Legendary  -  Stacks (max 2)")
 	# Stacking and uniques.
@@ -1200,17 +1201,169 @@ func _halls() -> void:
 	Hall.reset()
 
 
+## The eleven relics of 2026-12-27.
+func _relics_eleven() -> void:
+	var S := Cfg.Shape
+	var C := Cfg.Col
+	var plain := func(r: int) -> Array: return [Part.make(S.CIRCLE, C.RED, r), Part.make(S.SQUARE, C.BLUE, r), Part.make(S.TRIANGLE, C.GREEN, r)]
+	var fresh := func(id: StringName) -> void:
+		if _shop_due():
+			G.close_shop()
+		G.new_run(91)
+		G.gain_relic(id)
+	for id: StringName in [&"band_aid", &"cash_register", &"yo_yo", &"worm", &"balloon", &"fishing_rod", &"birthday_cake", &"rubber_band", &"ice_cream", &"sardine", &"lantern"]:
+		if load("res://scripts/ui/relic_icon.gd").art(id) == null:
+			_check("%s has its art" % id, false)
+	# Band-Aid: only a strike that lowers the rarity pays.
+	fresh.call(&"band_aid")
+	var ok := true
+	var drops := 0
+	for k in 40:
+		_forge(plain.call(2))
+		G.charges = 1
+		var g: int = G.gold
+		G.strike(0)
+		var drop: bool = (G.anvil[0] as Part).rarity < 2
+		drops += 1 if drop else 0
+		ok = ok and G.gold - g == (Cfg.BAND_AID_GOLD if drop else 0)
+		if _shop_due():
+			G.close_shop()
+	_check("band-aid: 3 gold only when the rarity drops (%d of 40)" % drops, ok and drops > 0 and drops < 40)
+	# Yo-Yo: the same shape gives the strike back, free or paid.
+	fresh.call(&"yo_yo")
+	ok = true
+	var kept := [0, 0]
+	for k in 60:
+		_forge(plain.call(0))
+		G.gold = 100
+		G.charges = k % 2
+		var cost: int = G.gold_strike_cost()
+		G.strike(0)
+		var p: Part = G.anvil[0]
+		var same: bool = p.shape == S.CIRCLE and not p.is_double()
+		kept[k % 2] += 1 if same else 0
+		if k % 2 == 1:
+			ok = ok and G.charges == (1 if same else 0) and G.gold == 100
+		else:
+			ok = ok and G.gold == (100 if same else 100 - cost) and G.paid_strikes == (0 if same else 1)
+		if _shop_due():
+			G.close_shop()
+	_check("yo-yo: the same shape is free (%d paid, %d free strikes back)" % kept, ok and kept[0] > 0 and kept[1] > 0)
+	# Cash Register: every 5th sale pays double, and the count shows it coming.
+	fresh.call(&"cash_register")
+	_forge(plain.call(3))
+	var base: int = G.totem_price()
+	var pays: Array = []
+	var lefts: Array = []
+	for k in 10:
+		lefts.append(G.register_left())
+		var g: int = G.gold
+		var cost: int = G.forge_cost()
+		_forge(plain.call(3))
+		pays.append((G.gold - g + cost) / base)
+		if _shop_due():
+			G.close_shop()
+	_check("cash register: every 5th sale x2 %s" % str(pays), pays == [1, 1, 1, 1, 2, 1, 1, 1, 1, 2] and lefts == [5, 4, 3, 2, 1, 5, 4, 3, 2, 1])
+	# Worm: every rarity grows by 0.2%, common too; potions don't feed it.
+	fresh.call(&"worm")
+	ok = true
+	for r in 6:
+		var was: float = G.mods().rarity[r]
+		G.bench[0] = Part.make(S.CIRCLE, C.RED, r)
+		G.bin_bench(0)
+		ok = ok and is_equal_approx(G.worm_pts[r], 0.002) and G.mods().rarity[r] > was
+		G.worm_pts[r] = 0.0
+	G.worm_pts[0] = 0.002
+	G.worm_pts[3] = 0.004
+	var sum := 0.0
+	for x in G.mods().rarity:
+		sum += x
+	G.bench[0] = Potion.make(&"soap")
+	G.bin_bench(0)
+	_check("worm: +0.2%% of the recycled rarity, and they still add up to 100%% (%s)" % load("res://scripts/ui/tooltip_card.gd").counter_line(&"worm"), ok and is_equal_approx(sum, 1.0) and is_equal_approx(G.worm_pts[0] + G.worm_pts[3], 0.006))
+	# Sardine: a bench part goes up, never a mythic, never the one in the bin.
+	fresh.call(&"sardine")
+	G.bench[0] = Part.make(S.CIRCLE, C.RED, 0)
+	G.bench[1] = Part.make(S.CIRCLE, C.RED, 4)
+	G.bin_bench(0)
+	_check("sardine: the other bench part goes up a rarity", G.bench[1].rarity == 5)
+	G.bench[0] = Part.make(S.CIRCLE, C.RED, 0)
+	G.bin_bench(0)
+	_check("sardine: a mythic stays", G.bench[1].rarity == 5)
+	# On fill: Balloon, Ice Cream, Birthday Cake.
+	fresh.call(&"balloon")
+	G.gain_relic(&"ice_cream")
+	G.gain_relic(&"birthday_cake")
+	G.set_shelf([{"conds": [{"t": "shape_at", "pos": 0, "shape": S.CIRCLE}]}, {"conds": [{"t": "shape_at", "pos": 0, "shape": S.STAR}]}])
+	G.bench[0] = Part.make(S.SQUARE, C.RED, 1)
+	_forge(plain.call(0))
+	var limit: int = G.forge_limit()
+	G.place(0)
+	_check("balloon: the bench part goes up on a fill", G.bench[0].rarity == 2)
+	_check("ice cream: +1 forge on a fill", G.forge_limit() == limit + 1)
+	var armed: bool = G.cake_ready
+	_forge()
+	_check("birthday cake: the next forge has a double, once", armed and not G.cake_ready and G.anvil.any(func(p: Part) -> bool: return p.is_double()))
+	# Rubber Band: three commons give the forge back.
+	fresh.call(&"rubber_band")
+	var left: int = G.forges_left()
+	_forge(plain.call(0))
+	_check("rubber band: three commons, the forge comes back", G.forges_left() == left)
+	_forge([Part.make(S.CIRCLE, C.RED, 0), Part.make(S.SQUARE, C.BLUE, 1), Part.make(S.TRIANGLE, C.GREEN, 0)])
+	_check("rubber band: not with an uncommon", G.forges_left() == left - 1)
+	# Fishing Rod: 1% more each sale, back to 1% with a potion; a full bench keeps the chance.
+	fresh.call(&"fishing_rod")
+	_check("fishing rod: starts at 1%, one copy only", is_equal_approx(G.rod_chance(), 0.01) and G.relic_maxed(&"fishing_rod"))
+	ok = true
+	var got := 0
+	for k in 60:
+		var n: int = G.rod_n
+		G.bench = [null, null] as Array
+		G._fish()
+		var potion: bool = G.bench[0] is Potion
+		got += 1 if potion else 0
+		ok = ok and G.rod_n == (0 if potion else n + 1)
+	_check("fishing rod: +1%% a sale, resets on a potion (%d in 60 sales)" % got, ok and got >= 2 and got <= 12)
+	G.rod_n = 99
+	G.bench = [Potion.make(&"soap"), Potion.make(&"soap")] as Array
+	G._fish()
+	_check("fishing rod: a full bench keeps the chance", G.rod_n == 100 and is_equal_approx(G.rod_chance(), 1.0))
+	G.bench[0] = null
+	_forge(plain.call(0))
+	_forge(plain.call(0))
+	_check("fishing rod: works on a real sale", G.bench[0] is Potion and G.rod_n == 0)
+	# Lantern: each gold gain.
+	fresh.call(&"lantern")
+	var myth: float = G.mods().rarity[5]
+	G.gold += 5
+	G.gold += 50
+	G.gold -= 20
+	_check("lantern: mythic +0.01% per gold gain", is_equal_approx(G.lantern_pts, 0.0002) and is_equal_approx(G.mods().rarity[5], myth + 0.0002))
+	# Saved with the run, and gone in a new one.
+	G.worm_pts[2] = 0.004
+	var saved = RunSave.pack(G.worm_pts)
+	_check("the counters are saved with the run", ["worm_pts", "lantern_pts", "register_n", "rod_n", "cake_ready"].all(func(n: String) -> bool: return RunSave.names(G).has(n)) and RunSave.unpack(saved) == G.worm_pts)
+	G.new_run(92)
+	_check("a new run starts them over", G.worm_pts == [0.0, 0.0, 0.0, 0.0, 0.0, 0.0] and G.lantern_pts == 0.0 and G.rod_n == 0)
+	# Every relic at once (Four-Leaf Clover) and nothing loops.
+	G.relics.assign(Cfg.RELICS.map(func(r: Dictionary) -> StringName: return r.id))
+	G._set_part_rules()
+	_forge([Part.make(S.CIRCLE, C.RAINBOW, 0), Part.make(S.CIRCLE, C.RAINBOW, 0), Part.make(S.CIRCLE, C.RAINBOW, 0)])
+	_check("every relic owned at once: a rainbow forge works", G.has_totem() and G.relics.size() == Cfg.RELICS.size())
+	G.new_run(93)
+
+
 ## Handoff 2 (2026-12-17): the 14 new relics, the 23 potions, chains and requirements.
 func _new_content() -> void:
 	var S := Cfg.Shape
 	var C := Cfg.Col
 	if _shop_due():
 		G.close_shop()
-	_check("70 relics and 24 potions", Cfg.RELICS.size() == 70 and Cfg.POTIONS.size() == 24)
+	_check("81 relics and 24 potions", Cfg.RELICS.size() == 81 and Cfg.POTIONS.size() == 24)
 	var tiers := [0, 0, 0, 0]
 	for r in Cfg.RELICS:
 		tiers[r.tier] += 1
-	_check("relic tiers 14 / 19 / 26 / 11 (%s)" % str(tiers), tiers == [14, 19, 26, 11])
+	_check("relic tiers 15 / 21 / 31 / 14 (%s)" % str(tiers), tiers == [15, 21, 31, 14])
 	var ptiers := [0, 0, 0, 0]
 	for p in Cfg.POTIONS:
 		ptiers[p.tier] += 1

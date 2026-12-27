@@ -93,6 +93,11 @@ func _draw() -> void:
 			_badge("x%d" % Game.relic_count(id), true, Cfg.GOLD)
 		if id == &"metronome":
 			_badge(str(Game.metronome_left()), false, Cfg.GOOD)
+		# (user, 2026-12-27) and the Fishing Rod's chance, the Cash Register's sales to go.
+		if id == &"fishing_rod" and Game.has_relic(id):
+			_badge("%d%%" % roundi(Game.rod_chance() * 100.0), false, Cfg.GOOD)
+		if id == &"cash_register" and Game.has_relic(id):
+			_badge(str(Game.register_left()), false, Cfg.GOOD)
 		if _is_active():
 			if Game.wild_card_used:
 				# Used this stage: a dark cover until the next stage.
