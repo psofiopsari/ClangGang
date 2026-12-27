@@ -943,6 +943,8 @@ func _lost_and_found() -> void:
 		words[0].gui_input.emit(press)
 	var opened: bool = menu._lost.visible and not words[0].visible
 	menu._lost.visible = false
+	var last: Label = menu._menu_items.filter(func(l: Label) -> bool: return l.text == "Exit Game")[0]
+	_check("menu: Exit Game is there, above the player's name", last.visible and last.position.y + last.size.y <= menu._menu_items[-1].position.y)
 	_check("lost and found: opens from the start screen and goes back to it", opened and words[0].visible and not menu._settings_items[0].visible)
 	menu.free()
 	G.in_menu = false

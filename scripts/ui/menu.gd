@@ -13,6 +13,7 @@ const TITLE_Y := 200                  # top of the title text (screen px)
 const COL_NORMAL := Color("c8c4e6")
 const COL_HOVER := Color("ffd84a")    # gold on hover
 const TEXT_SIZE := 64                 # multiples of 16
+const LINE_H := 72.0                  # from one menu word to the next (five fit above the name)
 const FLOOR_Y := 540                  # shapes' ground line: the horizontal centre of the screen
 # x offset of each shape inside the strip (art px) and its sheet name; strip is 185 art px wide
 const SHAPES := [["circle", 0], ["star", 42], ["square", 84], ["triangle", 121]]
@@ -172,8 +173,8 @@ func _add_start() -> void:
 	label.add_theme_font_size_override("font_size", TEXT_SIZE)
 	label.add_theme_color_override("font_color", COL_NORMAL)
 	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	label.size = Vector2(600, 80)
-	label.position = Vector2((SCREEN.x - 600) / 2.0, FLOOR_Y + 110)
+	label.size = Vector2(600, LINE_H)
+	label.position = Vector2((SCREEN.x - 600) / 2.0, FLOOR_Y + 100)
 	label.mouse_filter = Control.MOUSE_FILTER_STOP
 	label.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	label.mouse_entered.connect(func() -> void: label.add_theme_color_override("font_color", COL_HOVER))
@@ -205,7 +206,7 @@ func _text_button(text: String, y: float, on_click: Callable) -> Label:
 	l.add_theme_font_size_override("font_size", TEXT_SIZE)
 	l.add_theme_color_override("font_color", COL_NORMAL)
 	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	l.size = Vector2(900, 80)
+	l.size = Vector2(900, LINE_H)
 	l.position = Vector2((SCREEN.x - 900) / 2.0, y)
 	l.mouse_filter = Control.MOUSE_FILTER_STOP
 	l.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
@@ -221,18 +222,23 @@ func _text_button(text: String, y: float, on_click: Callable) -> Label:
 func _add_settings() -> void:
 	Settings.load_once()
 	_menu_items = [label]
-	var y0 := FLOOR_Y + 190.0
+	var y0 := FLOOR_Y + 100.0 + LINE_H
 	if _run_going():
 		_menu_items.append(_text_button("New Game", y0, func() -> void:
 			Game.new_run()
 			Game.in_menu = false
 			get_tree().change_scene_to_file(START_SCENE)))
-		y0 += 80.0
+		y0 += LINE_H
 	_menu_items.append(_text_button("Lost and Found", y0, func() -> void:
 		_show_menu(false)
 		_lost.open()))
-	y0 += 80.0
+	y0 += LINE_H
 	_menu_items.append(_text_button("Settings", y0, func() -> void: _show_settings(true)))
+	y0 += LINE_H
+	# (user, 2026-12-27) Closes the game; the run is saved and waits.
+	_menu_items.append(_text_button("Exit Game", y0, func() -> void:
+		Game.save_progress()
+		get_tree().quit()))
 	if Profiles.current > 0:
 		# Who is playing, small at the bottom: click to switch.
 		var who := _text_button(Profiles.name_of(Profiles.current), SCREEN.y - 76.0, func() -> void:
