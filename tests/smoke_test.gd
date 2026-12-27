@@ -159,6 +159,7 @@ func _run() -> void:
 	_relics()
 	_new_content()
 	_relics_eleven()
+	_end_of_run()
 	_profiles()
 	_empty_hall()
 	_lost_and_found()
@@ -374,7 +375,7 @@ func _relics() -> void:
 		if Cfg.relic_text(r.id) == "":
 			_check("%s has a text" % r.name, false)
 	print("  relics: %d in the shop, %d disabled" % [Cfg.RELICS.size(), Cfg.RELICS_DISABLED.size()])
-	_check("81 relics", Cfg.RELICS.size() == 81)
+	_check("83 relics", Cfg.RELICS.size() == 83)
 	_check("renamed: Nyx, Piggy Bank", Cfg.relic(&"lucky_anvil").name == "Nyx" and Cfg.relic(&"coin_magnet").name == "Piggy Bank")
 	_check("apple text: 'Circle +3%%' (%s)" % Cfg.relic_text(&"apple"), Cfg.relic_text(&"apple") == "Circle +3%")
 	var b0: Dictionary = Roller.default_mods()
@@ -388,7 +389,7 @@ func _relics() -> void:
 		price_ok = price_ok and o.price == roundi(Cfg.relic_price(Cfg.relic(o.id)) * 1.725)
 	G.close_shop()
 	_check("shop relic prices x1.725", price_ok and Cfg.boosted(Cfg.RELIC_TIER_PRICES[0]) == 52)
-	_check("14 legendary relics", Cfg.RELICS.filter(func(r: Dictionary) -> bool: return r.tier == Cfg.Tier.LEGENDARY).size() == 14)
+	_check("15 legendary relics", Cfg.RELICS.filter(func(r: Dictionary) -> bool: return r.tier == Cfg.Tier.LEGENDARY).size() == 15)
 	_check("trigger texts: 'On sell: +1 gold...', passive ones plain", Cfg.relic_text(&"growing_anvil").begins_with("On sell: +1 gold") and Cfg.relic_text(&"lucky_anvil") == "Rare chance +3%" and Cfg.relic_text(&"hot_hand").begins_with("On fill:"))
 	_check("the tag says Stacks (max 2) for Traffic Cone", Cfg.relic_tag(&"deep_bench") == "Legendary  -  Stacks (max 2)")
 	# Stacking and uniques.
@@ -643,6 +644,7 @@ func _safety() -> void:
 	_check("then strikes", G.try_strike(0))
 	_forge([Part.make(S.SQUARE, C.RED, 0), Part.make(S.SQUARE, C.RED, 0), Part.make(S.SQUARE, C.BLUE, 0)])
 	G.cooldown_left = 0.0
+	G.stage_start_forges = G.forges   # not out of forges
 	_check("no fit: presses go straight through", G.fitting.is_empty() and G.try_forge())
 	if _shop_due():
 		G.close_shop()
@@ -764,7 +766,7 @@ func _forge_limit() -> void:
 	_check("but strikes still work", G.strike(2))
 	G.place(1)
 	_check("placing the last totem with slots unfilled ends the run", G.lost and not G.is_won)
-	_check("a lost run is not recorded", G.last_record.get("forges", -1) != G.forges or G.last_record.is_empty())
+	_check("a lost run is recorded as lost", G.last_record.get("won", true) == false and G.last_record.score == G.score())
 	_limit_on = false
 	G.new_run(5)
 	_check("a new run clears the loss", not G.lost and G.forges_left() == Stages.limit(1))
@@ -1203,6 +1205,85 @@ func _halls() -> void:
 	Hall.reset()
 
 
+## Double Rainbow, Ice Cube, the score and the end screen (2026-12-27).
+func _end_of_run() -> void:
+	var S := Cfg.Shape
+	var C := Cfg.Col
+	if _shop_due():
+		G.close_shop()
+	_check("forge limits 20 .. 60", range(1, 11).map(func(s: int) -> int: return Stages.limit(s)) == [20, 25, 30, 35, 40, 45, 50, 53, 56, 60])
+	for id: StringName in [&"double_rainbow", &"ice_cube"]:
+		_check("%s has its art" % id, load("res://scripts/ui/relic_icon.gd").art(id) != null)
+	# Double Rainbow: a double with one rainbow half is enough; a double or a rainbow alone isn't.
+	var met := func(top: Part) -> int:
+		G.new_run(91)
+		G.gain_relic(&"double_rainbow")
+		G.set_shelf([{"conds": [{"t": "shape_at", "pos": 0, "shape": S.STAR}, {"t": "shape_at", "pos": 1, "shape": S.STAR}]}])
+		_forge([top, Part.make(S.SQUARE, C.RED, 0), Part.make(S.TRIANGLE, C.GREEN, 0)])
+		return (G.shelf[0].def.get("met", []) as Array).size()
+	_check("double rainbow: one rainbow half meets one requirement", met.call(Part.make(S.CIRCLE, C.RED, 0, S.CIRCLE, C.RAINBOW)) == 1)
+	_check("double rainbow: a plain double or a single rainbow does nothing", met.call(Part.make(S.CIRCLE, C.RED, 0, S.CIRCLE, C.RED)) == 0 and met.call(Part.make(S.CIRCLE, C.RAINBOW, 0)) == 0)
+	# Ice Cube: every blue square a forge or a strike rolls.
+	G.new_run(91)
+	G.gain_relic(&"ice_cube")
+	var g: int = G.gold
+	_forge([Part.make(S.SQUARE, C.BLUE, 0), Part.make(S.SQUARE, C.RED, 0), Part.make(S.CIRCLE, C.BLUE, 0)])
+	_check("ice cube: a blue square pays 20, a red square or a blue circle nothing", G.gold == g + 20)
+	_check("ice cube: both halves of a double count", Part.make(S.SQUARE, C.BLUE, 0, S.SQUARE, C.BLUE).both_count(S.SQUARE, C.BLUE) == 2 and Part.make(S.SQUARE, C.RED, 0, S.CIRCLE, C.BLUE).both_count(S.SQUARE, C.BLUE) == 0)
+	var ok := true
+	var hits := 0
+	for k in 80:
+		_forge([Part.make(S.CIRCLE, C.RED, 0), Part.make(S.CIRCLE, C.RED, 0), Part.make(S.CIRCLE, C.RED, 0)])
+		G.charges = 1
+		g = G.gold
+		G.strike(0)
+		var n: int = (G.anvil[0] as Part).both_count(S.SQUARE, C.BLUE)
+		hits += n
+		ok = ok and G.gold == g + 20 * n
+		if _shop_due():
+			G.close_shop()
+	_check("ice cube: strikes pay too (%d in 80)" % hits, ok and hits > 0)
+	# The score: the parts in slots by rarity, and forges left when a stage is cleared.
+	G.new_run(92)
+	_check("a new run starts at 0", G.score() == 0 and G.gold_earned == 0 and G.strikes_run == 0)
+	G.set_shelf([{"conds": [{"t": "shape_at", "pos": 0, "shape": S.CIRCLE}]}])
+	_forge([Part.make(S.CIRCLE, C.RED, 0), Part.make(S.CIRCLE, C.RED, 2), Part.make(S.CIRCLE, C.RED, 5)])
+	var spare: int = G.forges_left()
+	g = G.gold
+	G.place(0)
+	_check("score: 10 + 50 + 1000, and 20 per forge left", G.totem_points == 1060 and G.spare_forges == spare and G.score() == 1060 + 20 * spare)
+	_check("gold earned counts gains, not the starting gold", G.gold_earned == G.gold - g and G.gold_earned > 0)
+	G.gold -= 5
+	_check("spending doesn't lower it", G.gold_earned == G.gold + 5 - g)
+	# Umbrella: carried forges aren't counted twice.
+	G.new_run(92)
+	G.gain_relic(&"umbrella")
+	G.set_shelf([{"conds": [{"t": "shape_at", "pos": 0, "shape": S.CIRCLE}]}])
+	_forge([Part.make(S.CIRCLE, C.RED, 0), Part.make(S.CIRCLE, C.RED, 0), Part.make(S.CIRCLE, C.RED, 0)])
+	spare = G.forges_left()
+	G.place(0)
+	_check("score: forges the Umbrella carries wait", G.carry > 0 and G.spare_forges == spare - G.carry)
+	_check("the end numbers are saved with the run", ["gold_earned", "strikes_run", "totem_points", "spare_forges"].all(func(n: String) -> bool: return RunSave.names(G).has(n)))
+	# Records: old ones are wins; losses don't count as wins; the best score is never dropped.
+	_check("records: old wins, new losses", G.won_run({"forges": 200}) and not G.won_run({"forges": 90, "won": false}))
+	_check("records: the best score stays", G._least_run([{"score": 900, "forges": 9, "won": false}, {"score": 5, "forges": 9}, {"score": 7, "forges": 9, "won": false}, {"score": 1, "forges": 9}]) == 2)
+	# The screen, on a loss.
+	var ov = load("res://scripts/ui/win_overlay.gd").new()
+	root.add_child(ov)
+	G.new_run(93)
+	_forge()
+	G.end_run()
+	_check("a lost run shows the same screen", ov.visible and ov.rows().size() == 7 and G.last_record.won == false)
+	G.last_record.merge({"best_before": 500, "new_best": false}, true)
+	var a: String = ov.best_line()
+	G.last_record.merge({"best_before": 0, "new_best": true}, true)
+	_check("best line: '%s' / '%s'" % [a, ov.best_line()], a == "Best: 500" and ov.best_line() == "New best!")
+	ov._again()
+	_check("Play again: a fresh run, the screen closes", not ov.visible and not G.lost and G.forges == 0)
+	ov.free()
+	G.new_run(5)
+
+
 ## The eleven relics of 2026-12-27.
 func _relics_eleven() -> void:
 	var S := Cfg.Shape
@@ -1392,11 +1473,11 @@ func _new_content() -> void:
 	var C := Cfg.Col
 	if _shop_due():
 		G.close_shop()
-	_check("81 relics and 24 potions", Cfg.RELICS.size() == 81 and Cfg.POTIONS.size() == 24)
+	_check("83 relics and 24 potions", Cfg.RELICS.size() == 83 and Cfg.POTIONS.size() == 24)
 	var tiers := [0, 0, 0, 0]
 	for r in Cfg.RELICS:
 		tiers[r.tier] += 1
-	_check("relic tiers 15 / 21 / 31 / 14 (%s)" % str(tiers), tiers == [15, 21, 31, 14])
+	_check("relic tiers 15 / 21 / 32 / 15 (%s)" % str(tiers), tiers == [15, 21, 32, 15])
 	var ptiers := [0, 0, 0, 0]
 	for p in Cfg.POTIONS:
 		ptiers[p.tier] += 1

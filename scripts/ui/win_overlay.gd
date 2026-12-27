@@ -1,71 +1,32 @@
 class_name WinOverlay
 extends Control
-## The run is won (or lost: out of forges): the total forges as the score (fewer is
-## better), the best so far, each stage against its forge limit, the time, and Play again. The run is saved by
-## Game.save_run() (user://forge_runs.json) for leaderboards later.
+## The end of a run, won or lost (user, 2026-12-27): on the open sky, no box. The title, the run's
+## numbers, what earned points, the score (higher is better), Play again and Main menu.
+## Every run is saved by Game.save_run() (user://forge_runs.json).
 
-var _card: Panel
-var _forges: Label
-var _best: Label
-var _rows: GridContainer
-var _foot: Label
+const FADE := 0.3
+const MID := 960.0
+const LEFT := 640.0      # the names
+const NUMBERS := 1070.0  # the numbers end here
+const POINTS := 1280.0   # the points end here
+const ROWS_Y := 330.0
+const ROW_H := 48.0
+const GROUP_GAP := 24.0
+const BUTTON_Y := 950.0
+
+var play_again: Label
+var main_menu: Label
 var _t := 0.0
-var _title: Label
-var _sub: Label
-var _caption: Label
 
 
 func _init() -> void:
 	size = Main.SCREEN
 	visible = false
-	var dim := ColorRect.new()
-	dim.color = Color(0, 0, 0, 0.8)
-	dim.size = size
-	add_child(dim)
-	_card = Panel.new()
-	_card.size = Vector2(960, 900)   # wide enough for the title and the first-win line (user, 2026-12-20)
-	_card.position = (size - _card.size) * 0.5
-	_card.pivot_offset = _card.size * 0.5
-	_card.add_theme_stylebox_override("panel", Ui.frame_style(30))
-	add_child(_card)
-	var v := VBoxContainer.new()
-	v.alignment = BoxContainer.ALIGNMENT_CENTER
-	v.add_theme_constant_override("separation", 10)
-	v.position = Vector2(40, 0)
-	v.size = _card.size - Vector2(80, 0)
-	_card.add_child(v)
-	_title = _centred(Main.label("", 48, Cfg.GOLD))
-	v.add_child(_title)
-	_sub = _centred(Main.label("", 20, Cfg.MUTED))
-	v.add_child(_sub)
-	_forges = _centred(Main.label("", 110, Cfg.TEXT))
-	v.add_child(_forges)
-	_caption = _centred(Main.label("", 18, Cfg.MUTED))
-	v.add_child(_caption)
-	_best = _centred(Main.label("", 26, Cfg.GOLD))
-	v.add_child(_best)
-	var gap := Control.new()
-	gap.custom_minimum_size = Vector2(0, 8)
-	v.add_child(gap)
-	_rows = GridContainer.new()
-	_rows.columns = 4
-	_rows.add_theme_constant_override("h_separation", 40)
-	_rows.add_theme_constant_override("v_separation", 4)
-	_rows.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	v.add_child(_rows)
-	_foot = _centred(Main.label("", 18, Cfg.MUTED))
-	v.add_child(_foot)
-	var b := Button.new()
-	b.text = "Play again   (Enter)"
-	b.focus_mode = Control.FOCUS_NONE
-	b.custom_minimum_size = Vector2(340, 76)
-	b.add_theme_font_size_override("font_size", Ui.fs(28))
-	b.add_theme_color_override("font_color", Color("241504"))
-	b.add_theme_color_override("font_hover_color", Color("241504"))
-	b.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	Ui.chunky_button(b, Cfg.GOLD, Color("8a6414"), 12)
-	b.pressed.connect(_again)
-	v.add_child(b)
+	var sky := SkyWindow.new()
+	sky.size = size
+	add_child(sky)
+	play_again = _word("Play again", MID - 180, _again)
+	main_menu = _word("Main menu", MID + 180, _to_menu)
 	Game.changed.connect(func() -> void:
 		if not Game.is_won and not Game.lost:
 			visible = false)
@@ -73,9 +34,36 @@ func _init() -> void:
 	Game.run_lost.connect(_show)
 
 
-func _centred(l: Label) -> Label:
+## A clickable word, like the main menu's.
+func _word(text: String, x: float, on_click: Callable) -> Label:
+	var l := Label.new()
+	l.text = text
 	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	l.add_theme_font_size_override("font_size", 48)
+	l.size = Vector2(280, 64)
+	l.position = Vector2(x - 140, BUTTON_Y)
+	l.mouse_filter = Control.MOUSE_FILTER_STOP
+	l.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	l.mouse_entered.connect(func() -> void: l.add_theme_color_override("font_color", _gold()))
+	l.mouse_exited.connect(func() -> void: l.add_theme_color_override("font_color", _text()))
+	l.gui_input.connect(func(e: InputEvent) -> void:
+		if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT:
+			on_click.call())
+	add_child(l)
 	return l
+
+
+func _text() -> Color:
+	return Ui.on_sky(Color("f4e8c8"), Cfg.DAY_TEXT)
+
+
+func _soft() -> Color:
+	return Ui.on_sky(Color("a79fc0"), Color(Cfg.DAY_TEXT, 0.75))
+
+
+func _gold() -> Color:
+	return Ui.on_sky(Cfg.GOLD, Cfg.DAY_GOLD)
 
 
 func _again() -> void:
@@ -83,57 +71,79 @@ func _again() -> void:
 	Game.new_run()
 
 
+## The run is over, so the menu offers Start Game on a fresh one.
+func _to_menu() -> void:
+	Game.new_run()
+	Game.in_menu = true
+	get_tree().change_scene_to_file("res://scenes/menu.tscn")
+
+
 func _unhandled_key_input(e: InputEvent) -> void:
-	if visible and e.pressed and (e as InputEventKey).keycode in [KEY_ENTER, KEY_KP_ENTER]:
-		get_viewport().set_input_as_handled()
-		_again()
+	if not visible or not e.pressed or e.echo:
+		return
+	match (e as InputEventKey).keycode:
+		KEY_ENTER, KEY_KP_ENTER:
+			get_viewport().set_input_as_handled()
+			_again()
+		KEY_ESCAPE:
+			get_viewport().set_input_as_handled()
+			_to_menu()
 
 
 func _show() -> void:
-	var rec: Dictionary = Game.last_record if Game.is_won else {}
-	_forges.text = str(Game.forges)
-	if Game.lost:
-		_title.text = "The forge goes cold"
-		_title.add_theme_color_override("font_color", Cfg.BAD)
-		_sub.text = "Out of forges on stage %d of %d, %d of %d slots filled" % [Game.stage, Stages.COUNT, Game.filled_count(), Game.shelf.size()]
-		_caption.text = "FORGES  -  a lost run is not recorded"
-	else:
-		_title.text = "The forge is mastered!"
-		_title.add_theme_color_override("font_color", Cfg.GOLD)
-		_sub.text = "All %d stages cleared" % Stages.COUNT
-		_caption.text = "FORGES  -  fewer is better"
-	var best_before: int = rec.get("best_before", 0)
-	if Game.lost:
-		_best.text = ""
-	elif rec.get("new_best", false) and best_before > 0:
-		_best.text = "New best!  (was %d)" % best_before
-	elif rec.get("new_best", false):
-		_best.text = "Your first win: this is the score to beat."
-	else:
-		_best.text = "Best: %d forges" % best_before
-	_best.add_theme_color_override("font_color", Cfg.GOLD if rec.get("new_best", false) else Cfg.MUTED)
-	for c in _rows.get_children():
-		c.queue_free()
-	for h in ["Stage", "Forges", "Limit", "Bonus"]:
-		_rows.add_child(Main.label(h, 16, Cfg.MUTED))
-	for s: Dictionary in Game.stage_log:
-		var under: bool = s.forges < s.get("limit", 0)
-		_rows.add_child(Main.label(str(s.stage), 20, Cfg.TEXT))
-		_rows.add_child(Main.label(str(s.forges), 20, Cfg.GOOD if under else Cfg.BAD))
-		_rows.add_child(Main.label(str(s.get("limit", 0)), 20, Cfg.MUTED))
-		_rows.add_child(Main.label("+%d" % s.bonus if s.bonus > 0 else "-", 20, Cfg.GOLD if s.bonus > 0 else Cfg.MUTED))
-	_foot.text = "Time %s  -  Run #%d" % [Main.clock(Game.elapsed), Game.seed_value]
+	for l: Label in [play_again, main_menu]:
+		l.add_theme_color_override("font_color", _text())
 	visible = true
 	_t = 0.0
+	modulate.a = 0.0
+	queue_redraw()
 	if Game.is_won:
-		Burst.spawn(self, size * 0.5 + Vector2(0, -260), Cfg.GOLD, 70, 1.4)
+		Burst.spawn(self, Vector2(MID, 170), Cfg.GOLD, 70, 1.4)
+
+
+## The lines: [name, number, points] ([] = a gap).
+func rows() -> Array:
+	return [["Time", Main.clock(Game.elapsed), ""], ["Forges", str(Game.forges), ""],
+		["Strikes", str(Game.strikes_run), ""], ["Gold earned", str(Game.gold_earned), ""], [],
+		["Your totems", "", "+%d" % Game.totem_points],
+		["Forges left", str(Game.spare_forges), "+%d" % (Game.spare_forges * Cfg.SCORE_FORGE)]]
+
+
+func best_line() -> String:
+	var before := int(Game.last_record.get("best_before", 0))
+	if Game.last_record.get("new_best", false):
+		return "New best! It was %d" % before if before > 0 else "New best!"
+	return "Best: %d" % before if before > 0 else ""
+
+
+func _draw() -> void:
+	var f := get_theme_default_font()
+	_mid(f, "YOU WON" if Game.is_won else "YOU LOST", 200, 128, _text())
+	if not Game.is_won:
+		_mid(f, "Stage %d of %d" % [Game.stage, Stages.COUNT], 256, 48, _soft())
+	var y := ROWS_Y
+	for r: Array in rows():
+		if r.is_empty():
+			y += GROUP_GAP
+			continue
+		draw_string(f, Vector2(LEFT, y), r[0], HORIZONTAL_ALIGNMENT_LEFT, -1, 32, _soft())
+		_ends(f, r[1], NUMBERS, y, _text())
+		_ends(f, r[2], POINTS, y, _gold())
+		y += ROW_H
+	_mid(f, "SCORE", 740, 32, _soft())
+	_mid(f, str(Game.score()), 838, 128, _gold())
+	_mid(f, best_line(), 892, 32, _gold() if Game.last_record.get("new_best", false) else _soft())
+
+
+func _mid(f: Font, t: String, y: float, fs: int, col: Color) -> void:
+	draw_string(f, Vector2(roundf(MID - f.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x / 2.0), y), t, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, col)
+
+
+func _ends(f: Font, t: String, x: float, y: float, col: Color) -> void:
+	draw_string(f, Vector2(x - f.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, 32).x, y), t, HORIZONTAL_ALIGNMENT_LEFT, -1, 32, col)
 
 
 func _process(delta: float) -> void:
-	if not visible:
-		return
-	_t += delta
-	var k := clampf(_t / 0.3, 0.0, 1.0)
-	var s := lerpf(0.85, 1.0, 1.0 - pow(1.0 - k, 3.0))
-	_card.scale = Vector2(s, s)
-	modulate.a = k
+	if visible and modulate.a < 1.0:
+		_t += delta
+		modulate.a = clampf(_t / FADE, 0.0, 1.0)

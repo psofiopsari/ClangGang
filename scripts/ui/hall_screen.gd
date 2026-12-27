@@ -138,7 +138,7 @@ func _build_trophies() -> void:
 		if i < rest:
 			s.show_trophy(list[i + 1])
 		g.add_child(s)
-	var runs := Game.load_runs().filter(func(r: Dictionary) -> bool: return int(r.get("forges", 0)) > 0)
+	var runs := Game.load_runs().filter(Game.won_run)
 	var st := _strip(p)
 	st.title = "BEST RUN"
 	if runs.is_empty():
@@ -146,10 +146,14 @@ func _build_trophies() -> void:
 		return
 	var best: Dictionary = runs[0]
 	for r: Dictionary in runs:
-		if int(r.forges) < int(best.forges):
+		var d := int(r.get("score", 0)) - int(best.get("score", 0))   # runs from before the score: 0
+		if d > 0 or d == 0 and int(r.forges) < int(best.forges):
 			best = r
 	var t := int(best.time)
+	var sc := int(best.get("score", 0))
 	st.stats = [[str(int(best.forges)), "FORGES"], ["%d:%02d" % [t / 60, t % 60], "TIME"], [HallSlot.day(best.date), "DATE"], [str(runs.size()), "RUNS WON"]]
+	if sc > 0:
+		st.stats.push_front([str(sc), "SCORE"])
 
 
 func _build_album() -> void:

@@ -120,6 +120,17 @@ func color_count(c: int) -> int:
 	return n
 
 
+## How many of its shapes are shape `s` and colour `c` at once.
+func both_count(s: int, c: int) -> int:
+	var n := 0
+	var sh := shapes()
+	var co := colors()
+	for k in sh.size():
+		if (sh[k] == s or counts_as_every_shape(k)) and (co[k] == c or co[k] == Cfg.Col.RAINBOW):
+			n += 1
+	return n
+
+
 func star_count() -> int:
 	return shapes().count(Cfg.Shape.STAR)
 

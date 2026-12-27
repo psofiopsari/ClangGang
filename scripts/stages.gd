@@ -29,9 +29,9 @@ const PRISTINE_EASE := 0.4          # a Pristine slot's band is this much easier
 # numbers that grow; before, it went by how hard the slot was). [top, middle, bottom] of stage 1 .. 10.
 const SLOT_GOLD := [[30, 10, 5], [40, 10, 5], [50, 15, 5], [60, 15, 10], [70, 20, 10],
 	[80, 20, 10], [90, 25, 10], [100, 25, 15], [110, 30, 15], [120, 30, 15]]
-# FORGE LIMIT per stage (placeholders, tune by playtest): generous early, tighter late.
+# FORGE LIMIT per stage (user, 2026-12-27): short early stages, +5 a stage to 50, then slower.
 # Each forge you don't use pays LEFTOVER_BONUS gold when the stage is cleared.
-const FORGE_LIMIT := [35, 36, 38, 40, 43, 46, 49, 52, 56, 60]   # stage 1 .. 10 (Handoff 2: stage 1 about 35; was 45 .. 70)
+const FORGE_LIMIT := [20, 25, 30, 35, 40, 45, 50, 53, 56, 60]   # stage 1 .. 10 (was 35 .. 60)
 const LEFTOVER_BONUS := 3
 const LOW_FORGES := 5          # the forges-left counter turns amber at this many
 # (flag) Out of forges with slots unfilled ends the run. false: the limit is only a target.

@@ -250,6 +250,9 @@ const RELICS: Array[Dictionary] = [
 	{"id": &"ice_cream", "name": "Ice Cream", "tier": Tier.LEGENDARY, "stack": false, "trigger": &"fill"},
 	{"id": &"sardine", "name": "Sardine", "tier": Tier.LEGENDARY, "stack": false, "trigger": &"recycle"},
 	{"id": &"lantern", "name": "Lantern", "tier": Tier.LEGENDARY, "stack": false, "trigger": &"gold", "odds": true},
+	# Two more designed with the user (2026-12-27), his art.
+	{"id": &"double_rainbow", "name": "Double Rainbow", "tier": Tier.LEGENDARY, "stack": false, "trigger": &"forge"},
+	{"id": &"ice_cube", "name": "Ice Cube", "tier": Tier.RARE, "stack": false, "trigger": &"passive"},
 ]
 
 # Handoff 2 new relics' numbers (placeholders).
@@ -286,6 +289,10 @@ const CASH_REGISTER_EVERY := 5              # Cash Register: every Nth sale ...
 const CASH_REGISTER_MULT := 2               # ... pays this many times as much
 const WORM_POINTS := 0.002                  # Worm: +0.2% of the recycled part's rarity, for the run
 const FISHING_ROD_STEP := 0.01              # Fishing Rod: its first chance, and what each sale without a potion adds
+const ICE_CUBE_GOLD := 20                   # Ice Cube: per blue square a forge or strike rolls
+# THE SCORE (win or lose): each part put in a slot, by rarity, and each unused forge.
+const SCORE_RARITY: Array[int] = [10, 20, 50, 100, 250, 1000]
+const SCORE_FORGE := 20
 const ICE_CREAM_FORGES := 1                 # Ice Cream: forges per filled slot
 const LANTERN_POINTS := 0.0001              # Lantern: mythic +0.01% per gold gain, for the run, uncapped
 # Relics that trigger other relics: which relics count as which kind.
@@ -604,6 +611,10 @@ static func _relic_body(id: StringName) -> String:
 			return "+%d forge this stage." % ICE_CREAM_FORGES
 		&"lantern":
 			return "permanently gain Mythic +%s%%." % String.num(LANTERN_POINTS * 100.0, 2)
+		&"double_rainbow":
+			return "if a part is a rainbow double, one random requirement is met."
+		&"ice_cube":
+			return "Whenever you roll a blue square, gain %d gold." % ICE_CUBE_GOLD
 	return ""
 
 

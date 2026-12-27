@@ -84,6 +84,8 @@ var gold := 0:
 	set(v):
 		var gain := v - gold
 		if gain > 0 and _well_live:
+			gold_earned += gain
+		if gain > 0 and _well_live:
 			_on_gold_gain()
 		gold = v
 		if _saving and _well_live:
@@ -94,6 +96,11 @@ var forges := 0
 var stage_start_forges := 0     # `forges` when this stage was dealt
 var stage_log: Array[Dictionary] = []   # per cleared stage: {stage, forges, target, bonus}
 var last_record: Dictionary = {}      # the finished run, as saved (see save_run)
+# This run's end-screen numbers. The score is totem_points + spare_forges * Cfg.SCORE_FORGE.
+var gold_earned := 0            # every gold gain, not the starting gold
+var strikes_run := 0            # strikes of every kind
+var totem_points := 0           # the parts put in slots, by rarity (Cfg.SCORE_RARITY)
+var spare_forges := 0           # forges left when stages were cleared
 var since_shop := 0             # forges since the shop last opened
 var rerolls := 0               # rerolls in this shop: each one doubles the next one's price
 var relic_stats := {}          # relic id -> {"gold", "saved", "strikes", "forges", "free", "fires"} this run (tooltips)
@@ -183,6 +190,10 @@ func new_run(with_seed: int = -1) -> void:
 	forges = 0
 	stage_log = []
 	last_record = {}
+	gold_earned = 0
+	strikes_run = 0
+	totem_points = 0
+	spare_forges = 0
 	since_shop = 0
 	elapsed = 0.0
 	relic_stats = {}
@@ -618,6 +629,8 @@ func forge(forced: Array = []) -> bool:
 		if q != null and q.floored:
 			relic_fired.emit(&"bullseye", "anvil:%d" % i, Cfg.RARITY_NAMES[q.rarity].capitalize())
 	midas = false
+	for i in anvil.size():
+		_ice_cube(i)
 	# On-forge relics, checked once on the totem exactly as it landed. Bullseye and Matchbox
 	# already acted in the roll. Metronome: every Nth forge of the run, they trigger again.
 	var chain := {&"bullseye": true, &"mirror_anvil": true}
@@ -853,6 +866,7 @@ func strike(pos: int) -> bool:
 				q.color = p.color
 				if q.is_double():
 					q.color2 = p.color
+	_ice_cube(pos)
 	_dropped = old != null and p.rarity < old.rarity
 	_same_shape = old != null and _shapes(p) == _shapes(old)
 	_after_strike("anvil:%d" % pos)
@@ -904,6 +918,11 @@ func _trigger(id: StringName, chain: Dictionary) -> void:
 					_trigger(r, chain)
 		&"ladybug":
 			if _all_parts(func(p: Part) -> bool: return p.shape_count(Cfg.LADYBUG_SHAPE) > 0):
+				var i := meet_requirement(true)
+				if i >= 0:
+					relic_fired.emit(id, "slot:%d" % i, "Met")
+		&"double_rainbow":
+			if anvil.any(func(p: Variant) -> bool: return p != null and (p as Part).is_double() and (p as Part).rainbow_count() > 0):
 				var i := meet_requirement(true)
 				if i >= 0:
 					relic_fired.emit(id, "slot:%d" % i, "Met")
@@ -994,6 +1013,7 @@ func _trigger(id: StringName, chain: Dictionary) -> void:
 				else:
 					paid_strikes -= 1
 					gold += _paid
+					gold_earned -= _paid   # its own money back
 				_paid = -1
 				relic_fired.emit(id, "charges", "Free")
 		&"balloon", &"sardine":
@@ -1064,6 +1084,7 @@ func _trigger(id: StringName, chain: Dictionary) -> void:
 ## (Free Sample acts in the payment itself).
 func _after_strike(_where: String) -> void:
 	totem_strikes += 1
+	strikes_run += 1
 	if _saving:
 		Unlocks.best("totem_strikes", totem_strikes)
 	var chain := {&"steady_hands": true}
@@ -1076,6 +1097,17 @@ static func _shapes(p: Part) -> Array:
 	var s := [p.shape, p.shape2]
 	s.sort()
 	return s
+
+
+## Ice Cube: the part just rolled at `i` pays for each blue square on it (what counts as blue
+## or a square counts here too, like its tags).
+func _ice_cube(i: int) -> void:
+	if not has_relic(&"ice_cube") or anvil[i] == null:
+		return
+	var g := Cfg.ICE_CUBE_GOLD * (anvil[i] as Part).both_count(Cfg.Shape.SQUARE, Cfg.Col.BLUE)
+	if g > 0:
+		gold += g
+		relic_fired.emit(&"ice_cube", "gold", "+%d" % g)
 
 
 ## Balloon and Sardine: a random bench part goes up one rarity (never picks a mythic).
@@ -1221,8 +1253,22 @@ func meet_requirement(auto: bool, slot := -1) -> int:
 	return i
 
 
+## A totem's points for the score (a slot Wish filled has no parts: 0).
+static func points_of(totem: Variant) -> int:
+	var n := 0
+	for p in (totem as Array if totem is Array else []):
+		if p != null:
+			n += Cfg.SCORE_RARITY[(p as Part).rarity]
+	return n
+
+
+func score() -> int:
+	return totem_points + spare_forges * Cfg.SCORE_FORGE
+
+
 ## What filling slot `i` gives: its gold, and the on-fill relics (Basil's +1, Chili Pepper).
 func _fill_rewards(i: int) -> void:
+	totem_points += points_of(shelf[i].totem)
 	var pay: int = shelf[i].gold
 	if pay > 0:
 		gold += pay
@@ -1315,6 +1361,7 @@ func place(i: int) -> bool:
 	if second >= 0:
 		_goal_filled(second)
 		shelf[second].totem = anvil.duplicate()
+		totem_points += points_of(shelf[second].totem)
 		var pay: int = shelf[second].gold
 		if pay > 0:
 			gold += pay
@@ -1387,6 +1434,7 @@ func end_run() -> void:
 	lost = true
 	timing = false
 	_goal("losses")
+	save_run()
 	Sfx.denied()
 	run_lost.emit()
 	changed.emit()
@@ -1415,6 +1463,7 @@ func _check_win() -> void:
 		carry = clampi(left, 0, Cfg.UMBRELLA_CAP)
 		if carry > 0:
 			relic_fired.emit(&"umbrella", "forges", "+%d" % carry)
+	spare_forges += maxi(0, left) - (carry if stage < Stages.COUNT else 0)   # carried forges count once, where they end up
 	gold += b
 	if not bench.has(null):
 		_goal("full_bench")
@@ -2363,7 +2412,7 @@ func start_saving() -> void:
 	_saving = true
 	var runs := load_runs()
 	Found.first_look(relics, bench, runs)
-	Unlocks.first_look(self, runs.size())
+	Unlocks.first_look(self, runs.filter(won_run).size())
 	changed.emit()
 	bench_changed.emit()
 
@@ -2407,28 +2456,45 @@ const RECORDS_KEEP := 100
 var save_records := true    # tests turn this off so they never touch your records
 
 
-## Saves the finished run and fills `last_record`: {forges, time, seed, date, stages,
-## relics, best_before (fewest forges of earlier wins, 0 = none), new_best}.
+## Saves the finished run, won or lost, and fills `last_record`: the record plus best_before
+## (the highest score of earlier runs, 0 = none) and new_best.
 func save_run() -> void:
 	var runs := load_runs() if save_records else []
 	var best_before := 0
 	for r: Dictionary in runs:
-		var f := int(r.get("forges", 0))
-		if f > 0 and (best_before == 0 or f < best_before):
-			best_before = f
+		best_before = maxi(best_before, int(r.get("score", 0)))
 	var rec := {
+		"won": is_won, "stage": stage, "score": score(), "strikes": strikes_run, "gold": gold_earned,
 		"forges": forges, "time": snappedf(elapsed, 0.1), "seed": seed_value,
 		"date": Time.get_datetime_string_from_system(), "stages": stage_log.duplicate(true),
 		"relics": relics.map(func(id: StringName) -> String: return String(id)),
 	}
 	runs.append(rec)
 	while runs.size() > RECORDS_KEEP:
-		runs.pop_front()
+		runs.remove_at(_least_run(runs))
 	if save_records:
 		Profiles.write(Profiles.path(RECORDS_PATH), runs)
 	last_record = rec.duplicate()
 	last_record.best_before = best_before
-	last_record.new_best = best_before == 0 or forges < best_before
+	last_record.new_best = score() > best_before
+
+
+## Records from before 2026-12-27 have no "won": only wins were saved then.
+static func won_run(r: Dictionary) -> bool:
+	return r.get("won", true) and int(r.get("forges", 0)) > 0
+
+
+## The record to drop when there are too many: the oldest loss, else the oldest win, never the best score.
+static func _least_run(runs: Array) -> int:
+	var top := 0
+	for i in runs.size():
+		if int(runs[i].get("score", 0)) > int(runs[top].get("score", 0)):
+			top = i
+	for want_won in [false, true]:
+		for i in runs.size() - 1:
+			if i != top and won_run(runs[i]) == want_won:
+				return i
+	return 0
 
 
 func load_runs() -> Array:
