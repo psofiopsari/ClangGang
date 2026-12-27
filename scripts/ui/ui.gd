@@ -315,3 +315,19 @@ static func outline_of(name: String, col: Color) -> Texture2D:
 	var tex := ImageTexture.create_from_image(out)
 	_art[key] = tex
 	return tex
+
+
+## The thin pink scroll bar (Hall of Fame, the relics panel).
+static func style_scroll_bar(sc: ScrollContainer) -> void:
+	var flat := func(c: Color) -> StyleBoxFlat:
+		var s := StyleBoxFlat.new()
+		s.bg_color = c
+		s.content_margin_left = 4.5
+		s.content_margin_right = 4.5
+		return s
+	var bar := sc.get_v_scroll_bar()
+	bar.custom_minimum_size.x = 9
+	for s: String in ["scroll", "scroll_focus"]:
+		bar.add_theme_stylebox_override(s, flat.call(Color("24222e")))
+	for s: String in ["grabber", "grabber_highlight", "grabber_pressed"]:
+		bar.add_theme_stylebox_override(s, flat.call(Color("c78fb4") if s == "grabber" else Color("f0b8dc")))

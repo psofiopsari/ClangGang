@@ -1351,6 +1351,19 @@ func _relics_eleven() -> void:
 	_forge([Part.make(S.CIRCLE, C.RAINBOW, 0), Part.make(S.CIRCLE, C.RAINBOW, 0), Part.make(S.CIRCLE, C.RAINBOW, 0)])
 	_check("every relic owned at once: a rainbow forge works", G.has_totem() and G.relics.size() == Cfg.RELICS.size())
 	G.new_run(93)
+	# The relics panel scrolls only when it's full: 30 icons fit, 31 don't.
+	G.new_run(93)
+	var scr: Control = root.get_children().filter(func(n: Node) -> bool: return "_relic_scroll" in n)[0]
+	var fits: Array = []
+	for k in [30, 31]:
+		G.relics.clear()
+		for i in k:
+			G.relics.append(Cfg.RELICS[i].id)
+		scr._rebuild_relics()
+		fits.append(scr._relic_row.get_child_count() == k and scr._relic_row.get_parent().get_combined_minimum_size().x <= scr._relic_scroll.size.x)
+	var per_row := int((float(scr._relic_row.custom_minimum_size.x) + scr.RELIC_GAP) / (96 + scr.RELIC_GAP))
+	_check("the relics panel holds 30, then scrolls (%d a row, %d rows)" % [per_row, scr.RELIC_ROWS], fits == [true, true] and per_row * scr.RELIC_ROWS == 30 and scr._relic_scroll.size.y >= scr.RELIC_ROWS * 104 - 8)
+	G.new_run(93)
 	# A used free strike pops on the meter; a new totem with fewer strikes doesn't.
 	var meter: Control = load("res://scripts/ui/charge_meter.gd").new()
 	_forge(plain.call(0))

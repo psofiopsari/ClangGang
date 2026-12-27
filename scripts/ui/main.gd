@@ -40,6 +40,7 @@ var _anvil_pristine: Control   # (user, 2026-12-16) the anvil border in the Pris
 var _sparks: CPUParticles2D
 var _gold_frame: Control
 var _relic_row: HFlowContainer
+var _relic_scroll: ScrollContainer
 var _forge_btn: ForgeButton
 var _fx: Control
 var _debug: DebugPanel
@@ -386,10 +387,23 @@ func _build_right() -> void:
 	_place(OddsPanel.new(), Vector2(x, RIGHT.position.y + 72))
 	_place(Ui.heading("Relics"), Vector2(x, RIGHT.position.y + 358))
 	_relic_row = HFlowContainer.new()
-	_relic_row.position = Vector2(x, RIGHT.position.y + 412)
-	_relic_row.size = Vector2(OddsPanel.TABLE_W, 60)
 	_relic_row.add_theme_constant_override("h_separation", RELIC_GAP)
-	add_child(_relic_row)
+	_relic_row.custom_minimum_size.x = OddsPanel.TABLE_W
+	_relic_row.mouse_filter = Control.MOUSE_FILTER_PASS
+	# (user, 2026-12-27) It scrolls only once it's full (more than RELIC_ROWS rows); the bar sits
+	# right of the icons. RELIC_PAD: room for an icon's pop, which the scroll box would cut.
+	_relic_scroll = ScrollContainer.new()
+	_relic_scroll.position = Vector2(x - RELIC_PAD, RIGHT.position.y + 412 - RELIC_PAD)
+	_relic_scroll.size = Vector2(RELIC_PAD + OddsPanel.TABLE_W + 14, RELIC_ROWS * 96 + (RELIC_ROWS - 1) * 8 + RELIC_PAD * 2)
+	_relic_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	Ui.style_scroll_bar(_relic_scroll)
+	add_child(_relic_scroll)
+	var pad := MarginContainer.new()
+	pad.mouse_filter = Control.MOUSE_FILTER_PASS
+	for side: String in ["left", "top", "bottom"]:
+		pad.add_theme_constant_override("margin_" + side, RELIC_PAD)
+	_relic_scroll.add_child(pad)
+	pad.add_child(_relic_row)
 	# The two quiet lines at the foot of the panel (user, 2026-12-23): plain faint words, no boxes.
 	# The Hall of Fame is also on H, Lost and Found on L.
 	var foot_y := RIGHT.end.y - 60
@@ -417,6 +431,8 @@ func _build_right() -> void:
 	_seed.modulate.a = FOOT_FADE
 
 
+const RELIC_ROWS := 5
+const RELIC_PAD := 8
 const FOOT_H := 36.0
 const FOOT_FADE := 0.6   # how faint the foot line is until the pointer is on a word
 
@@ -441,6 +457,7 @@ func _quiet_link(text: String, pos: Vector2, w: float) -> Button:
 
 
 func _rebuild_relics() -> void:
+	var had := _relic_row.get_child_count()
 	for c in _relic_row.get_children():
 		_relic_row.remove_child(c)
 		c.queue_free()
@@ -452,6 +469,15 @@ func _rebuild_relics() -> void:
 	_relic_row.add_theme_constant_override("v_separation", 8)
 	for id in ids:
 		_relic_row.add_child(RelicIcon.new(id, px))
+	if _relic_row.get_child_count() > maxi(had, 1):
+		_show_last_relic.call_deferred()
+
+
+## A new relic goes at the end of the list: scroll down to it (when the list is full).
+func _show_last_relic() -> void:
+	await get_tree().process_frame
+	await get_tree().process_frame
+	_relic_scroll.scroll_vertical = int(_relic_scroll.get_v_scroll_bar().max_value)
 
 
 func _relic_ids() -> Array[StringName]:
