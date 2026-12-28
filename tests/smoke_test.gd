@@ -299,6 +299,19 @@ func _stages() -> void:
 				in_band = false
 				print("    out of band: stage %d %s d=%.2f band %s" % [st, ShelfData.text_of(d), dd, d.band])
 	_check("every slot within its difficulty band", in_band)
+	# The top never asks for something harder by odds than its band (user, 2026-12-28), and three-rule slots are dealt.
+	var too_hard := ""
+	var threes := 0
+	for st in range(4, Stages.COUNT + 1):
+		var rng4 := RandomNumberGenerator.new()
+		rng4.seed = st * 77
+		for k in 3:
+			var defs4 := Stages.generate(st, rng4)
+			if defs4[0].band.x > Stages.band(st, 0).y:
+				too_hard = "stage %d %s" % [st, ShelfData.text_of(defs4[0])]
+			threes += defs4.filter(func(d4: Dictionary) -> bool: return (d4.conds as Array).size() == 3).size()
+	_check("no top slot is too hard for its stage %s" % too_hard, too_hard == "")
+	_check("slots with three requirements are dealt (%d)" % threes, threes > 0)
 	# Points: every dealt slot fits the 5 lines above its window, also with Head Start's
 	# crossed-out requirement on its own line.
 	var too_long := ""
@@ -306,6 +319,11 @@ func _stages() -> void:
 		var splits: Array = [[d.conds]]
 		if (d.conds as Array).size() == 2:
 			splits.append([[d.conds[0]], [d.conds[1]]])
+		elif (d.conds as Array).size() == 3:
+			for k in 3:
+				var rest: Array = d.conds.duplicate()
+				var gone: Dictionary = rest.pop_at(k)
+				splits.append([rest, [gone]])
 		for sp: Array in splits:
 			var pts: Array[String] = []
 			for part: Array in sp:

@@ -80,7 +80,13 @@ static func pool() -> Array:
 			if conds.any(func(c: Dictionary) -> bool: return c.t == "rainbow_order"):
 				continue
 			_pool.append({"conds": conds, "odds": float(e.odds), "d": -log(float(e.odds)) / log(10.0),
-				"key": JSON.stringify(conds), "kinds": _rule_kinds(conds)})
+				"key": JSON.stringify(conds), "kinds": _rule_kinds(conds), "ck": conds.map(JSON.stringify)})
+		# New slots (user, 2026-12-28): three requirements, wild shapes, five of a shape or colour, two
+		# shapes or colours at once (tools/build_new_slots.gd, already checked for length and sense).
+		for e: Dictionary in JSON.parse_string(FileAccess.get_file_as_string("res://data/slot_new.json")):
+			var conds: Array = (e.conds as Array).map(_ints)
+			_pool.append({"conds": conds, "odds": float(e.odds), "d": -log(float(e.odds)) / log(10.0),
+				"key": JSON.stringify(conds), "kinds": _rule_kinds(conds), "ck": conds.map(JSON.stringify), "new": true})
 	return _pool
 
 
@@ -360,7 +366,17 @@ static func _rule_kinds(conds: Array) -> Array[String]:
 	return out
 
 
+## TOP VARIETY (user, 2026-12-28: the same few tops kept coming back): at the top the robot's fill
+## chance decides. The old odds band reaches lower there, and kinds the last stage used are welcome:
+## the two together left about 15 different tops for stage 10. Its hard end is a LIMIT (user,
+## 2026-12-28: "2 doubles" came up in stage 5): nothing harder by odds is ever dealt there.
+const TOP_FILL := 0.95          # slots aimed below this fill chance are "tops"
+const TOP_EASIER := 1.2         # that much easier than the band (d) is fine
+
 static func _pick_measured(stage: int, target: float, b: Vector2, used_keys: Array[String], used_types: Array[String], rng: RandomNumberGenerator) -> Dictionary:
+	var top := target < TOP_FILL   # the top slot, and the middle ones from stage 8 on
+	if top:
+		b.x -= TOP_EASIER
 	var widen := Cfg.FILL_TOLERANCE
 	while widen < 2.0:
 		# Best first: inside the old d-band, a kind new to this stage, a kind the last stage
@@ -370,21 +386,22 @@ static func _pick_measured(stage: int, target: float, b: Vector2, used_keys: Arr
 			tiers.append([])
 		for pair: Array in _rated_for(stage):
 			var e: Dictionary = pair[0]
-			if absf(float(pair[1]) - target) > widen:
+			if absf(float(pair[1]) - target) > widen or top and e.d > b.y:
 				continue
 			var clash := false
-			var new_type := true
+			var shared := 0
 			var fresh := true
-			for c: Dictionary in e.conds:
-				if used_keys.has(JSON.stringify(c)):
+			for c: String in e.ck:
+				if used_keys.has(c):
 					clash = true
 			for k: String in e.kinds:
 				if used_types.has(k):
-					new_type = false
-				if _last_kinds.has(k):
+					shared += 1
+				if not top and _last_kinds.has(k):
 					fresh = false
 			if clash or _run_keys.has(e.key):
 				continue
+			var new_type := shared <= (e.conds as Array).size() - 2 if (e.conds as Array).size() == 3 else shared == 0   # three rules may share one
 			var in_band: bool = e.d >= b.x and e.d <= b.y
 			tiers[(0 if in_band else 4) + (0 if new_type else 2) + (0 if fresh else 1)].append(e)
 		for from: Array in tiers:

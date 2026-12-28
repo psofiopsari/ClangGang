@@ -122,6 +122,8 @@ func _setup(c: Array, outcomes: Array) -> void:
 	_match.clear()
 	_p1.clear()
 	_p2.clear()
+	_after.clear()
+	_pair.clear()
 	_keep.clear()
 	_rk = -1.0
 	_outer.clear()
@@ -160,7 +162,7 @@ func _ok(t: Array) -> bool:
 
 ## Chance that rerolling position i finishes the slot.
 func p1(t: Array, i: int) -> float:
-	var k := _key(t) * 4 + i
+	var k := _key_but(t, i)
 	if not _p1.has(k):
 		var s := 0.0
 		var u := t.duplicate()
@@ -172,18 +174,27 @@ func p1(t: Array, i: int) -> float:
 	return _p1[k]
 
 
+## The part being rerolled doesn't matter: only the other two are in the key.
+func _key_but(t: Array, i: int) -> int:
+	return (((0 if i == 0 else t[0]) * 256 + (0 if i == 1 else t[1])) * 256 + (0 if i == 2 else t[2])) * 4 + i
+
+
 ## Best chance that rerolling two positions finishes it.
 func p2(t: Array) -> float:
 	var k := _key(t)
 	if not _p2.has(k):
 		var best := 0.0
 		for pair in [[0, 1], [0, 2], [1, 2]]:
-			var s := 0.0
-			var u := t.duplicate()
-			for e in _outer:
-				u[pair[0]] = e[0]
-				s += float(e[1]) * p1(u, pair[1])
-			best = maxf(best, s)
+			var stay: int = 3 - pair[0] - pair[1]   # the one part that stays decides it
+			var pk: int = t[stay] * 4 + stay
+			if not _pair.has(pk):
+				var s := 0.0
+				var u := t.duplicate()
+				for e in _outer:
+					u[pair[0]] = e[0]
+					s += float(e[1]) * p1(u, pair[1])
+				_pair[pk] = s
+			best = maxf(best, _pair[pk])
 		_p2[k] = best
 	return _p2[k]
 
@@ -202,12 +213,18 @@ func score(t: Array) -> float:
 
 
 ## Expected score after striking i.
+var _after: Dictionary = {}
+var _pair: Dictionary = {}
 func after_strike(t: Array, i: int) -> float:
+	var k := _key_but(t, i)
+	if _after.has(k):
+		return _after[k]
 	var s := 0.0
 	var u := t.duplicate()
 	for x in g.size():
 		u[i] = x
 		s += float(g[x][1]) * score(u)
+	_after[k] = s
 	return s
 
 
@@ -462,7 +479,8 @@ func _pick_relics(c: Array, n: int, seed_i: int) -> Array[StringName]:
 			offers.append(of_tier[r.randi() % of_tier.size()].id)
 	var owned: Array[StringName] = []
 	_set_relics(owned)
-	var base := Odds.slot_odds(c, _mods())
+	var known := {}   # mods -> odds: most relics don't change the odds, so don't work them out again
+	var base := _known_odds(c, known)
 	while owned.size() < n and not offers.is_empty():
 		var best := -1
 		var best_v := base
@@ -476,7 +494,7 @@ func _pick_relics(c: Array, n: int, seed_i: int) -> Array[StringName]:
 			if owned.has(id) and (not rd.get("stack", false) or owned.count(id) >= int(rd.get("max", 1 << 30))):
 				continue
 			_set_relics(owned + [id])
-			var v := Odds.slot_odds(c, _mods())
+			var v := _known_odds(c, known)
 			if v > best_v * 1.0001:
 				best_v = v
 				best = k
@@ -490,6 +508,25 @@ func _pick_relics(c: Array, n: int, seed_i: int) -> Array[StringName]:
 		base = best_v
 	_set_relics(owned)
 	return owned
+
+
+var _outcomes := {}   # mods -> every part with its chance
+
+func _outcomes_for(m: Dictionary) -> Array:
+	var k := str(m.rarity, m.shape, m.color, m.double, m.gilded)
+	if not _outcomes.has(k):
+		if _outcomes.size() > 40:
+			_outcomes.clear()
+		_outcomes[k] = Odds.part_outcomes(m)
+	return _outcomes[k]
+
+
+func _known_odds(c: Array, known: Dictionary) -> float:
+	var m := _mods()
+	var k := str(m)
+	if not known.has(k):
+		known[k] = Odds.slot_odds(c, m, _outcomes_for(m))
+	return known[k]
 
 
 ## A potion that finishes the totem: one part changed in shape, colour, or rarity one step up.
@@ -560,7 +597,7 @@ func _rate_entry(e: Dictionary, i: int, budget: int, out: Dictionary) -> void:
 		_set_relics(picked)
 		var m: Dictionary = _mods()
 		coupon = Cfg.COUPON_OFF * _relics.count(&"spark_plug")
-		var outcomes := Odds.part_outcomes(m)
+		var outcomes := _outcomes_for(m)
 		_setup(e.conds, outcomes)
 		var b := budget if g.size() <= SAMPLE_OVER else maxi(300, budget / 3)
 		potion_rate = 0.0
@@ -613,6 +650,8 @@ func _rate_new(budget: int) -> void:
 			continue
 		if "--rarity-kinds" in OS.get_cmdline_user_args() and not (e.conds as Array).any(func(c: Dictionary) -> bool: return c.t in ["rarity_mix", "rarity_max_at", "rarity_max"] or (c.t == "exactly" and c.kind == "rarity")):
 			continue   # (2026-12-21) only the new rarity kinds
+		if "--slot-new" in OS.get_cmdline_user_args() and not e.has("new"):
+			continue   # (2026-12-28) only data/slot_new.json
 		if k % every == 0 and not have.has(e.key):
 			todo.append(i)
 		k += 1
