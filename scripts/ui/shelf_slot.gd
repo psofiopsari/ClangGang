@@ -157,6 +157,8 @@ func _make_custom_tooltip(_for_text: String) -> Object:
 
 
 func _get_tooltip(_at: Vector2) -> String:
+	if Game.demo:
+		return ""
 	return Game.shelf[index].text if index < Game.shelf.size() else ""
 
 

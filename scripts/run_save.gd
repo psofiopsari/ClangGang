@@ -6,7 +6,8 @@ extends RefCounted
 
 const VERSION := 1
 ## Game variables that are not part of a run.
-const SKIP := ["odds_in_background", "save_records", "in_menu", "last_guarded", "last_record"]
+const SKIP := ["odds_in_background", "save_records", "in_menu", "last_guarded", "last_record",
+	"demo", "demo_want", "demo_rolls", "demo_part"]
 
 
 ## Private helpers of Game that do belong to the run: everything else starting with _ is skipped.
@@ -70,10 +71,16 @@ static func unpack(v: Variant) -> Variant:
 	return v
 
 
-static func save(game: Object, path: String) -> bool:
+## Every variable of the run, packed.
+static func grab(game: Object) -> Dictionary:
 	var data := {}
 	for n in names(game):
 		data[n] = pack(game.get(n))
+	return data
+
+
+static func save(game: Object, path: String) -> bool:
+	var data := grab(game)
 	var f := FileAccess.open(path + ".tmp", FileAccess.WRITE)
 	if f == null:
 		return false
@@ -103,6 +110,12 @@ static func load_into(game: Object, path: String) -> bool:
 	var data = f.get_var() if f.get_position() < f.get_length() else null
 	if not data is Dictionary or not _known(data):
 		return false
+	put(game, data)
+	return true
+
+
+## Puts a grabbed run back.
+static func put(game: Object, data: Dictionary) -> void:
 	game._well_live = false   # the gold coming back is not a gold gain
 	for n in names(game):
 		if not data.has(n) or n == "_well_live":
@@ -116,7 +129,6 @@ static func load_into(game: Object, path: String) -> bool:
 		else:
 			game.set(n, unpack(data[n]))
 	game._well_live = true
-	return true
 
 
 ## Every relic and potion in the save still exists in the game.

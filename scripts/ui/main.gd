@@ -53,6 +53,8 @@ var _quake_power := 0.0
 
 func _ready() -> void:
 	Music.start("stage")   # a run starts, or goes on, here
+	if Profiles.first_day():
+		Game.start_demo()   # a new player learns by playing (user, 2026-12-30)
 	# Monogram for all text (sizes snap to its 16 px grid through Ui.fs).
 	ThemeDB.fallback_font = Ui.pixel_font()
 	var th := Theme.new()
@@ -139,8 +141,11 @@ func _ready() -> void:
 		shop.reopen()
 	if Game.colour_lock < 0 and Game.has_relic(&"colour_lock"):
 		_colour_lock.ask()
-	if Profiles.first_day():
-		_help.open()
+	if Game.demo:
+		var demo := DemoOverlay.new()
+		demo.main = self
+		demo.z_index = 10
+		add_child(demo)
 
 
 # --- Helpers ---------------------------------------------------------------
@@ -250,6 +255,7 @@ func _build_shelf() -> void:
 	_filled.size = Vector2(170, 24)
 	_filled.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	var track := StageTrack.new()
+	track.visible = not Game.demo
 	_place(track, LEFT.position + Vector2(184, 23))   # beside the stage name
 	_shelf_box = Control.new()
 	_shelf_box.position = LEFT.position + Vector2(0, 76)
@@ -497,7 +503,7 @@ func _on_changed() -> void:
 		_build_slots()
 	if _relic_row.get_child_count() != maxi(1, _relic_ids().size()):
 		_rebuild_relics()
-	_stage_title.text = "STAGE %d" % Game.stage
+	_stage_title.text = "STAGE %d" % Game.stage if not Game.demo else "FIRST DAY"
 	_gold.text = str(Game.gold)
 	# Forges left of this stage's limit: amber when few, red at none.
 	var left := Game.forges_left()
@@ -511,18 +517,18 @@ func _on_changed() -> void:
 	_pristine_tag.text = ""
 	_pristine_icon.visible = false
 	if _anvil_pristine != null:
-		_anvil_pristine.visible = Game.has_totem() and ShelfData.complete(Game.anvil) and Game.is_pristine()
+		_anvil_pristine.visible = not Game.demo and Game.has_totem() and ShelfData.complete(Game.anvil) and Game.is_pristine()
 	if Game.has_totem() and not ShelfData.complete(Game.anvil):
 		_pristine_tag.text = "Missing a part"
 		_pristine_tag.add_theme_color_override("font_color", Cfg.BAD)
 	elif Game.has_totem():
-		if Game.is_pristine():
+		if Game.is_pristine() and not Game.demo:
 			_pristine_icon.visible = Ui.art(PristineBadge.ART) != null
 			_pristine_tag.text = "" if _pristine_icon.visible else "◆ PRISTINE"
 			_pristine_tag.add_theme_color_override("font_color", Ui.PRISTINE)
 	if Game.wild_card_armed:
 		_hint.text = "Wild Card: click a part on the anvil to make it the wild shape."
-	elif Game.has_totem() and not ShelfData.complete(Game.anvil):
+	elif Game.has_totem() and not ShelfData.complete(Game.anvil) and not Game.demo:
 		_hint.text = "A spot is empty: drag a bench part in, or click it to forge a part there."
 	else:
 		# The everyday hints are gone (user): the glow, the forge button and its price say it.
@@ -761,6 +767,8 @@ func _set_background(m: int) -> void:
 
 ## Once ever: the first forge explains what a totem is (remembered in settings).
 func _totem_tip() -> void:
+	if Game.demo:
+		return
 	var cf := ConfigFile.new()
 	cf.load(SETTINGS)
 	if bool(cf.get_value("help", "totem_tip", false)):
@@ -778,11 +786,14 @@ func _bg_mode() -> int:
 
 
 func _unhandled_input(e: InputEvent) -> void:
+	if Game.demo and e is InputEventKey and not e.keycode in [KEY_ESCAPE, KEY_SPACE, KEY_F11]:
+		return
 	if e is InputEventKey and e.pressed and not e.echo:
 		match e.keycode:
 			KEY_ESCAPE:
 				# Back to the start screen (settings, a new game); the run waits (user, 2026-12-20).
 				if not Game.shop_is_open and not _fluke.visible and not _hall.visible and not _lost.visible and not _help.visible:
+					Game.end_demo()
 					Game.in_menu = true
 					get_viewport().set_input_as_handled()
 					get_tree().change_scene_to_file("res://scenes/menu.tscn")

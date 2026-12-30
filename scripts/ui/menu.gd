@@ -38,6 +38,7 @@ func _ready() -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	size = SCREEN
 	ThemeDB.fallback_font = Ui.pixel_font()
+	Game.end_demo()
 	Game.in_menu = true   # the run's clock waits
 	if not _by_script():
 		Profiles.begin()   # opens the last profile and its run
@@ -251,7 +252,7 @@ func _add_settings() -> void:
 	var y := FLOOR_Y + 30.0
 	var fx := _text_button("", y, func() -> void: pass)
 	var sp := _text_button("", y + 80, func() -> void: pass)
-	var back := _text_button("Back", y + 360, func() -> void: _show_settings(false))
+	var back := _text_button("Back", y + 420, func() -> void: _show_settings(false))
 	fx.gui_input.connect(func(ev: InputEvent) -> void:
 		if ev is InputEventMouseButton and ev.pressed and ev.button_index == MOUSE_BUTTON_LEFT:
 			Settings.effect = ((int(Settings.effect) + 1) % Settings.EFFECT_NAMES.size()) as Settings.Effect
@@ -272,7 +273,12 @@ func _add_settings() -> void:
 		Settings.apply_volume()
 		Settings.save()
 		_settings_text())
-	_settings_items = [fx, sp, mu, se, back]
+	# The playable tutorial again; the run waits (user, 2026-12-30).
+	var tut := _text_button("Play the tutorial", y + 320, func() -> void:
+		Game.start_demo()
+		Game.in_menu = false
+		get_tree().change_scene_to_file(START_SCENE))
+	_settings_items = [fx, sp, mu, se, tut, back]
 	_settings_text()
 	_show_settings(false)
 

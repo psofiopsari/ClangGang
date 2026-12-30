@@ -125,6 +125,12 @@ var shop_is_open := false
 var shop_relics: Array[Dictionary] = []   # {id, price, sold}
 var shop_parts: Array[Dictionary] = []    # {part, price, sold}
 var is_won := false
+# The playable tutorial (DemoOverlay; user, 2026-12-30): fixed rolls, one slot, and only the moves in
+# demo_want ([action, ...]) work. The real run waits in _kept_run; nothing is saved or counted.
+var demo := false
+var demo_want: Array = []
+var demo_rolls: Array = []     # the next totems
+var demo_part: Part = null     # what the strike makes
 var in_menu := false           # the start screen is up (Esc in a run): the clock stops (user, 2026-12-20)
 var fitting: Array[int] = []
 
@@ -184,7 +190,7 @@ func new_run(with_seed: int = -1) -> void:
 	wild_card_armed = false
 	lollipop_ready = false
 	midas = false
-	pyramids = Stages.generate_run(rng_stage)
+	pyramids = DemoOverlay.pyramids() if demo else Stages.generate_run(rng_stage)
 	gold = Cfg.START_GOLD
 	free_forge = false
 	forges = 0
@@ -558,7 +564,7 @@ func forge_short() -> bool:
 
 
 func can_forge() -> bool:
-	return not is_won and not lost and not stage_done and not shop_is_open and not shop_waiting() and cooldown_left <= 0.0
+	return not demo_blocks(["forge"]) and not is_won and not lost and not stage_done and not shop_is_open and not shop_waiting() and cooldown_left <= 0.0
 
 
 ## Forge a new totem. Selling the one on the anvil first, automatically.
@@ -589,6 +595,8 @@ func forge(forced: Array = []) -> bool:
 		paid.emit(pay)
 	forges += 1
 	timing = true
+	if demo:
+		forced = demo_rolls.pop_front()
 	cooldown_left = forge_cooldown()
 	toaster_n = 0   # Toaster: a new totem, a cold forge
 	totem_strikes = 0
@@ -700,7 +708,7 @@ static func same_colour(w: Array) -> bool:
 # A secret roll for every part a forge or strike makes, on its own random numbers (the
 # global ones, never the run's): no relic, potion or run number changes it.
 func _roll_lost(p: Part) -> void:
-	if p == null or not save_records or not Hall.enabled:   # not in tests and robots
+	if p == null or demo or not save_records or not Hall.enabled:   # not in tests and robots
 		return
 	var k := lost_for(randf())
 	if k == 0:
@@ -721,7 +729,7 @@ static func lost_for(x: float) -> int:
 ## The halls: a straight forge can be a fluke (rarer than Cfg.HALL_ODDS with the odds in
 ## effect for this roll) and can fill album entries. Trophies only: nothing changes in play.
 func _hall_check() -> void:
-	if not is_straight() or anvil.any(func(p: Part) -> bool: return p.lost > 0):
+	if demo or not is_straight() or anvil.any(func(p: Part) -> bool: return p.lost > 0):
 		return
 	var odds := totem_odds()
 	if odds < Cfg.HALL_ODDS:
@@ -819,7 +827,7 @@ func _guard_ok() -> bool:
 
 ## Strike only the part at `pos` (shape, colour, rarity and double all re-roll).
 func strike(pos: int) -> bool:
-	if not has_totem() or is_won or lost or stage_done or shop_is_open:
+	if not has_totem() or is_won or lost or stage_done or shop_is_open or demo_blocks(["strike", pos]):
 		return false
 	if not _pay_strike("anvil:%d" % pos):
 		return false
@@ -829,7 +837,7 @@ func strike(pos: int) -> bool:
 	m.gilded = false
 	m.mirror = 0.0
 	m.mid_floor = -1
-	var p := Roller.roll_part(rng_forge, m)
+	var p := demo_part if demo else Roller.roll_part(rng_forge, m)
 	if has_relic(&"mould") and old != null and old.lost == 0:
 		p.shape = old.shape
 		if p.is_double() and old.is_double():
@@ -1340,7 +1348,7 @@ func slot_needs_pristine(i: int) -> bool:
 
 
 func place(i: int) -> bool:
-	if not slot_fits(i) or shop_is_open or is_won or lost or stage_done:
+	if not slot_fits(i) or shop_is_open or is_won or lost or stage_done or demo_blocks(["fill"]):
 		return false
 	if has_relic(&"showcase"):
 		var price := totem_price()
@@ -1449,7 +1457,7 @@ func filled_count() -> int:
 
 
 func _check_win() -> void:
-	if stage_done or is_won or lost:   # an On fill relic (Domino) already finished it
+	if demo or stage_done or is_won or lost:   # an On fill relic (Domino) already finished it
 		return
 	if filled_count() < shelf.size():
 		return
@@ -1771,7 +1779,7 @@ static func _grouped(n: int) -> String:
 
 ## Drag a part from the anvil onto a bench slot: save it there (swap if the slot holds one).
 func anvil_to_bench(pos: int, b: int) -> bool:
-	if not has_totem() or b >= bench.size() or anvil[pos] == null or shop_is_open:
+	if not has_totem() or b >= bench.size() or anvil[pos] == null or shop_is_open or demo_blocks(["to_bench", pos]):
 		return false
 	var p: Part = anvil[pos]
 	if Cfg.BENCH_SHOP_PARTS_ONLY and not p.from_shop:
@@ -1811,7 +1819,7 @@ func anvil_to_bench(pos: int, b: int) -> bool:
 
 ## Drag one part of the totem onto another: swap them, for 1 strike.
 func anvil_swap(a: int, b: int) -> bool:
-	if not has_totem() or a == b or shop_is_open or is_won or lost or stage_done:
+	if not has_totem() or a == b or shop_is_open or is_won or lost or stage_done or demo_blocks(["swap", mini(a, b), maxi(a, b)]):
 		return false
 	if anvil[a] == null and anvil[b] == null:
 		return false
@@ -1829,7 +1837,7 @@ func anvil_swap(a: int, b: int) -> bool:
 
 ## Drag a bench part onto a part of the totem: swap them.
 func bench_to_anvil(b: int, pos: int) -> bool:
-	if not has_totem() or not (bench[b] is Part) or shop_is_open:
+	if not has_totem() or not (bench[b] is Part) or shop_is_open or demo_blocks(["to_anvil", pos]):
 		return false
 	# Moving a part from the bench onto the totem is a strike. High Heel: free when it is a
 	# swap (a totem part goes to the bench), with Cfg.SHOEBOX_BACK_FREE.
@@ -1867,7 +1875,7 @@ func bench_to_anvil(b: int, pos: int) -> bool:
 ## relics, no Piggy Bank or Toolbox. Works while the shop is open too, so a full bench never
 ## locks you out of buying.
 func bin_bench(b: int) -> bool:
-	if b < 0 or b >= bench.size() or bench[b] == null or is_won:
+	if b < 0 or b >= bench.size() or bench[b] == null or is_won or demo:
 		return false
 	var was_part: bool = bench[b] is Part
 	var price := bench_recycle_value(b)
@@ -2157,7 +2165,7 @@ func _pay_offer(o: Dictionary, where: String) -> bool:
 
 ## Rearrange the bench (free: nothing leaves or joins the totem).
 func bench_move(a: int, b: int) -> void:
-	if a == b:
+	if a == b or demo:
 		return
 	var t = bench[a]
 	bench[a] = bench[b]
@@ -2401,6 +2409,43 @@ func start_saving() -> void:
 	Unlocks.first_look(self, runs.filter(won_run).size())
 	changed.emit()
 	bench_changed.emit()
+
+
+# --- The tutorial -----------------------------------------------------------
+var _kept_run := {}            # the real run, put aside
+var _kept_saving := false
+
+
+func demo_blocks(move: Array) -> bool:
+	return demo and not demo_want.has(move)
+
+
+## Puts the run aside and deals the tutorial. Load the game scene (again) after this.
+func start_demo() -> void:
+	if demo:
+		return
+	save_progress()
+	_kept_run = RunSave.grab(self)
+	_kept_saving = _saving
+	_saving = false
+	demo = true
+	demo_want = []
+	DemoOverlay.deal()
+	new_run(1)
+
+
+## Brings the real run back exactly as it was. Load the game scene (again) after this.
+func end_demo() -> void:
+	if not demo:
+		return
+	demo = false
+	cooldown_left = 0.0
+	RunSave.put(self, _kept_run)
+	_kept_run = {}
+	_set_part_rules()
+	_queue_odds()
+	_unsaved = false
+	_saving = _kept_saving
 
 
 ## Saves the run and stops (the profile is about to change).

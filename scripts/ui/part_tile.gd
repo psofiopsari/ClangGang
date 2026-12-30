@@ -269,6 +269,8 @@ func _draw_rarity_word(r: Rect2, rarity: int) -> void:
 
 
 func _get_tooltip(_at: Vector2) -> String:
+	if Game.demo:
+		return ""
 	var t := _tooltip_body()
 	var p := part()
 	if p != null and t != "":

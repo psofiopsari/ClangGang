@@ -55,6 +55,15 @@ func _init() -> void:
 	close.position = Vector2(CARD.size.x - 48 - close.size.x, 39)
 	close.pressed.connect(func() -> void: visible = false)
 	card.add_child(close)
+	# The playable tutorial again; the run waits.
+	var play := close.duplicate(0) as Button
+	play.text = "Play the tutorial"
+	play.size = Vector2(300, 48)
+	play.position = Vector2(close.position.x - 48 - play.size.x, close.position.y)
+	play.pressed.connect(func() -> void:
+		Game.start_demo()
+		get_tree().change_scene_to_file("res://scenes/main.tscn"))
+	card.add_child(play)
 
 
 ## Window `i` (0-2), in the card's own coordinates.

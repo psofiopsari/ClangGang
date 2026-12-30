@@ -79,6 +79,8 @@ static func pixel_font() -> Font:
 
 ## A press (click or Space): the hammer swings and the forge happens when it lands.
 func smack() -> void:
+	if Game.demo_blocks(["forge"]):
+		return
 	if Game.shop_waiting():
 		if _shop_lock <= 0.0 and Game.cooldown_left <= 0.0:
 			Game.open_shop()
@@ -225,7 +227,7 @@ var _bin_price := 0
 
 
 func _bin_dragging() -> bool:
-	if Game.shop_is_open or not get_viewport().gui_is_dragging():
+	if Game.demo or Game.shop_is_open or not get_viewport().gui_is_dragging():
 		return false
 	var d: Variant = get_viewport().gui_get_drag_data()
 	return d is Dictionary and d.get("src", "") == "bench"

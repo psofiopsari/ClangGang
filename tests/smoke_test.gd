@@ -872,7 +872,7 @@ func _profiles() -> void:
 	Profiles.select(2)
 	_check("another profile starts fresh", G.forges == 0 and G.gold == Cfg.START_GOLD and G.relics.is_empty() and not Profiles.exists(2))
 	_check("the first one's run is kept: stage %d, %d forges" % [Profiles.summary(1).stage, Profiles.summary(1).forges], Profiles.summary(1).forges == before.forges)
-	_check("a new profile gets the Help window, once", Profiles.first_day() and not Profiles.first_day())
+	_check("a new profile gets the tutorial, once", Profiles.first_day() and not Profiles.first_day())
 	Profiles.erase(2)
 	Profiles.write(Profiles.dir(2) + "forge_hall.json", [])
 	_check("not a profile that has played", not Profiles.first_day())
@@ -1095,7 +1095,7 @@ func _locks() -> void:
 	_check("locks: another profile has its own", rel.call() == 20)
 	G.gold = 40
 	G.save_progress()
-	_check("locks: its file doesn't hide the Help window", FileAccess.file_exists(Profiles.path(Unlocks.FILE)) and Profiles.first_day())
+	_check("locks: its file doesn't hide the tutorial", FileAccess.file_exists(Profiles.path(Unlocks.FILE)) and Profiles.first_day())
 	Found.add("relic", &"trophy")
 	_check("locks: something already found is never locked", Unlocks.is_open("relic", &"trophy") and rel.call() == 19)
 	Unlocks.unlock_all(2)
