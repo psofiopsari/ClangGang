@@ -14,6 +14,10 @@ const SPEED_DEFAULT := 2
 
 static var effect := EFFECT_DEFAULT
 static var speed := SPEED_DEFAULT   # 0 off, 1 normal, 2 double
+# Which hammer swings: its name, then its frames (art/ui/<look>_01..10.png). The pink one will be an
+# unlockable later (user, 2026-12-30); for now both can be picked.
+const HAMMERS := [["Classic", "hammer2"], ["Pink", "hammer3"]]
+static var hammer := 0
 static var music := Cfg.VOLUME_DEFAULT     # steps 0-3 (Cfg.VOLUME_DB)
 static var sfx := Cfg.VOLUME_DEFAULT
 static var _loaded := false
@@ -28,6 +32,7 @@ static func load_once() -> void:
 		var e := int(cf.get_value("anim", "effect", EFFECT_DEFAULT))
 		effect = (e if e >= 0 and e < EFFECT_NAMES.size() else EFFECT_DEFAULT) as Effect   # a removed effect: the default
 		speed = clampi(int(cf.get_value("anim", "speed", SPEED_DEFAULT)), 0, SPEED_NAMES.size() - 1)
+		hammer = clampi(int(cf.get_value("look", "hammer", 0)), 0, HAMMERS.size() - 1)
 		music = clampi(int(cf.get_value("sound", "music", music)), 0, Cfg.VOLUME_DB.size() - 1)
 		sfx = clampi(int(cf.get_value("sound", "sfx", sfx)), 0, Cfg.VOLUME_DB.size() - 1)
 	apply_volume()
@@ -38,6 +43,7 @@ static func save() -> void:
 	cf.load(FILE)   # keep the other sections (the background)
 	cf.set_value("anim", "effect", int(effect))
 	cf.set_value("anim", "speed", speed)
+	cf.set_value("look", "hammer", hammer)
 	cf.set_value("sound", "music", music)
 	cf.set_value("sound", "sfx", sfx)
 	cf.save(FILE)

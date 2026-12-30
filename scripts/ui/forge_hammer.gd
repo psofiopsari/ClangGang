@@ -7,25 +7,25 @@ extends Control
 ## code), everything holds still for a moment (hitstop), the plate is pushed down and
 ## flashes, the clang plays, sparks fly and the button shakes; then it bounces off and
 ## swings back. The forge itself happens at the landing (the callback).
-## Frames: art/ui/hammer2_01..10.png (the user's edit, 2026-12-13; the old hammer_*.png
+## Frames: art/ui/<look>_01..10.png, the look picked in Settings (the user's drawings; the old hammer_*.png
 ## frames and tools/make_hammer_frames.gd are no longer used).
 
 const PX := 3
 # Each frame and its pivot (the end of the handle) in art pixels. The user's frames
-# (art/ui/hammer2_NN.png, 104x72, all with the handle end at (64, 62); the impact
+# (art/ui/<look>_NN.png, 104x72, all with the handle end at (64, 62); the impact
 # nudges are drawn into frames 07-09, so the steps add no offsets).
 const PIV := Vector2(64, 62)
 const FRAMES := {
-	"rest": ["res://art/ui/hammer2_01.png", PIV],
-	"back_smear": ["res://art/ui/hammer2_02.png", PIV],
-	"back": ["res://art/ui/hammer2_03.png", PIV],
-	"fwd_smear": ["res://art/ui/hammer2_04.png", PIV],
-	"diag": ["res://art/ui/hammer2_05.png", PIV],
-	"smear": ["res://art/ui/hammer2_06.png", PIV],
-	"squash": ["res://art/ui/hammer2_07.png", PIV],
-	"settle": ["res://art/ui/hammer2_08.png", PIV],
-	"flat": ["res://art/ui/hammer2_09.png", PIV],
-	"diag2": ["res://art/ui/hammer2_10.png", PIV],
+	"rest": ["_01", PIV],
+	"back_smear": ["_02", PIV],
+	"back": ["_03", PIV],
+	"fwd_smear": ["_04", PIV],
+	"diag": ["_05", PIV],
+	"smear": ["_06", PIV],
+	"squash": ["_07", PIV],
+	"settle": ["_08", PIV],
+	"flat": ["_09", PIV],
+	"diag2": ["_10", PIV],
 }
 # The swing, in seconds from the press: [start, frame, offset in art px].
 const STEPS := [
@@ -69,11 +69,16 @@ func _init(b: ForgeButton) -> void:
 	size = Vector2(1, 1)
 
 
+static func look() -> String:
+	Settings.load_once()
+	return Settings.HAMMERS[Settings.hammer][1]
+
+
 static func frame(name: String) -> Texture2D:
-	if not _tex.has(name):
-		var path: String = FRAMES[name][0]
-		_tex[name] = load(path) as Texture2D if ResourceLoader.exists(path) else null
-	return _tex[name]
+	var path: String = "res://art/ui/" + look() + FRAMES[name][0] + ".png"
+	if not _tex.has(path):
+		_tex[path] = load(path) as Texture2D if ResourceLoader.exists(path) else null
+	return _tex[path]
 
 
 static func has_art() -> bool:
@@ -103,7 +108,10 @@ func _process(delta: float) -> void:
 	_t = minf(_t + delta, 99.0)
 	if not _acted and _t >= IMPACT:
 		_acted = true
-		Sfx.hammer()
+		if look() == "hammer3":
+			Sfx.soft_hammer()
+		else:
+			Sfx.hammer()
 		for i in SPARKS:
 			_sparks.append([CONTACT_FROM_PIVOT + Vector2(randf() * 10.0, 0), Vector2(randf_range(-1, 1) * 90.0 - 20.0, -60.0 - randf() * 100.0), 0.26 + randf() * 0.2])
 		if _cb.is_valid():

@@ -1680,6 +1680,14 @@ func _new_content() -> void:
 	_check("potions warn that they break pristine", G.potion_breaks_pristine(&"rainbow") and G.potion_breaks_pristine(&"midas") and not G.potion_breaks_pristine(&"soap") and not G.potion_breaks_pristine(&"extra_time") and not G.potion_breaks_pristine(&"wish"))
 	_check("small hammer: the second bench part breaks it", G.bench_to_anvil(0, 2) and not G.is_pristine())
 	_check("potions: no warning once pristine is gone", not G.potion_breaks_pristine(&"rainbow"))
+	# Both hammers have every frame, whichever is picked in Settings.
+	var hset: Variant = load("res://scripts/settings.gd")
+	var hwas: int = hset.hammer
+	var hok := true
+	for hi in hset.HAMMERS.size():
+		for hn in range(1, 11):
+			hok = hok and ResourceLoader.exists("res://art/ui/%s_%02d.png" % [hset.HAMMERS[hi][1], hn])
+	_check("hammers: every look has its ten frames", hok and hset.HAMMERS.size() == 2 and hwas < 2)
 	# Smudge: a Pristine slot no longer needs a pristine totem; only on Pristine slots.
 	G.new_run(79)
 	G.shelf[2].def.pristine = false

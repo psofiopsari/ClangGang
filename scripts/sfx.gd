@@ -72,6 +72,11 @@ func hammer() -> void:
 	_hammer_at = Time.get_ticks_msec() / 1000.0
 	play(&"hammer", randf_range(0.94, 1.06))
 
+## The pink hammer's landing (user, 2026-12-30: softer): a round, wooden bonk, no metal ring.
+func soft_hammer() -> void:
+	_hammer_at = Time.get_ticks_msec() / 1000.0
+	play(&"soft_hammer", randf_range(0.94, 1.06))
+
 func strike() -> void: play(&"strike", randf_range(0.9, 1.2))
 func sell() -> void: play(&"sell", randf_range(0.97, 1.05))
 func gold_pop() -> void: play(&"gold_pop", randf_range(0.95, 1.08))
@@ -178,6 +183,14 @@ func _build() -> void:
 			var ph := fposmod(f * t, 1.0)
 			v += (4.0 * absf(ph - 0.5) - 1.0) * 0.5 * pow(0.002, t / 0.12)
 		return v * 0.32)
+	# The pink hammer: a rubber mallet on wood. One warm note that drops a little, a short overtone,
+	# a soft low thump; a slow start so nothing clicks.
+	_add(&"soft_hammer", -12.0, 0.45, func(t: float) -> float:
+		var att := minf(t / 0.006, 1.0)
+		var note := sin(TAU * (392.0 * t + 1.6 * (1.0 - exp(-t / 0.03)))) * exp(-t / 0.085)
+		var over := sin(TAU * 1176.0 * t) * exp(-t / 0.025) * 0.18
+		var thump := sin(TAU * (75.0 * t + 1.2 * (1.0 - exp(-t / 0.03)))) * exp(-t / 0.07) * 0.7
+		return (note + over + thump) * att * 0.45)
 	# notes: [start s, freq Hz, length s, wave, volume, freq at end (glide)]
 	_add(&"forge", -16.0, 0.22, func(t: float) -> float:
 		var f := 95.0 * (1.0 - 0.45 * minf(t / 0.12, 1.0))

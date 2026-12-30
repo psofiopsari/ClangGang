@@ -249,10 +249,10 @@ func _add_settings() -> void:
 		who.size = Vector2(400, 40)
 		who.position.x = (SCREEN.x - 400) / 2.0
 		_menu_items.append(who)
-	var y := FLOOR_Y + 30.0
+	var y := FLOOR_Y + 20.0
 	var fx := _text_button("", y, func() -> void: pass)
-	var sp := _text_button("", y + 80, func() -> void: pass)
-	var back := _text_button("Back", y + 420, func() -> void: _show_settings(false))
+	var sp := _text_button("", y + LINE_H, func() -> void: pass)
+	var back := _text_button("Back", y + LINE_H * 6, func() -> void: _show_settings(false))
 	fx.gui_input.connect(func(ev: InputEvent) -> void:
 		if ev is InputEventMouseButton and ev.pressed and ev.button_index == MOUSE_BUTTON_LEFT:
 			Settings.effect = ((int(Settings.effect) + 1) % Settings.EFFECT_NAMES.size()) as Settings.Effect
@@ -263,22 +263,26 @@ func _add_settings() -> void:
 			Settings.speed = (Settings.speed + 1) % Settings.SPEED_NAMES.size()
 			Settings.save()
 			_settings_text())
-	var mu := _text_button("", y + 160, func() -> void:
+	var ha := _text_button("", y + LINE_H * 2, func() -> void:
+		Settings.hammer = (Settings.hammer + 1) % Settings.HAMMERS.size()
+		Settings.save()
+		_settings_text())
+	var mu := _text_button("", y + LINE_H * 3, func() -> void:
 		Settings.music = (Settings.music + 1) % Cfg.VOLUME_DB.size()
 		Settings.apply_volume()
 		Settings.save()
 		_settings_text())
-	var se := _text_button("", y + 240, func() -> void:
+	var se := _text_button("", y + LINE_H * 4, func() -> void:
 		Settings.sfx = (Settings.sfx + 1) % Cfg.VOLUME_DB.size()
 		Settings.apply_volume()
 		Settings.save()
 		_settings_text())
 	# The playable tutorial again; the run waits (user, 2026-12-30).
-	var tut := _text_button("Play the tutorial", y + 320, func() -> void:
+	var tut := _text_button("Play the tutorial", y + LINE_H * 5, func() -> void:
 		Game.start_demo()
 		Game.in_menu = false
 		get_tree().change_scene_to_file(START_SCENE))
-	_settings_items = [fx, sp, mu, se, tut, back]
+	_settings_items = [fx, sp, ha, mu, se, tut, back]
 	_settings_text()
 	_show_settings(false)
 
@@ -286,8 +290,9 @@ func _add_settings() -> void:
 func _settings_text() -> void:
 	_settings_items[0].text = "Roll effect: %s" % Settings.EFFECT_NAMES[int(Settings.effect)]
 	_settings_items[1].text = "Roll speed: %s" % Settings.SPEED_NAMES[Settings.speed]
-	_settings_items[2].text = "Music: %s" % Cfg.VOLUME_NAMES[Settings.music]
-	_settings_items[3].text = "Sound effects: %s" % Cfg.VOLUME_NAMES[Settings.sfx]
+	_settings_items[2].text = "Hammer: %s" % Settings.HAMMERS[Settings.hammer][0]
+	_settings_items[3].text = "Music: %s" % Cfg.VOLUME_NAMES[Settings.music]
+	_settings_items[4].text = "Sound effects: %s" % Cfg.VOLUME_NAMES[Settings.sfx]
 
 
 func _show_settings(on: bool) -> void:
