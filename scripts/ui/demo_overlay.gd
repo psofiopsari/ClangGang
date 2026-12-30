@@ -11,6 +11,7 @@ const SHADE := Color(0, 0, 0, 0.62)
 const BLANK := Color("060408")   # the dimmed panel colour
 const PAD := 30
 const CARD_W := 600.0
+const END_W := 780.0           # the last popup: wide enough for the Help window's line as written
 const CARD_X := 1260.0          # beside the anvil, over the dimmed right panel
 const SKIP := Rect2(1740, 992, 132, 48)
 const GHOST_TIME := 1.5         # s for the ghost part to go from where you drag to where you drop
@@ -28,6 +29,7 @@ var step := -1
 var _wait := 0.3
 var _card: Panel
 var _text: Label
+var _luck: Label         # the last popup ends on the Help window's own line
 var _button: Button
 var _skip: Button
 var _t := 0.0
@@ -80,6 +82,12 @@ func _init() -> void:
 	_text.add_theme_color_override("font_color", Cfg.TEXT)
 	_text.position = Vector2(PAD, PAD - 6)
 	_card.add_child(_text)
+	_luck = Label.new()
+	_luck.text = "\n".join(HelpOverlay.LUCK)
+	_luck.add_theme_font_size_override("font_size", FS)
+	_luck.add_theme_color_override("font_color", Cfg.GOLD)
+	_luck.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_card.add_child(_luck)
 	_button = _word("", Cfg.GOLD, Color.WHITE)
 	_button.pressed.connect(_on_button)
 	_card.add_child(_button)
@@ -196,7 +204,8 @@ func aims() -> Array[Rect2]:
 
 
 func _strikes_rect() -> Rect2:
-	return main._meter.get_global_rect().grow_individual(6, 0, 6, -8)
+	var r := main._meter.get_global_rect()
+	return Rect2(r.position - Vector2(6, 0), Vector2(348, 36))
 
 
 func _tile(t: PartTile) -> Rect2:
@@ -232,6 +241,7 @@ func _has_point(p: Vector2) -> bool:
 	return true
 
 
+
 func _process(d: float) -> void:
 	_t += d
 	if _wait > 0.0:
@@ -260,11 +270,16 @@ func _show() -> void:
 	_text.text = says(step)
 	_button.text = {GOAL: "OK", STRIKES: "OK", END: "Play"}.get(step, "")
 	_button.visible = _button.text != ""
-	var w := CARD_W
+	var w := CARD_W if step != END else END_W
 	_text.size = Vector2(w - PAD * 2, 0)
 	var lines := _text.get_line_count()
 	var h := roundf(lines * _text.get_line_height() + (lines - 1) * _text.get_theme_constant("line_spacing")) + PAD * 2 - 6
 	_text.size.y = h - PAD * 2 + 12
+	_luck.visible = step == END
+	if _luck.visible:
+		_luck.position = Vector2(PAD, h + 2)
+		_luck.size = Vector2(w - PAD * 2, 0)
+		h += _luck.get_minimum_size().y + 32
 	if _button.visible:
 		_button.size = Vector2(120, 44)
 		_button.position = Vector2(roundf((w - 120) * 0.5), h - 8)
@@ -281,7 +296,7 @@ func _card_at(h: float) -> Vector2:
 		GOAL, FILL1, FILL2, FILL3:   # under the pyramid
 			return Vector2(Main.LEFT.position.x + 36, main._shelf_slots[SLOT_RED].get_global_rect().end.y + 30)
 		END:
-			return ((Main.SCREEN - Vector2(CARD_W, h)) * 0.5).round()
+			return ((Main.SCREEN - _card.size) * 0.5).round()
 	var r := aims()[0]
 	return Vector2(CARD_X, clampf(roundf(r.get_center().y - h * 0.5), 24, 960 - h))
 
@@ -314,12 +329,15 @@ func _draw() -> void:
 			var cell := Rect2(xs[i], ys[k], xs[i + 1] - xs[i], ys[k + 1] - ys[k])
 			if cell.has_area() and not holes.any(func(r: Rect2) -> bool: return r.has_point(cell.get_center())):
 				draw_rect(cell, SHADE)
+	_shade_corners()
 	# Only what the lesson uses: the chances, relics and links wait for the real run.
 	draw_rect(Main.RIGHT.grow(-12), BLANK)
 	var spots := aims()
-	var pulse := 0.6 + 0.4 * sin(_t * 5.0)
-	for r in spots:
-		PartDraw._frame(self, r.grow(3), Color(Cfg.GOLD, pulse), 3)
+	var pulse := 0.5 + 0.5 * sin(_t * 4.0)
+	for m in _marks():
+		var look := _look(m[0], m[1], m[3])
+		_draw_look(look[1], m[2], 0.35 + 0.4 * pulse)
+		_draw_look(look[0], m[2], 1.0)
 	# A drag: a faint copy of the shape shows the way, until you pick it up.
 	_ghost.visible = spots.size() == 2 and not get_viewport().gui_is_dragging()
 	if _ghost.visible:
@@ -328,3 +346,149 @@ func _draw() -> void:
 		var k := clampf(fmod(_t, GHOST_TIME + 0.5) / GHOST_TIME, 0.0, 1.0)
 		_ghost.position = (spots[0].get_center().lerp(spots[1].get_center(), smoothstep(0.0, 1.0, k)) - _ghost.size * 0.5).round()
 		_ghost.queue_redraw()
+
+
+# --- Highlights (user, 2026-12-30: pixel perfect around the border, as in the game). The green the
+# game uses for "this fits": the art's own border in green, and a soft glow hugging its outside. ---
+
+const GREEN := Color(0.55, 0.95, 0.55)
+const PX := 3            # screen px per art pixel
+const REACH := 5         # art px the glow reaches
+static var _looks := {}
+
+
+## What each framed spot looks like: its art, where it is drawn, and a key to keep the picture by.
+func _marks() -> Array:
+	var out: Array = []
+	var spots := aims()
+	for i in spots.size():
+		var r := spots[i]
+		match step:
+			GOAL, FILL1, FILL2, FILL3:
+				out.append(_art_mark(ShelfSlot.BOX_ART, r))
+			FORGE1, FORGE2, FORGE3, FORGE4:
+				out.append(["plate", ForgeButton.plate(), r.position, 0])
+			STRIKES:
+				out.append(["strikes", _box(r), r.position, 0])
+			SAVE when i == 1:
+				out.append(_art_mark("bench_tile_42x42", r))
+			BACK when i == 0:
+				out.append(_art_mark("bench_tile_42x42", r))
+			_:
+				var tile := _tile_at(r)
+				var p := tile.part() if tile != null else null
+				if p != null:
+					var d := ShapeArt.texture(p.shape, p.color, false, 0.0)
+					var px := Vector2(d.img.get_size()) * PX
+					var n: int = ShapeArt.RINGS_BY_RARITY[p.rarity]
+					out.append(["part|%s|%d" % [d.key, n], ImageTexture.create_from_image(d.img), (r.get_center() - px * 0.5).round(), n])
+	return out
+
+
+func _art_mark(art: String, r: Rect2) -> Array:
+	return [art, Ui.art(art), r.position, 0]
+
+
+## The anvil or bench tile under a framed spot.
+func _tile_at(r: Rect2) -> PartTile:
+	for t: PartTile in main._anvil_tiles + main._bench.tiles:
+		if t.get_global_rect().get_center().distance_to(r.get_center()) < 2.0:
+			return t
+	return null
+
+
+## A plain box in the borders' pixels, its corners cut like theirs.
+static func _box(r: Rect2) -> Texture2D:
+	if not _looks.has("box"):
+		var im := Image.create(int(r.size.x) / PX, int(r.size.y) / PX, false, Image.FORMAT_RGBA8)
+		im.fill(Color.BLACK)
+		for x in 2:
+			for y in 2 - x:
+				for q: Vector2i in [Vector2i(x, y), Vector2i(im.get_width() - 1 - x, y), Vector2i(x, im.get_height() - 1 - y), Vector2i(im.get_width() - 1 - x, im.get_height() - 1 - y)]:
+					im.set_pixelv(q, Color(0, 0, 0, 0))
+		_looks["box"] = ImageTexture.create_from_image(im)
+	return _looks["box"]
+
+
+## [the line, the glow, the outside] of a piece of art, each REACH art px bigger on every side.
+## `rings`: how far its rarity outline already reaches (the line goes around that).
+static func _look(key: String, tex: Texture2D, rings: int) -> Array:
+	if _looks.has(key):
+		return _looks[key]
+	var src := _pixels(tex)
+	var size := src.get_size() + Vector2i.ONE * REACH * 2
+	# How far every pixel outside the art is from it (0 = the art, or a hole inside it).
+	var far := {}
+	var todo: Array[Vector2i] = [Vector2i.ZERO]
+	far[Vector2i.ZERO] = 99.0
+	while not todo.is_empty():
+		var q: Vector2i = todo.pop_back()
+		for n in [Vector2i(0, 1), Vector2i(0, -1), Vector2i(1, 0), Vector2i(-1, 0)]:
+			var e: Vector2i = q + n
+			if e.x < 0 or e.y < 0 or e.x >= size.x or e.y >= size.y or far.has(e):
+				continue
+			var s := e - Vector2i.ONE * REACH
+			if s.x >= 0 and s.y >= 0 and s.x < src.get_width() and s.y < src.get_height() and src.get_pixelv(s).a > 0.5:
+				continue
+			far[e] = 99.0
+			todo.append(e)
+	for q: Vector2i in far:
+		for y in range(-REACH, REACH + 1):
+			for x in range(-REACH, REACH + 1):
+				var e := q + Vector2i(x, y)
+				if e.x >= 0 and e.y >= 0 and e.x < size.x and e.y < size.y and not far.has(e):
+					far[q] = minf(far[q], Vector2(x, y).length())
+	var line := Image.create(size.x, size.y, false, Image.FORMAT_RGBA8)
+	var glow: Image = line.duplicate()
+	var out: Image = line.duplicate()
+	# A border with a pink line of its own: that line turns green. Anything else gets one around it.
+	var green := Ui._greened(tex).get_image()
+	var own := false
+	for y in src.get_height():
+		for x in src.get_width():
+			if src.get_pixel(x, y) != green.get_pixel(x, y) and key != "plate" and not key.begins_with("part"):
+				line.set_pixel(x + REACH, y + REACH, green.get_pixel(x, y))
+				own = true
+	var start := 0.0 if own else rings + 1.0
+	for q: Vector2i in far:
+		out.set_pixelv(q, Color.BLACK)
+		if not own and far[q] > rings + 0.01 and far[q] < rings + 1.2:
+			line.set_pixelv(q, GREEN)
+		elif far[q] > start:
+			var k: float = 1.0 - (float(far[q]) - start - 1.0) / float(REACH - rings if not own else REACH)
+			if far[q] < 90.0:
+				glow.set_pixelv(q, Color(GREEN, clampf(k * k, 0.0, 1.0)))
+	_looks[key] = [line, glow, out].map(func(im: Image) -> Texture2D: return ImageTexture.create_from_image(im))
+	return _looks[key]
+
+
+static func _pixels(tex: Texture2D) -> Image:
+	var im := tex.get_image()
+	if im.is_compressed():
+		im.decompress()
+	im.convert(Image.FORMAT_RGBA8)
+	return im
+
+
+func _draw_look(t: Texture2D, at: Vector2, a: float) -> void:
+	draw_texture_rect(t, Rect2(at - Vector2.ONE * REACH * PX, t.get_size() * PX), false, Color(1, 1, 1, a))
+
+
+## The bright spots are square holes in the shade; this shades their corners outside the round borders.
+func _shade_corners() -> void:
+	var arts := []
+	for s in main._shelf_slots:
+		arts.append([ShelfSlot.BOX_ART, s.get_global_rect()])
+	arts.append(["anvil_panel_160x144", main._anvil_panel.get_global_rect()])
+	arts.append(["strikes", _strikes_rect()])
+	arts.append(["plate", main._forge_btn.get_global_rect()])
+	for b in main._bench.tiles.size():
+		arts.append(["bench_tile_42x42", _bench_tile(b)])
+	var holes := _bright()
+	for a in arts:
+		var r: Rect2 = a[1]
+		if not holes.has(r):
+			continue
+		var tex := _box(r) if a[0] == "strikes" else ForgeButton.plate() if a[0] == "plate" else Ui.art(a[0])
+		var out: Texture2D = _look(a[0], tex, 0)[2]
+		draw_texture_rect_region(out, r, Rect2(Vector2.ONE * REACH, r.size / PX), Color(1, 1, 1, SHADE.a))
