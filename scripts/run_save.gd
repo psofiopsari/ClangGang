@@ -7,7 +7,7 @@ extends RefCounted
 const VERSION := 1
 ## Game variables that are not part of a run.
 const SKIP := ["odds_in_background", "save_records", "in_menu", "last_guarded", "last_record",
-	"demo", "demo_want", "demo_rolls", "demo_part"]
+	"demo", "demo_want", "demo_rolls", "demo_strikes"]
 
 
 ## Private helpers of Game that do belong to the run: everything else starting with _ is skipped.

@@ -130,7 +130,7 @@ var is_won := false
 var demo := false
 var demo_want: Array = []
 var demo_rolls: Array = []     # the next totems
-var demo_part: Part = null     # what the strike makes
+var demo_strikes: Array = []   # what the next strikes make
 var in_menu := false           # the start screen is up (Esc in a run): the clock stops (user, 2026-12-20)
 var fitting: Array[int] = []
 
@@ -837,7 +837,7 @@ func strike(pos: int) -> bool:
 	m.gilded = false
 	m.mirror = 0.0
 	m.mid_floor = -1
-	var p := demo_part if demo else Roller.roll_part(rng_forge, m)
+	var p: Part = demo_strikes.pop_front() if demo else Roller.roll_part(rng_forge, m)
 	if has_relic(&"mould") and old != null and old.lost == 0:
 		p.shape = old.shape
 		if p.is_double() and old.is_double():
@@ -1348,7 +1348,7 @@ func slot_needs_pristine(i: int) -> bool:
 
 
 func place(i: int) -> bool:
-	if not slot_fits(i) or shop_is_open or is_won or lost or stage_done or demo_blocks(["fill"]):
+	if not slot_fits(i) or shop_is_open or is_won or lost or stage_done or demo_blocks(["fill", i]):
 		return false
 	if has_relic(&"showcase"):
 		var price := totem_price()
