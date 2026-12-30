@@ -262,6 +262,8 @@ static func potion_spec(id: StringName, price: int = -1, controls: Array = []) -
 	var col: Color = Cfg.TIER_COLORS[int(d.get("tier", 0))]
 	var sections: Array = [[{"text": Cfg.potion_text(id)}],
 		[{"text": "One use. Takes one bench slot.", "color": SUB}]]
+	if price < 0 and Game.potion_breaks_pristine(id):   # (user, 2026-12-31) only while the totem is Pristine
+		sections.insert(1, [{"text": "Breaks Pristine", "color": Ui.PRISTINE}])
 	if price >= 0:
 		sections.append([{"row": ["Price", "%d gold" % price, Cfg.GOLD]}])
 	return {"title": "%s Potion" % String(d.get("name", id)), "color": col, "tag": Cfg.TIER_NAMES[int(d.get("tier", 0))], "tag_color": col,

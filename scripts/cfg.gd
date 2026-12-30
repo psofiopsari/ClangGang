@@ -235,7 +235,7 @@ const RELICS: Array[Dictionary] = [
 	{"id": &"toaster", "name": "Toaster", "tier": Tier.RARE, "stack": false, "trigger": &"strike", "odds": true},
 	# Handoff 3 (2026-12-21).
 	{"id": &"sourdough", "name": "Sourdough", "tier": Tier.RARE, "stack": false, "trigger": &"stage_end"},
-	{"id": &"small_hammer", "name": "Small Hammer", "tier": Tier.RARE, "stack": false, "trigger": &"passive"},
+	{"id": &"small_hammer", "name": "Tiny Hammer", "art": "small_hammer", "tier": Tier.RARE, "stack": false, "trigger": &"passive"},
 	# (user, 2026-12-26; name placeholder) a bench slot with a price: it leaks a rarity each stage.
 	{"id": &"leaky_bucket", "name": "Moth", "tier": Tier.RARE, "stack": false, "trigger": &"passive"},   # was Leaky Bucket (user, 2026-12-26); the id stays for saves
 	# Eleven designed with the user (2026-12-27), his art.
@@ -282,7 +282,7 @@ const CHERRIES_POINTS := 0.01               # Cherries: double +1% per double pa
 const TREASURE_MAP_POINTS := 0.0025         # Treasure Map: mythic +0.25% ...
 const TREASURE_MAP_STEP := 100              # ... for every this much gold you have
 const SOURDOUGH_STEPS := 1                  # Sourdough: rarities up per bench part, each stage end (mythic stays)
-const SMALL_HAMMER_FREE_PARTS := 1         # Small Hammer: bench parts per totem that don't break pristine (user, 2026-12-21)
+const SMALL_HAMMER_FREE_PARTS := 1         # Tiny Hammer: bench parts per totem that don't break pristine (user, 2026-12-21)
 # The eleven of 2026-12-27.
 const BAND_AID_GOLD := 3                    # Band-Aid: per copy, when a strike lowers the part's rarity
 const CASH_REGISTER_EVERY := 5              # Cash Register: every Nth sale ...
@@ -540,7 +540,7 @@ static func _relic_body(id: StringName) -> String:
 		&"wishbone":
 			return "if all three parts are %s or better, permanently gain Legendary +%s%%." % [RARITY_NAMES[WISHBONE_RARITY].capitalize(), _pts(WISHBONE_POINTS)]
 		&"small_hammer":
-			return "The first bench part you put on each totem doesn't break pristine." if SMALL_HAMMER_FREE_PARTS == 1 else "The first %d bench parts you put on each totem don't break pristine." % SMALL_HAMMER_FREE_PARTS
+			return "Your first %s on each totem %s it Pristine. Potions still break it." % (["bench part", "keeps"] if SMALL_HAMMER_FREE_PARTS == 1 else ["%d bench parts" % SMALL_HAMMER_FREE_PARTS, "keep"])
 		&"leaky_bucket":
 			return "+%d bench slot. At the start of each stage, a random part on your bench drops %s." % [LEAKY_BUCKET_SLOTS, "one rarity" if LEAKY_BUCKET_DROP == 1 else "%d rarities" % LEAKY_BUCKET_DROP]
 		&"sourdough":

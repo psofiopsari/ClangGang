@@ -111,7 +111,7 @@ var anvil: Array = []            # [] = nothing on the anvil, else 3 entries (Pa
 var anvil_struck := false       # a strike or bench move touched this totem (not a straight forge)
 var tainted := false            # a bench part, shop part or potion touched this totem: not Pristine until the next forge (user, 2026-12-25)
 var shoebox_used := false      # High Heel: this totem's free bench move is spent (user, 2026-12-15)
-var hammer_used := 0           # Small Hammer: bench parts put on this totem so far
+var hammer_used := 0           # Tiny Hammer: bench parts put on this totem so far
 var paid_strikes := 0           # gold strikes on this totem (each one costs more); 0 after a forge
 var cooldown_left := 0.0
 var charges := 0
@@ -1805,7 +1805,7 @@ func anvil_to_bench(pos: int, b: int) -> bool:
 	anvil[pos] = old
 	if old != null and has_relic(&"small_hammer") and hammer_used < Cfg.SMALL_HAMMER_FREE_PARTS:
 		hammer_used += 1
-		old.washed = true   # Small Hammer: the swapped-in bench part stays pristine
+		old.washed = true   # Tiny Hammer: the swapped-in bench part stays pristine
 		relic_fired.emit(&"small_hammer", "anvil:%d" % pos, "Pristine")
 	_after_strike("bench:%d" % b)
 	if old == null:
@@ -1849,7 +1849,7 @@ func bench_to_anvil(b: int, pos: int) -> bool:
 	var old: Part = anvil[pos]
 	anvil[pos] = bench[b]
 	anvil_struck = true
-	# Small Hammer: the first bench part(s) on each totem stay pristine (like Soap's wash: it
+	# Tiny Hammer: the first bench part(s) on each totem stay pristine (like Soap's wash: it
 	# lasts until the part goes back to the bench or a potion is used on it).
 	if has_relic(&"small_hammer") and hammer_used < Cfg.SMALL_HAMMER_FREE_PARTS:
 		hammer_used += 1
@@ -2086,6 +2086,21 @@ func use_potion(b: int, pos: int) -> bool:
 	_anvil_changed()
 	return true
 
+
+## Would this potion take Pristine from the totem on the anvil? (its tooltip warns)
+func potion_breaks_pristine(id: StringName) -> bool:
+	if not has_totem() or not is_pristine():
+		return false
+	match StringName(Cfg.potion(id).get("target", &"")):
+		&"part":
+			return true
+		&"anywhere":
+			if id == &"soap":
+				return false
+			if id == &"extra_time":
+				return Cfg.EXTRA_TIME_BREAKS_PRISTINE
+			return Cfg.POTION_BREAKS_PRISTINE_ANYWHERE
+	return false
 
 ## A potion was used on the totem: no longer Pristine, no longer a straight forge.
 func _dose_totem() -> void:

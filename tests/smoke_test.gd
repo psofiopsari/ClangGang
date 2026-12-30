@@ -1068,7 +1068,7 @@ func _locks() -> void:
 			roll.call(plain.call(S.CIRCLE, C.RED, 0))
 			filled += int(G.place(i))
 			if filled == 1:
-				_check("locks: the first pristine slot -> Small Hammer", got.call("relic:small_hammer"))
+				_check("locks: the first pristine slot -> Tiny Hammer", got.call("relic:small_hammer"))
 			if st == 0 and i == 4:
 				_check("locks: the bench is not checked before the stage ends", not got.call("relic:sourdough"))
 				G.bench[0] = Part.make(S.CIRCLE, C.RED, 0)
@@ -1668,7 +1668,7 @@ func _new_content() -> void:
 			bench_out = bench_out and not Cfg.BENCH_RELICS.has(o.id)
 		G.close_shop()
 	_check("a full bench: no more bench relics in the shop", bench_out)
-	# Small Hammer: the first bench part put on each totem doesn't break pristine; the second does.
+	# Tiny Hammer: the first bench part put on each totem doesn't break pristine; the second does.
 	G.new_run(81)
 	G.gain_relic(&"small_hammer")
 	_forge([Part.make(S.CIRCLE, C.RED, 0), Part.make(S.SQUARE, C.BLUE, 0), Part.make(S.TRIANGLE, C.GREEN, 0)])
@@ -1677,7 +1677,9 @@ func _new_content() -> void:
 	hb.benched = true
 	G.bench[0] = hb
 	_check("small hammer: first bench part keeps the totem pristine", G.bench_to_anvil(0, 1) and G.is_pristine())
+	_check("potions warn that they break pristine", G.potion_breaks_pristine(&"rainbow") and G.potion_breaks_pristine(&"midas") and not G.potion_breaks_pristine(&"soap") and not G.potion_breaks_pristine(&"extra_time") and not G.potion_breaks_pristine(&"wish"))
 	_check("small hammer: the second bench part breaks it", G.bench_to_anvil(0, 2) and not G.is_pristine())
+	_check("potions: no warning once pristine is gone", not G.potion_breaks_pristine(&"rainbow"))
 	# Smudge: a Pristine slot no longer needs a pristine totem; only on Pristine slots.
 	G.new_run(79)
 	G.shelf[2].def.pristine = false
