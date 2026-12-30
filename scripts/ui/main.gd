@@ -20,6 +20,7 @@ var _shop_in: Label
 var _seed: Label
 var _hint: Label
 var _toast: Label
+var _odds_line: OddsLine   # shares its spot with the toast: hidden while one shows
 var _help: HelpOverlay
 var _toast_t := 0.0
 var _stage_title: Label
@@ -358,31 +359,32 @@ func _build_centre() -> void:
 	_forge_btn = ForgeButton.new()
 	add_child(_forge_btn)
 	_forge_btn.size = _forge_btn.custom_minimum_size
-	_forge_btn.set_base(Vector2(roundf(cx - _forge_btn.size.x * 0.5), top + 584))
+	_forge_btn.set_base(Vector2(roundf(cx - _forge_btn.size.x * 0.5), top + 655))   # (user, 2026-12-31) hammer, strikes and button sit midway between anvil and bench
 	# "Strikes" lines up with the Forge button's left edge, just above it.
-	meter.position = Vector2(roundf(cx - _forge_btn.size.x * 0.5) + 3, top + 546)   # +3: the art's outline starts 3 px in
+	meter.position = Vector2(roundf(cx - _forge_btn.size.x * 0.5) + 3, top + 617)   # +3: the art's outline starts 3 px in
 	# The hammer beside it, swinging onto it when it is pressed.
 	var hammer := ForgeHammer.new(_forge_btn)
 	hammer.z_index = 5   # the 45 degree wind-up reaches over the right panel: stay in front
 	add_child(hammer)
 	var odds_line := OddsLine.new()
-	odds_line.position = Vector2(CENTRE.position.x, top + 706)
-	# The bench sits right under the forge, so dragging parts is a short move; dragging one
+	odds_line.position = Vector2(CENTRE.position.x, top + 769)
+	# The bench's bottom border lines up with the side panels' (user, 2026-12-31). Dragging a part
 	# turns the Forge button into the bin.
 	_bench = BenchRow.new(96, 522.0)   # borders reach from the left panel gap to the right one
 	_bench.centre_x = cx
 	_bench.with_bin = false   # the Forge button takes bench parts to recycle
-	_bench.position = Vector2(CENTRE.position.x + 16, top + 750)
+	_bench.position = Vector2(CENTRE.position.x + 16, top + 830)
 	add_child(_bench)
 	_bench_tip = label("Each bench move is a strike.", 14, Cfg.MUTED)
 	_bench_tip.size = Vector2(CENTRE.size.x, 20)
 	_bench_tip.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_place(_bench_tip, Vector2(CENTRE.position.x, top + 870))
+	_place(_bench_tip, Vector2(CENTRE.position.x, top + 769))
 	odds_line.size = Vector2(CENTRE.size.x, 22)
 	add_child(odds_line)
-	_toast = _place(label("", 22, Cfg.BAD), Vector2(CENTRE.position.x, top + 866)) as Label
+	_toast = _place(label("", 22, Cfg.BAD), Vector2(CENTRE.position.x, top + 769)) as Label
 	_toast.size = Vector2(CENTRE.size.x, 32)
 	_toast.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_odds_line = odds_line
 
 
 func _build_right() -> void:
@@ -556,6 +558,7 @@ func _process(delta: float) -> void:
 		_toast_t -= delta
 		_toast.add_theme_color_override("font_color", Ui.on_sky(Cfg.BAD, Cfg.DAY_BAD))
 		_toast.modulate.a = clampf(_toast_t / 0.4, 0.0, 1.0)
+	_odds_line.visible = _toast_t <= 0.0 or _toast.text == ""
 	_bench_tip.visible = false   # (user: the tooltip says it)
 
 
