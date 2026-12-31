@@ -134,6 +134,7 @@ func _run() -> void:
 	_check("shop opened at %d forges" % G.forges, G.shop_is_open and G.shop_relics.size() == 3 and G.shop_parts.size() == Cfg.SHOP_PARTS and G.shop_potions.size() == Cfg.SHOP_POTIONS)
 	_check("no forging in the shop", not _forge())
 	G.gold = 1000
+	G.shop_relics[0].id = &"apple"   # whatever was rolled: some relics change the shop itself
 	var id: StringName = G.shop_relics[0].id
 	_check("buy relic", G.buy_relic(0) and G.has_relic(id))
 	for k in G.bench.size():
@@ -160,6 +161,7 @@ func _run() -> void:
 	_new_content()
 	_relics_eleven()
 	_end_of_run()
+	_twelve()
 	_profiles()
 	_empty_hall()
 	_lost_and_found()
@@ -393,7 +395,7 @@ func _relics() -> void:
 		if Cfg.relic_text(r.id) == "":
 			_check("%s has a text" % r.name, false)
 	print("  relics: %d in the shop, %d disabled" % [Cfg.RELICS.size(), Cfg.RELICS_DISABLED.size()])
-	_check("83 relics", Cfg.RELICS.size() == 83)
+	_check("95 relics", Cfg.RELICS.size() == 95)
 	_check("renamed: Nyx, Piggy Bank", Cfg.relic(&"lucky_anvil").name == "Nyx" and Cfg.relic(&"coin_magnet").name == "Piggy Bank")
 	_check("apple text: 'Circle +3%%' (%s)" % Cfg.relic_text(&"apple"), Cfg.relic_text(&"apple") == "Circle +3%")
 	var b0: Dictionary = Roller.default_mods()
@@ -1503,11 +1505,11 @@ func _new_content() -> void:
 	var C := Cfg.Col
 	if _shop_due():
 		G.close_shop()
-	_check("83 relics and 24 potions", Cfg.RELICS.size() == 83 and Cfg.POTIONS.size() == 24)
+	_check("95 relics and 24 potions", Cfg.RELICS.size() == 95 and Cfg.POTIONS.size() == 24)
 	var tiers := [0, 0, 0, 0]
 	for r in Cfg.RELICS:
 		tiers[r.tier] += 1
-	_check("relic tiers 15 / 21 / 31 / 16 (%s)" % str(tiers), tiers == [15, 21, 31, 16])
+	_check("relic tiers 16 / 28 / 35 / 16 (%s)" % str(tiers), tiers == [16, 28, 35, 16])
 	var ptiers := [0, 0, 0, 0]
 	for p in Cfg.POTIONS:
 		ptiers[p.tier] += 1
@@ -1826,3 +1828,206 @@ func _new_content() -> void:
 	G.next_stage()
 	_check("spellbook: a potion at the stage start", G.bench[0] is Potion)
 	G.new_run(83)
+
+
+## The twelve relics of 2026-12-31, and relics acting one after another.
+func _twelve() -> void:
+	G.odds_in_background = true   # many runs here, none of them asks for slot chances
+	var S := Cfg.Shape
+	var C := Cfg.Col
+	if _shop_due():
+		G.close_shop()
+	var icons = load("res://scripts/ui/relic_icon.gd")
+	var ids: Array[StringName] = [&"energy_drink", &"gumball_machine", &"sandwich", &"blue_cheese", &"penguin", &"donut", &"gift_box", &"fortune_cookie", &"ladder", &"stamp", &"egg", &"alarm_clock"]
+	_check("the twelve: art, a text and one copy each", ids.all(func(id: StringName) -> bool:
+		return icons.art(id) != null and Cfg.relic_text(id) != "" and not Cfg.relic(id).stack))
+	var got := func(relics: Array, w: Array) -> void:
+		G.new_run(12)
+		for id: StringName in relics:
+			G.gain_relic(id)
+		_forge(w)
+	var tiers := func() -> Array: return G.anvil.map(func(p: Part) -> int: return p.rarity)
+	# Sandwich.
+	got.call([&"sandwich"], [Part.make(S.STAR, C.RED, 0), Part.make(S.CIRCLE, C.BLUE, 1), Part.make(S.STAR, C.RED, 2)])
+	_check("sandwich: same shape and colour lifts the middle once", tiers.call() == [0, 2, 2])
+	got.call([&"sandwich"], [Part.make(S.STAR, C.RED, 0), Part.make(S.CIRCLE, C.BLUE, 1), Part.make(S.STAR, C.GREEN, 2)])
+	_check("sandwich: the same shape alone does nothing", tiers.call() == [0, 1, 2])
+	got.call([&"sandwich"], [Part.make(S.STAR, C.RED, 0), Part.make(S.CIRCLE, C.BLUE, 1), Part.make(S.STAR, C.RAINBOW, 2)])
+	_check("sandwich: rainbow is every colour", tiers.call() == [0, 2, 2])
+	got.call([&"sandwich"], [Part.make(S.STAR, C.RED, 0, S.CIRCLE, C.BLUE), Part.make(S.CIRCLE, C.BLUE, 1), Part.make(S.STAR, C.BLUE, 2)])
+	_check("sandwich: a red star and a blue circle are no blue star", tiers.call() == [0, 1, 2])
+	# Ladder.
+	got.call([&"ladder"], [Part.make(S.STAR, C.RED, 5), Part.make(S.CIRCLE, C.BLUE, 1), Part.make(S.STAR, C.RED, 0)])
+	_check("ladder: climbing lifts all three (mythic stays)", tiers.call() == [5, 2, 1])
+	got.call([&"ladder"], [Part.make(S.STAR, C.RED, 1), Part.make(S.CIRCLE, C.BLUE, 1), Part.make(S.STAR, C.RED, 0)])
+	_check("ladder: two of the same is no climb", tiers.call() == [1, 1, 0])
+	got.call([&"ladder"], [Part.make(S.STAR, C.RED, 0), Part.make(S.CIRCLE, C.BLUE, 1), Part.make(S.STAR, C.RED, 2)])
+	_check("ladder: the wrong way round is no climb", tiers.call() == [0, 1, 2])
+	# Penguin and Donut.
+	got.call([&"penguin"], [Part.make(S.STAR, C.RED, 0), Part.make(S.CIRCLE, C.BLUE, 1), Part.make(S.STAR, C.GREEN, 2)])
+	_check("penguin: three colours give a free strike", G.charges == Cfg.FREE_CHARGES + 1 and G.strikes_given == G.charges)
+	got.call([&"penguin"], [Part.make(S.STAR, C.RED, 0), Part.make(S.CIRCLE, C.BLUE, 1), Part.make(S.STAR, C.RAINBOW, 2)])
+	var no_rainbow: bool = G.charges == Cfg.FREE_CHARGES
+	got.call([&"penguin"], [Part.make(S.STAR, C.RED, 0), Part.make(S.CIRCLE, C.BLUE, 1), Part.make(S.STAR, C.RED, 2)])
+	_check("penguin: not with a rainbow or a colour twice", no_rainbow and G.charges == Cfg.FREE_CHARGES)
+	got.call([&"donut"], [Part.make(S.STAR, C.RED, 0), Part.make(S.CIRCLE, C.BLUE, 1), Part.make(S.STAR, C.RED, 2)])
+	var circle: bool = G.charges == Cfg.FREE_CHARGES + 1
+	got.call([&"donut"], [Part.make(S.CIRCLE, C.RED, 0), Part.make(S.STAR, C.BLUE, 1), Part.make(S.CIRCLE, C.RED, 2)])
+	_check("donut: a circle in the middle, not at the ends", circle and G.charges == Cfg.FREE_CHARGES)
+	# Blue Cheese: every strike that rolls a blue triangle lifts its neighbours, no other does.
+	var ok := true
+	var hits := 0
+	G.new_run(12)
+	G.gain_relic(&"blue_cheese")
+	for k in 240:
+		_forge([Part.make(S.STAR, C.RED, 0), Part.make(S.CIRCLE, C.RED, 1), Part.make(S.STAR, C.RED, 2)])
+		G.charges = 1
+		var pos := k % 3
+		G.strike(pos)
+		var hit: bool = (G.anvil[pos] as Part).both_count(S.TRIANGLE, C.BLUE) > 0
+		hits += int(hit)
+		for i in 3:
+			if i != pos:
+				ok = ok and (G.anvil[i] as Part).rarity == i + int(hit and absi(i - pos) == 1)
+		if _shop_due():
+			G.close_shop()
+	_check("blue cheese: its neighbours go up, only then (%d in 240)" % hits, ok and hits > 2)
+	# Alarm Clock: the last five forges, from the moment the counter turned amber.
+	_limit_on = true
+	G.new_run(12)
+	G.gain_relic(&"alarm_clock")
+	var extra: Array = []
+	while G.forges_left() > 0:
+		_forge([Part.make(S.STAR, C.RED, 0), Part.make(S.CIRCLE, C.RED, 1), Part.make(S.STAR, C.RED, 2)])
+		extra.append(G.charges - Cfg.FREE_CHARGES)
+		if _shop_due():
+			G.close_shop()
+	_limit_on = false
+	_check("alarm clock: only the last 5 forges get 2 extra strikes", extra.size() == Stages.limit(1) and extra.count(2) == 5 and extra.count(0) == extra.size() - 5 and extra.slice(-5).count(2) == 5)
+	# Shop: one more of each, at once when bought there; Gift Box.
+	G.new_run(12)
+	G.gold = 100000
+	G.open_shop()
+	G.shop_relics[0].id = &"gumball_machine"
+	G.shop_relics[1].id = &"energy_drink"
+	G.buy_relic(0)
+	G.buy_relic(1)
+	_check("gumball machine and energy drink fill the shop you are in", G.shop_relics.size() == Cfg.SHOP_RELICS + 1 and G.shop_potions.size() == Cfg.SHOP_POTIONS + 1)
+	G.reroll_shop()
+	var on_shelf := {}
+	for o in G.shop_relics:
+		on_shelf[o.id] = true
+	_check("and every shop after, no relic twice", on_shelf.size() == Cfg.SHOP_RELICS + 1 and G.shop_potions.size() == Cfg.SHOP_POTIONS + 1)
+	G.gain_relic(&"gift_box")
+	G.shop_parts[0].part = Part.make(S.STAR, C.RED, 1)
+	G.shop_parts[0].price = 40
+	var g: int = G.gold
+	G.buy_part(0)
+	_check("gift box: bought one rarity higher, at the lower price", (G.bench[0] as Part).rarity == 2 and G.gold == g - 40 and not G.rolling)
+	G.close_shop()
+	# Fortune Cookie.
+	var epic: float = G.mods().rarity[Cfg.Rarity.EPIC]
+	G.gain_relic(&"fortune_cookie")
+	_forge([Part.make(S.STAR, C.RED, 0), Part.make(S.CIRCLE, C.RED, 1), Part.make(S.STAR, C.RED, 2)])
+	for k in 2:
+		G.charges = 0
+		G.bench[0] = Potion.make(&"refill")
+		G.use_potion(0, -1)
+	_check("fortune cookie: epic +0.5% a potion", absf(G.mods().rarity[Cfg.Rarity.EPIC] - epic - 0.01) < 1e-9)
+	# Stamp: about 15% of the totems that fill a slot stay, as copies.
+	var kept := 0
+	ok = true
+	G.new_run(12)
+	G.gain_relic(&"stamp")
+	var two: Array = [{"conds": [{"t": "shape_at", "pos": 0, "shape": S.STAR}]}, {"conds": [{"t": "shape_at", "pos": 0, "shape": S.CIRCLE}]}]
+	G.set_shelf(two)
+	for k in 400:
+		G.shelf[0].totem = null
+		if _shop_due():
+			G.close_shop()
+		_forge([Part.make(S.STAR, C.RED, 3), Part.make(S.CIRCLE, C.RED, 1), Part.make(S.STAR, C.RED, 2)])
+		G.place(0)
+		if G.has_totem():
+			kept += 1
+			ok = ok and G.anvil[0].title() == G.shelf[0].totem[0].title() and G.anvil[0] != G.shelf[0].totem[0]
+	_check("stamp: keeps a copy now and then (%d in 400)" % kept, ok and kept > 35 and kept < 90)
+	# Egg.
+	G.new_run(12)
+	G.gain_relic(&"egg")
+	var left: Array = [G.egg_left]
+	for k in 2:
+		G.debug_clear_stage()
+		G.next_stage()
+		left.append(G.egg_left)
+	_check("egg: after 2 stages it is a random legendary", left == [2, 1, 0] and not G.has_relic(&"egg") and G.relics.size() == 1 and Cfg.relic(G.relics[0]).tier == Cfg.Tier.LEGENDARY)
+	var offered := func(at: int) -> bool:
+		G.new_run(12)
+		G.stage = at
+		return G._relic_pool().any(func(r: Dictionary) -> bool: return r.id == &"egg")
+	_check("egg: sold up to stage 8, not when it couldn't hatch", offered.call(1) and offered.call(8) and not offered.call(9))
+	# The order you got them decides.
+	got.call([&"mirror_anvil", &"sandwich"], [])
+	var order := true
+	var lifted := 0
+	for k in 300:
+		for first in [true, false]:
+			G.relics.assign([&"mirror_anvil", &"sandwich"] if first else [&"sandwich", &"mirror_anvil"])
+			_forge([Part.make(S.STAR, C.RED, 0), Part.make(S.CIRCLE, C.BLUE, 1), Part.make(S.SQUARE, C.GREEN, 2)])
+			var copied: bool = (G.anvil[2] as Part).mirrored
+			order = order and (G.anvil[1] as Part).rarity == 1 + int(copied and first)
+			lifted += int(copied and first)
+			if _shop_due():
+				G.close_shop()
+	_check("matchbox before sandwich sets it off, after it doesn't (%d)" % lifted, order and lifted > 10)
+	# Bullseye still gives exactly the chances the slot odds count with.
+	for with_belt in [false, true]:
+		G.new_run(12)
+		G.gain_relic(&"bullseye")
+		if with_belt:
+			G.gain_relic(&"belt")
+		var want: Array = Chances.floored(Roller.default_mods().rarity, Cfg.BULLSEYE_FLOOR)
+		if with_belt:
+			want = Chances.best_of_two(want)
+		var seen := [0, 0, 0, 0, 0, 0]
+		var m: Dictionary = G.mods()
+		m.mid_floor = -1
+		G.set_block_signals(true)   # only the rule, thousands of times
+		for k in 6000:
+			G.anvil = Roller.roll_totem(G.rng_forge, m, 1)
+			G._trigger(&"bullseye", {})
+			seen[(G.anvil[1] as Part).rarity] += 1
+		G.set_block_signals(false)
+		var off := 0.0
+		for t in 6:
+			off = maxf(off, absf(seen[t] / 6000.0 - float(want[t])))
+		_check("bullseye%s: the chances are unchanged (off by %.3f)" % [" with belt" if with_belt else "", off], off < 0.025)
+	# The show: parts as rolled first, then Matchbox's copy, then Sandwich's lift, one at a time.
+	var show = load("res://scripts/ui/trigger_show.gd")
+	if show.live != null:
+		Settings.load_once()
+		var speed := Settings.speed
+		Settings.speed = 1
+		var seen: Array = []
+		var note := func(id: StringName, _w: String, _t: String) -> void:
+			seen.append("%s %s %d" % [id, show.anvil_part(2).title(), show.anvil_part(1).rarity])
+		show.live.played.connect(note)
+		G.new_run(12)
+		G.gain_relic(&"mirror_anvil")
+		G.gain_relic(&"sandwich")
+		var raw := ""
+		for k in 200:
+			seen.clear()
+			_forge([Part.make(S.STAR, C.RED, 0), Part.make(S.CIRCLE, C.BLUE, 1), Part.make(S.SQUARE, C.GREEN, 2)])
+			if (G.anvil[2] as Part).mirrored:
+				raw = "%s %d" % [show.anvil_part(2).title(), show.anvil_part(1).rarity]
+				var quiet := seen.is_empty()
+				for t in 60:
+					show.live._process(0.1)
+				_check("the show: as rolled, then relic after relic", quiet and raw == "Rare green square 1" and seen == ["mirror_anvil Common red star 1", "sandwich Common red star 2"])
+				break
+			if _shop_due():
+				G.close_shop()
+		_check("the show ends on the real totem", raw != "" and show.anvil_part(1) == G.anvil[1])
+		show.live.played.disconnect(note)
+		Settings.speed = speed
+	G.odds_in_background = false

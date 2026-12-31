@@ -32,10 +32,10 @@ func _process(d: float) -> void:
 	if Game.forges != _on_forge or not Game.has_totem():
 		_pops.clear()   # a new totem's strikes: nothing was used
 	else:
-		for i in range(Game.charges, _had):
+		for i in range(TriggerShow.charges(), _had):
 			_pops[i] = 0.0
 	_on_forge = Game.forges
-	_had = Game.charges
+	_had = TriggerShow.charges()
 	queue_redraw()
 
 
@@ -49,22 +49,22 @@ func _draw() -> void:
 	draw_string(font, Vector2(0, 22), "Strikes", HORIZONTAL_ALIGNMENT_LEFT, -1, Ui.fs(20), Ui.on_sky(Cfg.MUTED, Cfg.DAY_TEXT))
 	var x := ICON_X
 	var icon := Ui.art("strike_icon_16") != null
-	var pips := maxi(Game.strikes_given, Game.charges)
+	var pips := maxi(TriggerShow.strikes_given(), TriggerShow.charges())
 	for i in pips:
 		if icon:
 			# The user's 16 px strike icon at 1x (true size); a used strike is a dark silhouette.
-			var m := Color.WHITE if i < Game.charges else Color(0.16, 0.15, 0.2, 1)
+			var m := Color.WHITE if i < TriggerShow.charges() else Color(0.16, 0.15, 0.2, 1)
 			Ui.draw_art(self, "strike_icon_16", Vector2(x + i * STEP, 7), 1, m)
 			continue
 		var c := Vector2(x + i * 30 + 10, 15)
 		draw_circle(c, 10, Color("2a2a34"))
-		if i < Game.charges:
+		if i < TriggerShow.charges():
 			draw_circle(c, 8, Cfg.GOOD)
 	if icon:
 		for i: int in _pops:
 			_draw_pop(Vector2(x + i * STEP, 7), _pops[i])
 	# After the pips, on the same line: what the next strike costs once the free ones are gone.
-	if Game.has_totem() and Game.charges <= 0:
+	if Game.has_totem() and TriggerShow.charges() <= 0:
 		var c := Cfg.TEXT if Game.gold >= Game.gold_strike_cost() else Cfg.BAD
 		draw_string(font, Vector2(x + pips * (STEP if icon else 30.0) + 12, 22), "Next: %d gold" % Game.gold_strike_cost(), HORIZONTAL_ALIGNMENT_LEFT, -1, Ui.fs(14), c)
 

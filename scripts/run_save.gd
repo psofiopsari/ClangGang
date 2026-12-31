@@ -6,7 +6,7 @@ extends RefCounted
 
 const VERSION := 1
 ## Game variables that are not part of a run.
-const SKIP := ["odds_in_background", "save_records", "in_menu", "last_guarded", "last_record",
+const SKIP := ["odds_in_background", "save_records", "in_menu", "rolling", "last_guarded", "last_record",
 	"demo", "demo_want", "demo_rolls", "demo_strikes"]
 
 

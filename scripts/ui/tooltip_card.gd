@@ -282,6 +282,10 @@ static func counter_line(id: StringName) -> String:
 			return "Now: +%d gold on sell" % Game.growing_bonus
 		&"hourglass":
 			return "Now: epic +%s%% this stage" % String.num(Game.hourglass_pts * 100.0, 1)
+		&"fortune_cookie":
+			return "Now: epic +%s%%" % String.num(Game.cookie_pts * 100.0, 1) if Game.cookie_pts > 0.0 else ""
+		&"egg":
+			return "Hatches after this stage" if Game.egg_left <= 1 else "Hatches in %d stages" % Game.egg_left
 		&"wishing_well":
 			return "Now: wild shape +%s%%" % String.num(Game.well_pts * 100.0, 2)
 		&"wishbone":

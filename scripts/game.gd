@@ -26,6 +26,10 @@ signal run_lost                 # out of forges with slots unfilled (Stages.LIMI
 ## A relic did something: its icon flashes; `where` says where its number or marker goes
 ## ("gold", "anvil:i", "slot:i", "bench:i", "charges", "forges", ""); `text` is that number.
 signal relic_fired(id: StringName, where: String, text: String)
+signal roll_began               # a forge, a strike or a bought part starts: what relics do from here ...
+signal landed                   # ... is shown after the parts have landed as rolled (this moment)
+signal part_bought(slot: int)
+signal hatched(id: StringName)  # the Egg became this relic
 signal colour_lock_wanted       # Colour Lock: a stage started, pick a colour
 signal fluke(totem: Array, odds: float)      # a straight forge rarer than Cfg.HALL_ODDS
 signal album_found(combos: Array)               # album entries this forge filled
@@ -70,6 +74,12 @@ var worm_pts: Array[float] = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0]   # Worm: chance it 
 var lantern_pts := 0.0         # Lantern: mythic chance it added this run
 var register_n := 0            # Cash Register: sales since its last x2
 var rod_n := 0                 # Fishing Rod: sales since its last potion
+var cookie_pts := 0.0          # Fortune Cookie: epic chance it added this run
+var egg_left := 0              # Egg: stages until it hatches
+var rolling := false           # between roll_began and forged / struck: the view queues relic triggers (TriggerShow)
+var _rolled_at := -1           # the part this strike rolled (Blue Cheese)
+var _stamp_live := false       # a totem is filling a slot: Stamp may keep a copy ...
+var _stamped := false          # ... and does
 var cake_ready := false        # Birthday Cake: the next forge gets a double
 var _recycled: Part = null     # the part in the bin, while its On recycle relics run
 var _dropped := false          # this strike lowered the part's rarity (Band-Aid)
@@ -176,6 +186,8 @@ func new_run(with_seed: int = -1) -> void:
 	register_n = 0
 	rod_n = 0
 	cake_ready = false
+	cookie_pts = 0.0
+	egg_left = 0
 	stage = 1
 	stage_done = false
 	lost = false
@@ -294,8 +306,9 @@ func mods() -> Dictionary:
 	if mythic > 0.0:
 		m.rarity = Chances.raise_tier(m.rarity, Cfg.Rarity.MYTHIC, mythic)[0]
 	# Hourglass: epic, built up by this stage's forges.
-	if hourglass_pts > 0.0:
-		m.rarity = Chances.raise_tier(m.rarity, Cfg.Rarity.EPIC, hourglass_pts)[0]
+	# Fortune Cookie: epic too, for the run.
+	if hourglass_pts + cookie_pts > 0.0:
+		m.rarity = Chances.raise_tier(m.rarity, Cfg.Rarity.EPIC, hourglass_pts + cookie_pts)[0]
 	# Worm: the rarities it was fed. Common has no lower tier to pay for it, so the others all shrink.
 	for t in worm_pts.size():
 		if worm_pts[t] > 0.0:
@@ -600,8 +613,13 @@ func forge(forced: Array = []) -> bool:
 	cooldown_left = forge_cooldown()
 	toaster_n = 0   # Toaster: a new totem, a cold forge
 	totem_strikes = 0
+	_begin_roll()
 	if forced.is_empty():
-		anvil = Roller.roll_totem(rng_forge, mods(), forges)
+		# Bullseye and Matchbox act after the parts land (_trigger), in the order you got them.
+		var m := mods()
+		m.mid_floor = -1
+		m.mirror = 0.0
+		anvil = Roller.roll_totem(rng_forge, m, forges)
 	else:
 		anvil = forced
 	anvil_struck = false
@@ -615,6 +633,10 @@ func forge(forced: Array = []) -> bool:
 		chili_ready = false
 		charges += Cfg.CHILI_STRIKES
 		relic_fired.emit(&"hot_hand", "charges", "+%d" % Cfg.CHILI_STRIKES)
+	# Alarm Clock: the last forges of the stage, from the moment the counter turned amber.
+	if has_relic(&"alarm_clock") and forges_left() < Stages.LOW_FORGES:
+		charges += Cfg.ALARM_STRIKES
+		relic_fired.emit(&"alarm_clock", "charges", "+%d" % Cfg.ALARM_STRIKES)
 	strikes_given = charges
 	charge_ready.emit()
 	# Twin Yolk: the first forge of each stage gets a double on one random part.
@@ -632,16 +654,14 @@ func forge(forced: Array = []) -> bool:
 		var q: Part = anvil[i]
 		if q != null and q.gilded:
 			relic_fired.emit(&"gilded_edge", "anvil:%d" % i, "+1 rarity")
-		if q != null and q.mirrored:
-			relic_fired.emit(&"mirror_anvil", "anvil:%d" % i, "Copy")
-		if q != null and q.floored:
-			relic_fired.emit(&"bullseye", "anvil:%d" % i, Cfg.RARITY_NAMES[q.rarity].capitalize())
 	midas = false
+	landed.emit()
 	for i in anvil.size():
 		_ice_cube(i)
-	# On-forge relics, checked once on the totem exactly as it landed. Bullseye and Matchbox
-	# already acted in the roll. Metronome: every Nth forge of the run, they trigger again.
-	var chain := {&"bullseye": true, &"mirror_anvil": true}
+	# On-forge relics: the parts landed as rolled, now each relic acts on the totem the one before
+	# it left, in the order you got them (user, 2026-12-31). Metronome: every Nth forge of the run,
+	# they trigger again.
+	var chain := {}
 	for id in owned_with(&"forge"):
 		_trigger(id, chain)
 	if has_relic(&"metronome") and forges % Cfg.METRONOME_EVERY == 0:
@@ -661,12 +681,20 @@ func forge(forced: Array = []) -> bool:
 		Sfx.forge_limit_warning()
 	for p: Part in anvil:
 		_goal_part(p)
+	if left == Stages.LOW_FORGES and has_relic(&"alarm_clock"):
+		relic_fired.emit(&"alarm_clock", "", "")   # it rings: the next forges are the last ones
+	rolling = false
 	forged.emit(anvil)
 	_anvil_changed()
 	_hall_check()
 	since_shop += 1
 	changed.emit()   # the forge button may say Shop now
 	return true
+
+
+func _begin_roll() -> void:
+	roll_began.emit()
+	rolling = true
 
 
 ## A random single part of the new totem becomes a double, thanks to relic `id`.
@@ -831,6 +859,7 @@ func strike(pos: int) -> bool:
 		return false
 	if not _pay_strike("anvil:%d" % pos):
 		return false
+	_begin_roll()
 	var old: Part = anvil[pos]
 	# Forge-only relics (Gilded Edge, Mirror Anvil) never act on strikes.
 	var m := mods()
@@ -854,6 +883,7 @@ func strike(pos: int) -> bool:
 	anvil[pos] = p
 	anvil_struck = true
 	_goal_part(p)
+	landed.emit()
 	# Colour Bleed: each other part may take the new part's colour (rainbow spreads too).
 	if has_relic(&"colour_bleed"):
 		for n in 3:
@@ -877,11 +907,14 @@ func strike(pos: int) -> bool:
 	_ice_cube(pos)
 	_dropped = old != null and p.rarity < old.rarity
 	_same_shape = old != null and _shapes(p) == _shapes(old)
+	_rolled_at = pos
 	_after_strike("anvil:%d" % pos)
+	_rolled_at = -1
 	_dropped = false
 	_same_shape = false
 	Sfx.strike()
 	Sfx.forge_roll(p.rarity, p.special_count() > 0)
+	rolling = false
 	struck.emit(pos)
 	_anvil_changed()
 	return true
@@ -893,12 +926,13 @@ func strike(pos: int) -> bool:
 # Four-Leaf Clover) pass the same `chain` on, and each relic fires at most once per chain,
 # so nothing can loop. A triggered relic with nothing to act on does nothing.
 
-## The relics you own whose card starts with this trigger keyword (each once).
+## The relics you own whose card starts with this trigger keyword (each once), in the order you
+## got them: that is the order they trigger in (user, 2026-12-31).
 func owned_with(trigger: StringName) -> Array[StringName]:
 	var out: Array[StringName] = []
-	for r in Cfg.RELICS:
-		if r.get("trigger", &"") == trigger and has_relic(r.id):
-			out.append(r.id)
+	for id in relics:
+		if not out.has(id) and Cfg.relic(id).get("trigger", &"") == trigger:
+			out.append(id)
 	return out
 
 
@@ -919,6 +953,44 @@ func _trigger(id: StringName, chain: Dictionary) -> void:
 				c.mirrored = true
 				anvil[2] = c
 				relic_fired.emit(id, "anvil:2", "Copy")
+		&"bullseye":
+			# A middle part below the floor goes up to it or higher, so that its final chances are
+			# exactly those of Roller.mods_for (what the slot odds count with).
+			if has_totem() and anvil[1] != null:
+				var mid: Part = anvil[1]
+				if mid.rarity < Cfg.BULLSEYE_FLOOR:
+					var with := mods()
+					var without := with.duplicate()
+					without.mid_floor = -1
+					var a: Array = Roller.mods_for(with, 1).rarity
+					var b: Array = Roller.mods_for(without, 1).rarity
+					var up: Array[float] = []
+					for t in a.size():
+						up.append(maxf(0.0, float(a[t]) - float(b[t])) if t >= Cfg.BULLSEYE_FLOOR else 0.0)
+					mid.rarity = Roller.roll_weighted(rng_relic, up)
+					relic_fired.emit(id, "anvil:1", Cfg.RARITY_NAMES[mid.rarity].capitalize())
+				mid.floored = true
+		&"sandwich":
+			if has_totem() and anvil[0] != null and anvil[2] != null and _same_kind(anvil[0], anvil[2]):
+				_rarity_up(id, [1])
+		&"ladder":
+			if _all_parts(func(_p: Part) -> bool: return true) and anvil[0].rarity > anvil[1].rarity and anvil[1].rarity > anvil[2].rarity:
+				_rarity_up(id, [0, 1, 2])
+		&"blue_cheese":
+			if _rolled_at >= 0 and has_totem() and anvil[_rolled_at] != null \
+					and (anvil[_rolled_at] as Part).both_count(Cfg.Shape.TRIANGLE, Cfg.Col.BLUE) > 0:
+				_rarity_up(id, [_rolled_at - 1, _rolled_at + 1])
+		&"penguin":
+			if _all_parts(func(_p: Part) -> bool: return true) and _three_colours(anvil):
+				_free_strike(id)
+		&"donut":
+			if has_totem() and anvil[1] != null and (anvil[1] as Part).shape_count(Cfg.Shape.CIRCLE) > 0:
+				_free_strike(id)
+		&"stamp":
+			# One chance per totem that fills a slot (place() then leaves its copy on the anvil).
+			if _stamp_live:
+				_stamp_live = false
+				_stamped = rng_relic.randf() < Cfg.STAMP_CHANCE
 		&"dirty_sock":
 			if same_colour(anvil):
 				relic_fired.emit(id, "", "")
@@ -1086,6 +1158,80 @@ func _trigger(id: StringName, chain: Dictionary) -> void:
 				snow_pts += Cfg.SNOWBALL_POINTS
 				_queue_odds()
 	changed.emit()
+
+
+## These parts of the totem go up one rarity (mythic stays). The relic fires only if one did.
+func _rarity_up(id: StringName, at: Array) -> void:
+	var up: Array[int] = []
+	for i: int in at:
+		if i >= 0 and i < anvil.size() and anvil[i] != null and (anvil[i] as Part).rarity < Cfg.Rarity.MYTHIC:
+			(anvil[i] as Part).rarity += 1
+			up.append(i)
+	if up.is_empty():
+		return
+	for i in up:
+		if (anvil[i] as Part).rarity == Cfg.Rarity.MYTHIC:
+			_snowball_reset()
+	# One trigger, with a word on every part it lifted.
+	relic_fired.emit(id, "anvil:%s" % ",".join(PackedStringArray(up.map(func(i: int) -> String: return str(i)))), "Up")
+
+
+## Both parts are, by their tags, one same shape in one same colour (rainbow is every colour, the
+## wild shape every shape, a double either of its two).
+static func _same_kind(a: Part, b: Part) -> bool:
+	for s in Cfg.SHAPE_NAMES.size():
+		for c in 4:
+			if a.both_count(s, c) > 0 and b.both_count(s, c) > 0:
+				return true
+	return false
+
+
+## No colour is on two of the parts. Rainbow is every colour, so it never counts.
+static func _three_colours(w: Array) -> bool:
+	var seen: Array[int] = []
+	for p: Part in w:
+		for c in p.colors():
+			if c == Cfg.Col.RAINBOW or seen.has(c):
+				return false
+		seen.append_array(p.colors())
+	return true
+
+
+## Penguin and Donut.
+func _free_strike(id: StringName) -> void:
+	charges += Cfg.FREE_STRIKE_RELIC
+	strikes_given = maxi(strikes_given, charges)
+	charge_ready.emit()
+	relic_fired.emit(id, "charges", "+%d" % Cfg.FREE_STRIKE_RELIC)
+
+
+## Fortune Cookie: a potion was used (kept by the Teapot or not).
+func _cookie() -> void:
+	if has_relic(&"fortune_cookie"):
+		cookie_pts += Cfg.COOKIE_POINTS
+		relic_fired.emit(&"fortune_cookie", "", "+%s%%" % Cfg._pts(Cfg.COOKIE_POINTS))
+		_queue_odds()
+
+
+## Egg: a stage is over. After the last one it is gone and a random legendary relic takes its place
+## (any other relic you can still get, the highest tier first, if you have every legendary).
+func _tick_egg() -> void:
+	if not has_relic(&"egg"):
+		return
+	egg_left -= 1
+	if egg_left > 0:
+		relic_fired.emit(&"egg", "", "")
+		return
+	relics.erase(&"egg")
+	for tier in [Cfg.Tier.LEGENDARY, Cfg.Tier.RARE, Cfg.Tier.UNCOMMON, Cfg.Tier.COMMON]:
+		var can := Cfg.RELICS.filter(func(r: Dictionary) -> bool:
+			return r.tier == tier and r.id != &"egg" and not relic_maxed(r.id) and Unlocks.is_open("relic", r.id))
+		if can.is_empty():
+			continue
+		var id: StringName = can[rng_relic.randi_range(0, can.size() - 1)].id
+		gain_relic(id)
+		hatched.emit(id)
+		return
 
 
 ## After any strike (a reroll, a swap or a bench move, free or paid): the On strike relics
@@ -1284,12 +1430,9 @@ func _fill_rewards(i: int) -> void:
 	if has_relic(&"growing_anvil"):
 		growing_bonus += 1
 		relic_fired.emit(&"growing_anvil", "", "+%d" % growing_bonus)
-	if has_relic(&"hot_hand"):
-		chili_ready = true   # never stacks with itself
-		relic_fired.emit(&"hot_hand", "charges", "Next totem +%d strikes" % Cfg.CHILI_STRIKES)
-	# The other On fill relics.
+	# The On fill relics.
 	var chain := {}
-	for id: StringName in [&"medal", &"domino", &"balloon", &"birthday_cake", &"ice_cream"]:
+	for id in owned_with(&"fill"):
 		_trigger(id, chain)
 
 
@@ -1364,7 +1507,10 @@ func place(i: int) -> bool:
 	_goal_filled(i)
 	shelf[i].totem = anvil.duplicate()
 	free_forge = Cfg.FREE_FORGE_AFTER_FILL
+	_stamped = false
+	_stamp_live = true
 	_fill_rewards(i)
+	_stamp_live = false
 	placed.emit(i)
 	if second >= 0 and shelf[second].totem == null:   # Domino may have filled it
 		_goal_filled(second)
@@ -1383,13 +1529,16 @@ func place(i: int) -> bool:
 		charges = max_charges()
 		charge_progress = 0.0
 		charge_ready.emit()
-	anvil = []
+	# Stamp: the totem is in its slot, an exact copy of it is still on the anvil.
+	anvil = anvil.map(func(p: Part) -> Part: return p.copy()) if _stamped else []
 	midas = false
 	Sfx.place()
+	if _stamped:
+		relic_fired.emit(&"stamp", "anvil:1", "Copy")
 	_anvil_changed()
 	_check_win()
 	# Out of forges with nothing left on the anvil: nothing more can be done.
-	if out_of_forges() and not stage_done and not is_won and not shop_waiting():
+	if stuck():
 		end_run()
 	return true
 
@@ -1502,6 +1651,7 @@ func next_stage() -> void:
 	var chain := {}
 	for id in owned_with(&"stage_end"):
 		_trigger(id, chain)
+	_tick_egg()
 	stage_done = false
 	stage += 1
 	if _saving:
@@ -2079,6 +2229,7 @@ func use_potion(b: int, pos: int) -> bool:
 	if not _teapot_keeps(b):
 		bench[b] = null
 	potion_used.emit(po.id, "anvil:%d" % pos if pos >= 0 else "", text)
+	_cookie()
 	Sfx.potion_use()
 	if pos >= 0:
 		struck.emit(pos)
@@ -2135,6 +2286,7 @@ func use_potion_slot(b: int, i: int) -> bool:
 			_anvil_changed()
 			text = "Not pristine"
 	potion_used.emit(po.id, "slot:%d" % i, text)
+	_cookie()
 	Sfx.potion_use()
 	changed.emit()
 	return true
@@ -2261,40 +2413,57 @@ func open_shop() -> void:
 ## Fill the shop with new offers (opening it, or a reroll).
 func _stock_shop() -> void:
 	shop_relics = []
-	# Each offer rolls a tier by Cfg.RELIC_TIER_WEIGHTS, then a relic of it. A tier with
-	# nothing left falls down to the next tier that has some (then up, if none below).
-	# Unique relics you own are out of the pool; stackable ones stay until their max.
-	var pool: Array[Dictionary] = []
-	for r in Cfg.RELICS:
-		if not relic_maxed(r.id) and Unlocks.is_open("relic", r.id):
-			pool.append(r)
-	for i in Cfg.SHOP_RELICS:
-		if pool.is_empty():
-			break
-		var tier := Roller.roll_weighted(rng_shop, Cfg.RELIC_TIER_WEIGHTS)
-		var has_tier := func(t: int) -> bool:
-			return pool.any(func(r: Dictionary) -> bool: return r.tier == t)
-		var t0 := tier
-		while tier >= 0 and not has_tier.call(tier):
-			tier -= 1
-		if tier < 0:
-			tier = t0
-			while not has_tier.call(tier):
-				tier += 1
-		var of_tier := pool.filter(func(r: Dictionary) -> bool: return r.tier == tier)
-		var r: Dictionary = of_tier[rng_shop.randi_range(0, of_tier.size() - 1)]
-		pool.erase(r)
-		shop_relics.append({"id": r.id, "price": shop_cost(Cfg.boosted(Cfg.relic_price(r))), "sold": false})
+	for i in Cfg.SHOP_RELICS + Cfg.GUMBALL_RELICS * relic_count(&"gumball_machine"):
+		_offer_relic()
 	shop_parts = []
 	for i in Cfg.SHOP_PARTS:
 		var p := Roller.roll_shop_part(rng_shop)
 		shop_parts.append({"part": p, "price": shop_cost(Cfg.boosted(Roller.shop_price(p))), "sold": false})
 	shop_potions = []
-	for i in Cfg.SHOP_POTIONS:
-		if Cfg.POTIONS.is_empty():
-			break
-		var po := Cfg.potion(random_potion(rng_shop))
-		shop_potions.append({"id": po.id, "price": shop_cost(Cfg.boosted(Cfg.potion_price(po))), "sold": false})
+	for i in Cfg.SHOP_POTIONS + Cfg.ENERGY_DRINK_POTIONS * relic_count(&"energy_drink"):
+		_offer_potion()
+
+
+## One more relic on the shelf (never one that is already there). It rolls a tier by
+## Cfg.RELIC_TIER_WEIGHTS, then a relic of it. A tier with nothing left falls down to the next tier
+## that has some (then up, if none below). Unique relics you own are out of the pool; stackable
+## ones stay until their max.
+func _offer_relic() -> void:
+	var pool := _relic_pool()
+	if pool.is_empty():
+		return
+	var tier := Roller.roll_weighted(rng_shop, Cfg.RELIC_TIER_WEIGHTS)
+	var has_tier := func(t: int) -> bool:
+		return pool.any(func(r: Dictionary) -> bool: return r.tier == t)
+	var t0 := tier
+	while tier >= 0 and not has_tier.call(tier):
+		tier -= 1
+	if tier < 0:
+		tier = t0
+		while not has_tier.call(tier):
+			tier += 1
+	var of_tier := pool.filter(func(r: Dictionary) -> bool: return r.tier == tier)
+	var r: Dictionary = of_tier[rng_shop.randi_range(0, of_tier.size() - 1)]
+	shop_relics.append({"id": r.id, "price": shop_cost(Cfg.boosted(Cfg.relic_price(r))), "sold": false})
+
+
+## The relics the shop could still offer now.
+func _relic_pool() -> Array[Dictionary]:
+	var pool: Array[Dictionary] = []
+	for r in Cfg.RELICS:
+		if relic_maxed(r.id) or not Unlocks.is_open("relic", r.id) or shop_relics.any(func(o: Dictionary) -> bool: return o.id == r.id):
+			continue
+		if r.id == &"egg" and stage + Cfg.EGG_STAGES > Stages.COUNT:
+			continue   # it would never hatch
+		pool.append(r)
+	return pool
+
+
+func _offer_potion() -> void:
+	if Cfg.POTIONS.is_empty():
+		return
+	var po := Cfg.potion(random_potion(rng_shop))
+	shop_potions.append({"id": po.id, "price": shop_cost(Cfg.boosted(Cfg.potion_price(po))), "sold": false})
 
 
 ## Reroll: new relics, parts and potions. 50 gold, doubling with each reroll for the run.
@@ -2357,6 +2526,15 @@ func gain_relic(id: StringName) -> void:
 	_grow_bench()
 	if id == &"lollipop" and shop_is_open:
 		lollipop_ready = true   # works at once: the next buy in this shop is free (user, 2026-12-20)
+	if id == &"egg":
+		egg_left = Cfg.EGG_STAGES
+	# Gumball Machine and Energy Drink: the shop you are in gets its extra offer at once.
+	if shop_is_open and id in [&"gumball_machine", &"energy_drink"]:
+		if id == &"gumball_machine":
+			_offer_relic()
+		else:
+			_offer_potion()
+		shop_opened.emit()
 	if id == &"third_hand":
 		charges = mini(charges + Cfg.THIRD_HAND_CHARGES, max_charges())
 	if id == &"haggler":
@@ -2388,9 +2566,18 @@ func buy_part(i: int) -> bool:
 	if not _pay_offer(o, "part:%d" % i):
 		return false
 	o.sold = true
-	bench[slot] = (o.part as Part).copy()
-	_goal_part(o.part)
+	_begin_roll()
+	var p := (o.part as Part).copy()
+	bench[slot] = p
+	landed.emit()
+	# Gift Box: it lands as bought, then jumps up a rarity (you paid for the lower one).
+	if has_relic(&"gift_box") and p.rarity < Cfg.Rarity.MYTHIC:
+		p.rarity += 1
+		relic_fired.emit(&"gift_box", "bench:%d" % slot, Cfg.RARITY_NAMES[p.rarity].capitalize())
+	rolling = false
+	_goal_part(p)
 	Sfx.buy()
+	part_bought.emit(slot)
 	bench_changed.emit()
 	changed.emit()
 	return true

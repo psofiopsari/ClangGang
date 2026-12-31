@@ -48,6 +48,7 @@ var _debug: DebugPanel
 var _shelf_slots: Array[ShelfSlot] = []
 var _shelf_box: Control
 var _flash: ColorRect
+var _show: TriggerShow     # relics act one after another
 var _quake := 0.0
 var _quake_power := 0.0
 
@@ -75,6 +76,8 @@ func _ready() -> void:
 	th.set_font_size("font_size", "TooltipLabel", Ui.fs(19))
 	th.set_color("font_color", "TooltipLabel", Cfg.TEXT)
 	get_tree().root.theme = th
+	_show = TriggerShow.new()
+	add_child(_show)   # first, so the tiles and relics below can follow it
 
 	_build_background()
 	_build_shelf()
@@ -124,11 +127,12 @@ func _ready() -> void:
 	Game.denied.connect(_on_denied)
 	Game.relic_gained.connect(func(_id: StringName) -> void: _rebuild_relics())
 	Game.changed.connect(_on_changed)
+	_show.played.connect(_on_relic_fired)
+	Game.hatched.connect(_on_hatched)
 	Game.forged.connect(func(_w: Array) -> void:
 		for i in 3:
 			_celebrate(i, i * PartTile.POP_STAGGER))
 	Game.struck.connect(func(pos: int) -> void: _celebrate(pos, 0.0))
-	Game.relic_fired.connect(_on_relic_fired)
 	Game.potion_used.connect(_on_potion_used)
 	Game.forged.connect(func(_w: Array) -> void: _truth_check())
 	Game.forged.connect(func(_w: Array) -> void: _totem_tip())
@@ -506,7 +510,7 @@ func _on_changed() -> void:
 	if _relic_row.get_child_count() != maxi(1, _relic_ids().size()):
 		_rebuild_relics()
 	_stage_title.text = "STAGE %d" % Game.stage if not Game.demo else "FIRST DAY"
-	_gold.text = str(Game.gold)
+	_gold.text = str(TriggerShow.gold())
 	# Forges left of this stage's limit: amber when few, red at none.
 	var left := Game.forges_left()
 	_forges.text = str(Game.forges)
@@ -575,7 +579,16 @@ func _on_potion_used(_id: StringName, where: String, text: String) -> void:
 func _on_relic_fired(id: StringName, where: String, text: String) -> void:
 	if id != &"wild_card":
 		Sfx.relic_flash()
+	_gold.text = str(TriggerShow.gold())   # the gold it gave appears with it
 	if text == "":
+		return
+	if where.contains(","):
+		# Several parts at once (Ladder, Blue Cheese): each says what it is now.
+		for i in where.get_slice(":", 1).split_floats(","):
+			_float_rarity(int(i))
+		return
+	if text == "Up":
+		_float_rarity(int(where.get_slice(":", 1)))
 		return
 	var at := _where_pos(where)
 	if at == Vector2.INF:
@@ -584,6 +597,29 @@ func _on_relic_fired(id: StringName, where: String, text: String) -> void:
 	FloatText.spawn(_fx, at, text, Cfg.GOLD if big or where == "gold" else Cfg.TIER_COLORS[int(Cfg.relic(id).get("tier", 0))].lightened(0.3), 46 if big else 26)
 	if big:
 		Burst.spawn(_fx, at, Color("ff8a1e"), 26, 0.8)
+
+
+## A part went up a rarity: its new one, in its colour, and the big moment if it earned one.
+func _float_rarity(i: int) -> void:
+	var p := _anvil_tiles[i].part()
+	if p == null:
+		return
+	if p.rarity >= Cfg.Rarity.EPIC:
+		_celebrate(i, 0.0)
+	else:
+		FloatText.spawn(_fx, _where_pos("anvil:%d" % i), Cfg.RARITY_NAMES[p.rarity].capitalize(), Cfg.RARITY_COLORS[p.rarity], 26)
+
+
+## The Egg became a relic: the list scrolls to it and it says so.
+func _on_hatched(id: StringName) -> void:
+	for k in 3:
+		await get_tree().process_frame   # the new icon finds its place first
+	for c in _relic_row.get_children():
+		if c is RelicIcon and (c as RelicIcon).id == id:
+			(c as RelicIcon).flash()
+			var at: Vector2 = c.global_position + c.size * 0.5
+			Burst.spawn(_fx, at, Cfg.TIER_COLORS[Cfg.Tier.LEGENDARY], 40, 1.0)
+			FloatText.spawn(_fx, at, "Hatched!", Cfg.TIER_COLORS[int(Cfg.relic(id).tier)], 36)
 
 
 func _where_pos(where: String) -> Vector2:
@@ -610,7 +646,7 @@ func _where_pos(where: String) -> Vector2:
 ## Triangle Truth: a red triangle arriving on the anvil says it counts as every shape.
 func _truth_check() -> void:
 	for i in Game.anvil.size():
-		var p: Part = Game.anvil[i]
+		var p: Part = _anvil_tiles[i].part()
 		if p == null or not p.is_true_triangle():
 			continue
 		# Which relic made it count as every shape (Disco Ball, Beach Ball or Ketchup).
@@ -686,12 +722,12 @@ func _on_paid(amount: int) -> void:
 func _celebrate(pos: int, delay: float) -> void:
 	if not Game.has_totem() or Game.anvil[pos] == null:
 		return
-	var p: Part = Game.anvil[pos]
+	var p: Part = _anvil_tiles[pos].part()
 	if p.rarity < Cfg.Rarity.EPIC:
 		return
 	if delay > 0.0:
 		await get_tree().create_timer(delay + PartTile.POP_GROW).timeout
-		if not Game.has_totem() or Game.anvil[pos] != p:
+		if not Game.has_totem() or _anvil_tiles[pos].part() != p:
 			return
 	var tile := _anvil_tiles[pos]
 	var c := tile.position + tile.size * 0.5

@@ -28,6 +28,8 @@ func _init(r: String = "preview", i: int = 0, px: int = 128, p: Part = null) -> 
 		_hover = true
 		_hover_t = 0.0)
 	mouse_exited.connect(func() -> void: _hover = false)
+	if r != "preview":
+		add_to_group(&"part_tiles")
 	if r == "anvil":
 		Game.forged.connect(func(_w: Array) -> void: arrive(index))
 		Game.struck.connect(func(pos: int) -> void:
@@ -75,6 +77,26 @@ var _rng := RandomNumberGenerator.new()
 
 
 ## A new part arrives here (`order`: 0 for the top part or a strike, then 1, 2).
+## Seconds until a part arriving with this `order` has landed (0 with the animation off).
+static func arrive_time(order: int) -> float:
+	Settings.load_once()
+	if Settings.speed == 0:
+		return 0.0
+	if Settings.effect == Settings.Effect.POP:
+		return order * POP_STAGGER + POP_GROW + POP_SETTLE
+	return REEL_TIME + order * REEL_STAGGER + LAND_TIME
+
+
+## A relic changed this part (TriggerShow): it jumps, with a burst in its new rarity colour.
+func bump(r: String, i: int) -> void:
+	if r != role or i != index or not is_visible_in_tree():
+		return
+	_pop_t = POP_GROW
+	var p := part()
+	if p != null:
+		Burst.spawn(self, size * 0.5, Cfg.RARITY_COLORS[p.rarity], 18, 0.6)
+
+
 func arrive(order: int) -> void:
 	Settings.load_once()
 	_roll_t = 10.0
@@ -114,18 +136,18 @@ func _pop_scale() -> float:
 func part() -> Part:
 	match role:
 		"anvil":
-			return Game.anvil[index] if Game.has_totem() else null
+			return TriggerShow.anvil_part(index) if Game.has_totem() else null
 		"bench":
-			if index < Game.bench.size() and Game.bench[index] is Part:
-				return Game.bench[index]
-			return null
+			var b: Variant = TriggerShow.bench_at(index)
+			return b if b is Part else null
 	return fixed_part
 
 
 ## The potion in this bench slot (or the one a picture shows), else null.
 func potion() -> Potion:
-	if role == "bench" and index < Game.bench.size() and Game.bench[index] is Potion:
-		return Game.bench[index]
+	if role == "bench":
+		var b: Variant = TriggerShow.bench_at(index)
+		return b if b is Potion else null
 	return fixed_potion
 
 
@@ -348,6 +370,8 @@ func _get_drag_data(_at: Vector2) -> Variant:
 		return null
 	if role not in ["anvil", "bench"]:
 		return null
+	if TriggerShow.live != null:
+		TriggerShow.live.finish()   # drag what is really there
 	var p := part()
 	var po := potion()
 	if p == null and po == null:

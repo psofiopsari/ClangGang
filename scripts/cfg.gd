@@ -253,6 +253,19 @@ const RELICS: Array[Dictionary] = [
 	# Two more designed with the user (2026-12-27), his art.
 	{"id": &"double_rainbow", "name": "Double Rainbow", "tier": Tier.LEGENDARY, "stack": false, "trigger": &"forge"},
 	{"id": &"ice_cube", "name": "Ice Cube", "tier": Tier.RARE, "stack": false, "trigger": &"passive"},
+	# Twelve designed with the user (2026-12-31), his art. All one copy; price levels inside a tier: later.
+	{"id": &"energy_drink", "name": "Energy Drink", "tier": Tier.UNCOMMON, "stack": false, "trigger": &"passive"},
+	{"id": &"gumball_machine", "name": "Gumball Machine", "tier": Tier.RARE, "stack": false, "trigger": &"passive"},
+	{"id": &"sandwich", "name": "Sandwich", "tier": Tier.UNCOMMON, "stack": false, "trigger": &"forge"},
+	{"id": &"blue_cheese", "name": "Blue Cheese", "tier": Tier.RARE, "stack": false, "trigger": &"strike"},
+	{"id": &"penguin", "name": "Penguin", "tier": Tier.UNCOMMON, "stack": false, "trigger": &"forge"},
+	{"id": &"donut", "name": "Donut", "tier": Tier.COMMON, "stack": false, "trigger": &"forge"},
+	{"id": &"gift_box", "name": "Gift Box", "tier": Tier.UNCOMMON, "stack": false, "trigger": &"passive"},
+	{"id": &"fortune_cookie", "name": "Fortune Cookie", "tier": Tier.UNCOMMON, "stack": false, "trigger": &"passive", "odds": true},
+	{"id": &"ladder", "name": "Ladder", "tier": Tier.UNCOMMON, "stack": false, "trigger": &"forge"},
+	{"id": &"stamp", "name": "Stamp", "tier": Tier.RARE, "stack": false, "trigger": &"fill"},
+	{"id": &"egg", "name": "Egg", "tier": Tier.RARE, "stack": false, "trigger": &"passive"},
+	{"id": &"alarm_clock", "name": "Alarm Clock", "tier": Tier.UNCOMMON, "stack": false, "trigger": &"passive"},
 ]
 
 # Handoff 2 new relics' numbers (placeholders).
@@ -290,6 +303,14 @@ const CASH_REGISTER_MULT := 2               # ... pays this many times as much
 const WORM_POINTS := 0.002                  # Worm: +0.2% of the recycled part's rarity, for the run
 const FISHING_ROD_STEP := 0.01              # Fishing Rod: its first chance, and what each sale without a potion adds
 const ICE_CUBE_GOLD := 20                   # Ice Cube: per blue square a forge or strike rolls
+# The twelve of 2026-12-31.
+const ENERGY_DRINK_POTIONS := 1             # Energy Drink: more potions in the shop
+const GUMBALL_RELICS := 1                   # Gumball Machine: more relics in the shop
+const FREE_STRIKE_RELIC := 1                # Penguin and Donut: free strikes
+const COOKIE_POINTS := 0.005                # Fortune Cookie: epic +0.5% per potion used, for the run
+const STAMP_CHANCE := 0.15                  # Stamp: the totem that filled a slot leaves a copy on the anvil
+const EGG_STAGES := 2                       # Egg: stages until it hatches (never offered when too few are left)
+const ALARM_STRIKES := 2                    # Alarm Clock: extra free strikes in the last Stages.LOW_FORGES forges
 # THE SCORE (win or lose): each part put in a slot, by rarity, and each unused forge.
 const SCORE_RARITY: Array[int] = [10, 20, 50, 100, 250, 1000]
 const SCORE_FORGE := 20
@@ -615,6 +636,30 @@ static func _relic_body(id: StringName) -> String:
 			return "if a part is a rainbow double, one random requirement is met."
 		&"ice_cube":
 			return "Whenever you roll a blue square, gain %d gold." % ICE_CUBE_GOLD
+		&"energy_drink":
+			return "The shop has %d more potion." % ENERGY_DRINK_POTIONS
+		&"gumball_machine":
+			return "The shop has %d more relic." % GUMBALL_RELICS
+		&"sandwich":
+			return "if top and bottom are the same shape and colour, the middle goes up a rarity."
+		&"blue_cheese":
+			return "if you roll a blue triangle, the parts next to it go up a rarity."
+		&"penguin":
+			return "if all three parts have different colours, gain a free strike."
+		&"donut":
+			return "if the middle part is a circle, gain a free strike."
+		&"gift_box":
+			return "Parts you buy in the shop go up a rarity."
+		&"fortune_cookie":
+			return "Each time you use a potion, permanently gain Epic +%s%%." % _pts(COOKIE_POINTS)
+		&"ladder":
+			return "if rarity climbs from bottom to top, all three parts go up a rarity."
+		&"stamp":
+			return "%d%% chance to keep a copy of the totem on the anvil." % roundi(STAMP_CHANCE * 100)
+		&"egg":
+			return "Hatches into a random legendary relic after %d stages." % EGG_STAGES
+		&"alarm_clock":
+			return "In the last %d forges of a stage, new totems have %d extra free strikes." % [Stages.LOW_FORGES, ALARM_STRIKES]
 	return ""
 
 

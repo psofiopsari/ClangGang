@@ -19,9 +19,14 @@ func _init(relic_id: StringName, px := 56) -> void:
 
 
 func _ready() -> void:
-	Game.relic_fired.connect(func(fired: StringName, _w: String, _t: String) -> void:
+	var from: Signal = TriggerShow.live.played if TriggerShow.live != null else Game.relic_fired
+	from.connect(func(fired: StringName, _w: String, _t: String) -> void:
 		if fired == id and not shop_preview:
 			_flash = 0.6)
+
+
+func flash() -> void:
+	_flash = 0.6
 
 
 func _get_tooltip(_at: Vector2) -> String:
@@ -51,6 +56,17 @@ func _process(delta: float) -> void:
 static var _art := {}
 
 
+## (Loaded up front: loading while drawing shows a white square.)
+const EGG_CRACKED := preload("res://art/relics/egg_cracked.png")
+
+
+## The Egg cracks before its last stage (shop previews never do).
+static func _art_now(relic_id: StringName, preview: bool) -> Texture2D:
+	if relic_id == &"egg" and not preview and Game.has_relic(&"egg") and Game.egg_left <= 1:
+		return EGG_CRACKED
+	return art(relic_id)
+
+
 ## A relic's art: art/relics/<name>.png, its name in lower case with underscores
 ## ("coupon", "tip_jar"). Null when there is none (the code badge draws instead).
 static func art(relic_id: StringName) -> Texture2D:
@@ -70,7 +86,7 @@ func _draw() -> void:
 	if rel.has("crayon"):
 		col = Cfg.PART_COLORS[int(rel.crayon)]   # the four crayons: one icon, recoloured
 	var font := get_theme_default_font()
-	var tex := art(id)
+	var tex := _art_now(id, shop_preview)
 	if tex != null:
 		# The user's relic art (32 px) at a whole-number scale: 2x when there is room.
 		var k := maxi(1, int(size.x / tex.get_width()))
@@ -98,6 +114,8 @@ func _draw() -> void:
 			_badge("%d%%" % roundi(Game.rod_chance() * 100.0), false, Cfg.GOOD)
 		if id == &"cash_register" and Game.has_relic(id):
 			_badge(str(Game.register_left()), false, Cfg.GOOD)
+		if id == &"egg" and Game.has_relic(id):
+			_badge(str(Game.egg_left), false, Cfg.GOOD)
 		if _is_active():
 			if Game.wild_card_used:
 				# Used this stage: a dark cover until the next stage.
