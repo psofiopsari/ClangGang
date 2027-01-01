@@ -19,10 +19,19 @@ func _init(relic_id: StringName, px := 56) -> void:
 
 
 func _ready() -> void:
-	var from: Signal = TriggerShow.live.played if TriggerShow.live != null else Game.relic_fired
-	from.connect(func(fired: StringName, _w: String, _t: String) -> void:
-		if fired == id and not shop_preview:
-			_flash = 0.6)
+	if TriggerShow.live != null:
+		# It shakes as it shoots; with the animation off, or when skipped, as it acts.
+		TriggerShow.live.aimed.connect(func(fired: StringName, _w: String, _h: float) -> void: _did(fired))
+		TriggerShow.live.played.connect(func(fired: StringName, _w: String, _t: String) -> void:
+			if _flash <= 0.0:
+				_did(fired))
+	else:
+		Game.relic_fired.connect(func(fired: StringName, _w: String, _t: String) -> void: _did(fired))
+
+
+func _did(fired: StringName) -> void:
+	if fired == id and not shop_preview:
+		_flash = 0.6
 
 
 func flash() -> void:

@@ -48,6 +48,7 @@ var _debug: DebugPanel
 var _shelf_slots: Array[ShelfSlot] = []
 var _shelf_box: Control
 var _flash: ColorRect
+var _odds_panel: OddsPanel
 var _show: TriggerShow     # relics act one after another
 var _quake := 0.0
 var _quake_power := 0.0
@@ -127,6 +128,7 @@ func _ready() -> void:
 	Game.denied.connect(_on_denied)
 	Game.relic_gained.connect(func(_id: StringName) -> void: _rebuild_relics())
 	Game.changed.connect(_on_changed)
+	_show.aimed.connect(_on_relic_aimed)
 	_show.played.connect(_on_relic_fired)
 	Game.hatched.connect(_on_hatched)
 	Game.forged.connect(func(_w: Array) -> void:
@@ -134,9 +136,9 @@ func _ready() -> void:
 			_celebrate(i, i * PartTile.POP_STAGGER))
 	Game.struck.connect(func(pos: int) -> void: _celebrate(pos, 0.0))
 	Game.potion_used.connect(_on_potion_used)
-	Game.forged.connect(func(_w: Array) -> void: _truth_check())
+	Game.forged.connect(func(_w: Array) -> void: _truth_check(2))
 	Game.forged.connect(func(_w: Array) -> void: _totem_tip())
-	Game.struck.connect(func(_p: int) -> void: _truth_check())
+	Game.struck.connect(func(_p: int) -> void: _truth_check(0))
 	_rebuild_relics()
 	_on_changed()
 	# A run that goes on: whatever screen it was on when you left.
@@ -396,7 +398,8 @@ func _build_right() -> void:
 	# Everything lines up on the chance table, which is centred in the panel (user, 2026-12-15).
 	var x := RIGHT.position.x + roundf((RIGHT.size.x - OddsPanel.TABLE_W) * 0.5)
 	_place(Ui.heading("Chances"), Vector2(x, RIGHT.position.y + 18))
-	_place(OddsPanel.new(), Vector2(x, RIGHT.position.y + 72))
+	_odds_panel = OddsPanel.new()
+	_place(_odds_panel, Vector2(x, RIGHT.position.y + 72))
 	_place(Ui.heading("Relics"), Vector2(x, RIGHT.position.y + 358))
 	_relic_row = HFlowContainer.new()
 	_relic_row.add_theme_constant_override("h_separation", RELIC_GAP)
@@ -575,6 +578,69 @@ func _on_potion_used(_id: StringName, where: String, text: String) -> void:
 	Burst.spawn(_fx, at, Color("c98bff"), 18, 0.6)
 
 
+## A relic is about to act: its laser shoots out of it at everything it changes.
+func _on_relic_aimed(id: StringName, where: String, hit_in: float) -> void:
+	var from := _relic_pos(id)
+	if from == Vector2.INF:
+		return
+	var at := _aims(id, where)
+	for to in at:
+		RelicLaser.shoot(_fx, from, to, RelicLaser.colour(id), hit_in, maxf(1.0, Settings.rate()))
+	if not at.is_empty():
+		Sfx.relic_laser()
+
+
+## The middle of a relic in the list. One scrolled out of sight shoots from the edge of the list.
+func _relic_pos(id: StringName) -> Vector2:
+	for c in _relic_row.get_children():
+		if c is RelicIcon and (c as RelicIcon).id == id:
+			var at: Vector2 = c.get_global_transform() * (c.size * 0.5)
+			at.y = clampf(at.y, _relic_scroll.global_position.y, _relic_scroll.global_position.y + _relic_scroll.size.y)
+			return at
+	return Vector2.INF
+
+
+# What a relic without a place of its own changes: lines of the chance table [column, row], the
+# relics it sets off (their trigger), or the gold.
+const AIM_ODDS := {
+	&"hourglass": [[0, 3]], &"fortune_cookie": [[0, 3]], &"wishbone": [[0, 4]], &"snowball": [[0, 5]],
+	&"lantern": [[0, 5]], &"toaster": [[0, 4], [0, 5]], &"wishing_well": [[1, 4]],
+}
+const AIM_RELICS := {&"metronome": &"forge", &"dirty_sock": &"fill", &"jackpot": &"stage", &"four_leaf_clover": &""}
+const AIM_GOLD: Array[StringName] = [&"coin_magnet", &"hoarders_bench", &"growing_anvil", &"price_tag"]
+
+
+## Every spot a relic's laser hits.
+func _aims(id: StringName, where: String) -> Array[Vector2]:
+	var out: Array[Vector2] = []
+	if where.contains(","):
+		for i in where.get_slice(":", 1).split(","):
+			out.append(_where_pos("anvil:" + i))
+	elif where == "gold" or (where == "" and AIM_GOLD.has(id)):
+		out.append(_gold_pos() + Vector2(0, _gold.size.y * 0.5))
+	elif where == "forges":
+		out.append(_stage_forges.global_position + _stage_forges.size * 0.5)
+	elif where != "":
+		out.append(_where_pos(where))
+	elif AIM_ODDS.has(id):
+		for l: Array in AIM_ODDS[id]:
+			out.append(_odds_pos(l[0], l[1]))
+	elif id == &"worm":
+		out.append(_odds_pos(0, Game.worm_last))
+	elif id == &"birthday_cake":
+		out.append(_forge_btn.global_position + _forge_btn.size * 0.5)
+	elif AIM_RELICS.has(id):
+		for r in _relic_ids():
+			if r != id and AIM_RELICS[id] in [&"", Cfg.relic(r).get("trigger", &"")]:
+				out.append(_relic_pos(r))
+	return out.filter(func(v: Vector2) -> bool: return v != Vector2.INF)
+
+
+## The number on a line of the chance table.
+func _odds_pos(col: int, row: int) -> Vector2:
+	return _odds_panel.global_position + Vector2(OddsPanel.COL_X[col] + OddsPanel.COL_WIDTH[col] - 44.0, OddsPanel.TOP + (row + 0.5) * OddsPanel.ROW)
+
+
 ## A relic did something: its number or marker pops where it acted.
 func _on_relic_fired(id: StringName, where: String, text: String) -> void:
 	if id != &"wild_card":
@@ -591,6 +657,8 @@ func _on_relic_fired(id: StringName, where: String, text: String) -> void:
 		_float_rarity(int(where.get_slice(":", 1)))
 		return
 	var at := _where_pos(where)
+	if where == "" and AIM_ODDS.has(id):
+		at = _odds_pos(AIM_ODDS[id][0][0], AIM_ODDS[id][0][1])   # "+0.5%" by the chance it raised
 	if at == Vector2.INF:
 		return
 	var big := id in [&"pocket_furnace", &"cash_register"]
@@ -644,7 +712,12 @@ func _where_pos(where: String) -> Vector2:
 
 
 ## Triangle Truth: a red triangle arriving on the anvil says it counts as every shape.
-func _truth_check() -> void:
+func _truth_check(order: int) -> void:
+	var w := Game.anvil.duplicate()
+	if Settings.rate() > 0.0:   # once the parts have landed, like every relic
+		await get_tree().create_timer(PartTile.arrive_time(order) / maxf(1.0, Settings.rate())).timeout
+		if Game.anvil != w:
+			return
 	for i in Game.anvil.size():
 		var p: Part = _anvil_tiles[i].part()
 		if p == null or not p.is_true_triangle():

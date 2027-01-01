@@ -96,6 +96,7 @@ func win() -> void: play(&"win")
 func bench_move() -> void: play(&"bench_move", randf_range(0.92, 1.1))
 func bin_recycle() -> void: play(&"bin_recycle", randf_range(0.95, 1.06))
 func relic_flash() -> void: play(&"relic_flash", randf_range(0.93, 1.1), 0.06)
+func relic_laser() -> void: play(&"relic_laser", randf_range(0.94, 1.08), 0.05)
 func relic_active_ready() -> void: play(&"relic_active_ready")
 func relic_active_use() -> void: play(&"relic_active_use")
 func potion_use() -> void: play(&"relic_active_use", randf_range(0.95, 1.05))
@@ -280,6 +281,10 @@ func _build() -> void:
 	# A relic acted: a tiny bright plink (quiet, it repeats).
 	_add(&"relic_flash", -17.0, 0.22, func(t: float) -> float:
 		return _bell(2349.0, t, 0.0) * 0.6 + _bell(3136.0, t, 0.03) * 0.3)
+	# A relic shoots: a quick, soft falling zap.
+	_add(&"relic_laser", -20.0, 0.12, func(t: float) -> float:
+		var ph := TAU * (420.0 * t + 1500.0 / 32.0 * (1.0 - exp(-32.0 * t)))
+		return (sin(ph) + 0.35 * sin(ph * 2.0)) * exp(-26.0 * t) * minf(1.0, t * 400.0))
 	# An active relic is ready: two soft rising notes.
 	_add(&"relic_active_ready", -12.0, 0.5, func(t: float) -> float:
 		return _bell(880.0, t, 0.0) * 0.7 + _bell(1319.0, t, 0.12) * 0.7)

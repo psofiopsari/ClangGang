@@ -162,6 +162,7 @@ func _run() -> void:
 	_relics_eleven()
 	_end_of_run()
 	_twelve()
+	_after_roll()
 	_profiles()
 	_empty_hall()
 	_lost_and_found()
@@ -2010,6 +2011,8 @@ func _twelve() -> void:
 		var seen: Array = []
 		var note := func(id: StringName, _w: String, _t: String) -> void:
 			seen.append("%s %s %d" % [id, show.anvil_part(2).title(), show.anvil_part(1).rarity])
+		show.live.finish()   # nothing left over from the checks above
+		show.live._flying.clear()
 		show.live.played.connect(note)
 		G.new_run(12)
 		G.gain_relic(&"mirror_anvil")
@@ -2031,3 +2034,95 @@ func _twelve() -> void:
 		show.live.played.disconnect(note)
 		Settings.speed = speed
 	G.odds_in_background = false
+
+
+## Relics that change a roll act after it has landed (user, 2027-01-01), with the same final chances.
+func _after_roll() -> void:
+	var S := Cfg.Shape
+	var C := Cfg.Col
+	G.new_run(12)
+	G.set_shelf([{"conds": [{"t": "shape_at", "pos": 0, "shape": S.STAR}]}])
+	var base: Array = Roller.default_mods().rarity
+	# Top Hat, Belt, Old Boot: the better of two rolls; with Bullseye, in either order.
+	for c: Array in [[[&"top_hat"], 0], [[&"old_boot"], 2], [[&"belt", &"bullseye"], 1], [[&"bullseye", &"belt"], 1]]:
+		G.relics.assign(c[0])
+		var want: Array = Chances.best_of_two(Chances.floored(base, Cfg.BULLSEYE_FLOOR) if c[0].size() > 1 else base)
+		var seen := [0, 0, 0, 0, 0, 0]
+		var m: Dictionary = G.mods()
+		m.mid_floor = -1
+		m.twice = []
+		G._forced = false
+		G.set_block_signals(true)
+		for k in 6000:
+			G.anvil = Roller.roll_totem(G.rng_forge, m, 1)
+			for id: StringName in c[0]:
+				G._trigger(id, {})
+			seen[(G.anvil[c[1]] as Part).rarity] += 1
+		G.set_block_signals(false)
+		var off := 0.0
+		for t in 6:
+			off = maxf(off, absf(seen[t] / 6000.0 - float(want[t])))
+		_check("%s: after the roll, same chances (off by %.3f)" % [" + ".join(PackedStringArray(c[0])), off], off < 0.025)
+	# What the parts looked like when they landed, and what each relic said.
+	var at_land: Array = []
+	var fired: Array = []
+	var land := func() -> void:
+		at_land.assign(G.anvil.map(func(p: Part) -> Part: return p.copy()))
+		fired.clear()
+	var fire := func(id: StringName, where: String, _t: String) -> void: fired.append([id, where])
+	G.landed.connect(land)
+	G.relic_fired.connect(fire)
+	G.relics.assign([&"top_hat"])
+	var ok := true
+	var lifts := 0
+	for k in 60:
+		if _shop_due():
+			G.close_shop()
+		_forge()
+		var up: bool = (G.anvil[0] as Part).rarity > (at_land[0] as Part).rarity
+		lifts += int(up)
+		ok = ok and up == (fired == [[&"top_hat", "anvil:0"]]) and (G.anvil[0] as Part).twice
+	_check("top hat: lands as rolled, acts only when it helps (%d in 60)" % lifts, ok and lifts > 5 and lifts < 45)
+	G.stage_start_forges = G.forges
+	G.relics.assign([&"double_down", &"birthday_cake"])
+	G.yolk_used = false
+	G.cake_ready = true
+	if _shop_due():
+		G.close_shop()
+	_forge()
+	var marks: Array = fired.map(func(f: Array) -> StringName: return f[0])
+	_check("twin yolk and birthday cake: the doubles come after the landing", marks == [&"double_down", &"birthday_cake"] and G.anvil.filter(func(p: Part) -> bool: return p.yolk).size() == 2 and at_land.all(func(p: Part) -> bool: return not p.yolk))
+	G.relics.assign([&"anchor", &"band_aid"])
+	G.anvil = [Part.make(S.CIRCLE, C.RED, 4), Part.make(S.SQUARE, C.BLUE, 0), Part.make(S.TRIANGLE, C.GREEN, 0)]
+	G.gold = 1000
+	G.strike(0)
+	_check("anchor: the part lands lower, then goes back up; Band-Aid sees no drop", (at_land[0] as Part).rarity < 4 and (G.anvil[0] as Part).rarity == 4 and fired == [[&"anchor", "anvil:0"]])
+	G.landed.disconnect(land)
+	G.relic_fired.disconnect(fire)
+	# The laser: every relic that acts shoots first, and the change shows when it hits.
+	var show = load("res://scripts/ui/trigger_show.gd").live
+	if show != null:
+		Settings.load_once()
+		var speed := Settings.speed
+		Settings.speed = 1
+		var log: Array = []
+		var aim := func(id: StringName, _w: String, _h: float) -> void: log.append("aim %s %d" % [id, show.anvil_part(1).rarity])
+		var hit := func(id: StringName, _w: String, _t: String) -> void: log.append("hit %s %d" % [id, show.anvil_part(1).rarity])
+		show.finish()   # nothing left over from the checks above
+		show._flying.clear()
+		show.aimed.connect(aim)
+		show.played.connect(hit)
+		G.relics.assign([&"sandwich"])
+		_forge([Part.make(S.STAR, C.RED, 0), Part.make(S.CIRCLE, C.BLUE, 1), Part.make(S.STAR, C.RED, 0)])
+		for t in 200:
+			show._process(0.02)
+		_check("the laser: it shoots, then the part changes", log == ["aim sandwich 1", "hit sandwich 2"])
+		log.clear()
+		G.relic_fired.emit(&"paycheck", "gold", "+20")
+		var shot := log.duplicate()
+		for t in 20:
+			show._process(0.02)
+		_check("outside a roll too", shot == ["aim paycheck 2"] and log.size() == 2)
+		show.aimed.disconnect(aim)
+		show.played.disconnect(hit)
+		Settings.speed = speed

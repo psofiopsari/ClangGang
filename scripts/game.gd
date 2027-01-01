@@ -80,6 +80,7 @@ var rolling := false           # between roll_began and forged / struck: the vie
 var _rolled_at := -1           # the part this strike rolled (Blue Cheese)
 var _stamp_live := false       # a totem is filling a slot: Stamp may keep a copy ...
 var _stamped := false          # ... and does
+var worm_last := 0             # Worm: the rarity it was last fed (the screen points at it)
 var cake_ready := false        # Birthday Cake: the next forge gets a double
 var _recycled: Part = null     # the part in the bin, while its On recycle relics run
 var _dropped := false          # this strike lowered the part's rarity (Band-Aid)
@@ -614,11 +615,13 @@ func forge(forced: Array = []) -> bool:
 	toaster_n = 0   # Toaster: a new totem, a cold forge
 	totem_strikes = 0
 	_begin_roll()
+	_forced = not forced.is_empty()
 	if forced.is_empty():
-		# Bullseye and Matchbox act after the parts land (_trigger), in the order you got them.
+		# Bullseye, Matchbox, Top Hat, Belt and Old Boot act after the parts land (_trigger), in the order you got them.
 		var m := mods()
 		m.mid_floor = -1
 		m.mirror = 0.0
+		m.twice = []
 		anvil = Roller.roll_totem(rng_forge, m, forges)
 	else:
 		anvil = forced
@@ -639,14 +642,6 @@ func forge(forced: Array = []) -> bool:
 		relic_fired.emit(&"alarm_clock", "charges", "+%d" % Cfg.ALARM_STRIKES)
 	strikes_given = charges
 	charge_ready.emit()
-	# Twin Yolk: the first forge of each stage gets a double on one random part.
-	if has_relic(&"double_down") and not yolk_used and forced.is_empty():
-		yolk_used = true
-		_make_double(&"double_down")
-	# Birthday Cake: the forge after a fill gets one too (another part, if both are due).
-	if cake_ready and forced.is_empty():
-		cake_ready = false
-		_make_double(&"birthday_cake")
 	if forced.is_empty():
 		for p: Part in anvil:
 			_roll_lost(p)
@@ -661,9 +656,28 @@ func forge(forced: Array = []) -> bool:
 	# On-forge relics: the parts landed as rolled, now each relic acts on the totem the one before
 	# it left, in the order you got them (user, 2026-12-31). Metronome: every Nth forge of the run,
 	# they trigger again.
+	# Twin Yolk: the first forge of each stage gets a double on one random part. Birthday Cake: the
+	# forge after a fill gets one too (another part, if both are due). They take their turn as well.
+	var due: Array[StringName] = []
+	if has_relic(&"double_down") and not yolk_used and forced.is_empty():
+		yolk_used = true
+		due.append(&"double_down")
+	if cake_ready and forced.is_empty():
+		cake_ready = false
+		if has_relic(&"birthday_cake"):
+			due.append(&"birthday_cake")
+		else:
+			_make_double(&"birthday_cake")
 	var chain := {}
-	for id in owned_with(&"forge"):
-		_trigger(id, chain)
+	var turn := {}
+	for id in relics.duplicate():
+		if turn.has(id):
+			continue
+		turn[id] = true
+		if due.has(id):
+			_make_double(id)
+		if Cfg.relic(id).get("trigger", &"") == &"forge":
+			_trigger(id, chain)
 	if has_relic(&"metronome") and forges % Cfg.METRONOME_EVERY == 0:
 		relic_fired.emit(&"metronome", "", "Again")
 		var again := {}
@@ -692,6 +706,9 @@ func forge(forced: Array = []) -> bool:
 	return true
 
 
+var _forced := false   # this forge's parts were given (tests, the tutorial), not rolled
+
+
 func _begin_roll() -> void:
 	roll_began.emit()
 	rolling = true
@@ -701,17 +718,38 @@ func _begin_roll() -> void:
 func _make_double(id: StringName) -> void:
 	var singles: Array = []
 	for i in anvil.size():
-		if anvil[i] != null and not (anvil[i] as Part).is_double():
+		if anvil[i] != null and not (anvil[i] as Part).is_double() and (anvil[i] as Part).lost == 0:
 			singles.append(i)
 	if singles.is_empty():
 		return
 	var i: int = singles[rng_relic.randi_range(0, singles.size() - 1)]
 	var q: Part = anvil[i]
 	var m := mods()
+	var squares := q.both_count(Cfg.Shape.SQUARE, Cfg.Col.BLUE)
 	q.shape2 = Chances.pick(rng_relic, m.shape)
 	q.color2 = Chances.pick(rng_relic, m.color)
 	q.yolk = true
 	relic_fired.emit(id, "anvil:%d" % i, "Double")
+	_ice_cube(i, squares)   # the new half can be a blue square too
+
+
+## Top Hat, Belt, Old Boot: the part at `i` rolls its rarity a second time and keeps the better
+## (once per part, and never on a fixed roll). With Bullseye before it, the second roll has its floor.
+func _second_roll(id: StringName, i: int) -> void:
+	if _forced or not has_totem() or anvil[i] == null or (anvil[i] as Part).twice:
+		return
+	var p: Part = anvil[i]
+	p.twice = true
+	var odds: Array = mods().rarity
+	if p.floored:
+		odds = Chances.floored(odds, Cfg.BULLSEYE_FLOOR)
+	var again := Chances.pick(rng_relic, odds)
+	if again <= p.rarity:
+		return
+	p.rarity = again
+	relic_fired.emit(id, "anvil:%d" % i, "Up")
+	if again == Cfg.Rarity.MYTHIC:
+		_snowball_reset()
 
 
 ## Ink Bottle: every colour of every part counts as one same colour (red, blue, green or
@@ -867,14 +905,16 @@ func strike(pos: int) -> bool:
 	m.mirror = 0.0
 	m.mid_floor = -1
 	var p: Part = demo_strikes.pop_front() if demo else Roller.roll_part(rng_forge, m)
+	var held := -1
 	if has_relic(&"mould") and old != null and old.lost == 0:
 		p.shape = old.shape
 		if p.is_double() and old.is_double():
 			p.shape2 = old.shape2
 	if (has_relic(&"whetstone") or has_relic(&"anchor")) and old != null:
-		if has_relic(&"anchor") and old.rarity > p.rarity:
-			relic_fired.emit(&"anchor", "anvil:%d" % pos, Cfg.RARITY_NAMES[old.rarity].capitalize())
-		p.rarity = maxi(p.rarity, old.rarity)
+		if has_relic(&"anchor"):
+			held = old.rarity   # it acts once the part has landed
+		else:
+			p.rarity = maxi(p.rarity, old.rarity)
 	if has_relic(&"dye_lock") and old != null and old.lost == 0:
 		p.color = old.color
 		if p.is_double() and old.is_double():
@@ -882,8 +922,12 @@ func strike(pos: int) -> bool:
 	_roll_lost(p)
 	anvil[pos] = p
 	anvil_struck = true
-	_goal_part(p)
 	landed.emit()
+	# Anchor: the part landed as it rolled, now it goes back up to what it was.
+	if held > p.rarity:
+		p.rarity = held
+		relic_fired.emit(&"anchor", "anvil:%d" % pos, Cfg.RARITY_NAMES[held].capitalize())
+	_goal_part(p)
 	# Colour Bleed: each other part may take the new part's colour (rainbow spreads too).
 	if has_relic(&"colour_bleed"):
 		for n in 3:
@@ -960,6 +1004,7 @@ func _trigger(id: StringName, chain: Dictionary) -> void:
 				var mid: Part = anvil[1]
 				if mid.rarity < Cfg.BULLSEYE_FLOOR:
 					var with := mods()
+					with.twice = [1] if mid.twice else []   # Belt: only if it already had its turn
 					var without := with.duplicate()
 					without.mid_floor = -1
 					var a: Array = Roller.mods_for(with, 1).rarity
@@ -969,7 +1014,15 @@ func _trigger(id: StringName, chain: Dictionary) -> void:
 						up.append(maxf(0.0, float(a[t]) - float(b[t])) if t >= Cfg.BULLSEYE_FLOOR else 0.0)
 					mid.rarity = Roller.roll_weighted(rng_relic, up)
 					relic_fired.emit(id, "anvil:1", Cfg.RARITY_NAMES[mid.rarity].capitalize())
+					if mid.rarity == Cfg.Rarity.MYTHIC:
+						_snowball_reset()
 				mid.floored = true
+		&"top_hat":
+			_second_roll(id, 0)
+		&"belt":
+			_second_roll(id, 1)
+		&"old_boot":
+			_second_roll(id, 2)
 		&"sandwich":
 			if has_totem() and anvil[0] != null and anvil[2] != null and _same_kind(anvil[0], anvil[2]):
 				_rarity_up(id, [1])
@@ -1101,6 +1154,7 @@ func _trigger(id: StringName, chain: Dictionary) -> void:
 		&"worm":
 			if _recycled != null:
 				worm_pts[_recycled.rarity] += Cfg.WORM_POINTS
+				worm_last = _recycled.rarity
 				relic_fired.emit(id, "", "")
 				_queue_odds()
 		&"fishing_rod":
@@ -1255,10 +1309,10 @@ static func _shapes(p: Part) -> Array:
 
 ## Ice Cube: the part just rolled at `i` pays for each blue square on it (what counts as blue
 ## or a square counts here too, like its tags).
-func _ice_cube(i: int) -> void:
+func _ice_cube(i: int, paid_for := 0) -> void:
 	if not has_relic(&"ice_cube") or anvil[i] == null:
 		return
-	var g := Cfg.ICE_CUBE_GOLD * (anvil[i] as Part).both_count(Cfg.Shape.SQUARE, Cfg.Col.BLUE)
+	var g := Cfg.ICE_CUBE_GOLD * ((anvil[i] as Part).both_count(Cfg.Shape.SQUARE, Cfg.Col.BLUE) - paid_for)
 	if g > 0:
 		gold += g
 		relic_fired.emit(&"ice_cube", "gold", "+%d" % g)

@@ -54,7 +54,7 @@ func _init() -> void:
 
 
 func _process(delta: float) -> void:
-	if not _showing and not _queue.is_empty() and not Game.shop_is_open:
+	if not _showing and not _queue.is_empty() and not Game.shop_is_open and not TriggerShow.busy():
 		_show(_queue.pop_front())
 	_flash_t = maxf(0.0, _flash_t - delta)
 	_flash.color.a = _flash_t * 1.4
