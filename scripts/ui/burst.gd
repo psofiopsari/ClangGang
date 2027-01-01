@@ -6,15 +6,17 @@ extends Control
 var _parts: Array = []   # [pos, vel, size, color, life]
 var _ring_col := Color.WHITE
 var _ring_max := 120.0
+var _ring := true      # false: only the sparks
 var _t := 0.0
 const LIFE := 1.1
 
 
-static func spawn(parent: Node, center: Vector2, col: Color, count: int, power: float) -> void:
+static func spawn(parent: Node, center: Vector2, col: Color, count: int, power: float, ring := true) -> void:
 	var b := Burst.new()
 	b.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	b.position = center
 	b._ring_col = col
+	b._ring = ring
 	b._ring_max = 60.0 + 60.0 * power
 	for i in count:
 		var a := randf() * TAU
@@ -37,7 +39,7 @@ func _process(delta: float) -> void:
 
 func _draw() -> void:
 	var k := _t / 0.35
-	if k < 1.0:
+	if k < 1.0 and _ring:
 		var r := _ring_max * (1.0 - pow(1.0 - k, 3.0))
 		draw_arc(Vector2.ZERO, r, 0, TAU, 48, Color(_ring_col, 0.8 * (1.0 - k)), 6.0 * (1.0 - k) + 1.0)
 	for p in _parts:

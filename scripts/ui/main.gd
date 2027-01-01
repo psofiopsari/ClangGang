@@ -22,6 +22,7 @@ var _hint: Label
 var _toast: Label
 var _odds_line: OddsLine   # shares its spot with the toast: hidden while one shows
 var _help: HelpOverlay
+var _stage_ov: StageOverlay
 var _toast_t := 0.0
 var _stage_title: Label
 var _filled: Label
@@ -103,16 +104,16 @@ func _ready() -> void:
 	_hall = HallScreen.new()
 	_lost = FoundScreen.new()
 	_help = HelpOverlay.new()
-	var stage_ov := StageOverlay.new()
+	_stage_ov = StageOverlay.new()
 	var win_ov := WinOverlay.new()
-	add_child(stage_ov)
+	add_child(_stage_ov)
 	add_child(win_ov)
 	add_child(_fluke)
 	add_child(_hall)
 	add_child(_lost)
 	add_child(_help)
 	# Overlays sit above the hammer (z 5, so its wind-up reaches over the right panel).
-	for ov: Control in [shop, _colour_lock, stage_ov, win_ov, _fluke, _hall, _lost, _help]:
+	for ov: Control in [shop, _colour_lock, _stage_ov, win_ov, _fluke, _hall, _lost, _help]:
 		ov.z_index = 10
 	_apply_cosmetics()
 	Game.album_found.connect(func(_c: Array) -> void: _apply_cosmetics())
@@ -143,7 +144,7 @@ func _ready() -> void:
 	_on_changed()
 	# A run that goes on: whatever screen it was on when you left.
 	if Game.stage_done:
-		stage_ov.show_card(Game.stage, int(Game.stage_log[-1].bonus))
+		_stage_ov.show_card(Game.stage, int(Game.stage_log[-1].bonus))
 	if Game.shop_is_open:
 		shop.reopen()
 	if Game.colour_lock < 0 and Game.has_relic(&"colour_lock"):
@@ -929,7 +930,7 @@ func _unhandled_input(e: InputEvent) -> void:
 				get_viewport().set_input_as_handled()
 			KEY_ENTER, KEY_KP_ENTER:
 				if Game.stage_done:
-					Game.next_stage()
+					_stage_ov.go()
 					get_viewport().set_input_as_handled()
 			KEY_B:
 				_next_background()

@@ -1,93 +1,165 @@
 class_name StageOverlay
 extends Control
-## Every slot of a stage filled: a card with the forges used against the target, the
-## bonus, and what comes next.
-## Continue (or Enter) deals the next stage.
+## The win screen of a stage (user, 2027-01-01, like Balatro's): STAGE N CLEARED pops in, the forges
+## you didn't use tick down one by one while the gold climbs, the gold lands big, then NEXT.
+## No help text. A click or Enter during the count jumps to its end; then NEXT (or Enter) goes on.
 
-var _title: Label
-var _reward: Label
-var _next: Label
-var _card: Panel
+const BOX := Rect2(660, 290, 600, 500)
+const MID := 960.0
+const TITLE_Y := 378.0      # text baselines
+const CLEARED_Y := 434.0
+const FORGES_Y := 522.0
+const GOLD_Y := 608.0
+const BUTTON_AT := Vector2(840, 656)
+const TITLE_PX := 64        # Monogram: whole steps of 16
+const FORGES_PX := 48
+const GOLD_PX := 80
+# When each thing comes, in seconds.
+const AT_TITLE := 0.2
+const AT_CLEARED := 0.38
+const AT_FORGES := 0.8
+const AT_COUNT := 1.15
+const TICK := 0.06          # one forge; faster when many are left ...
+const COUNT_MAX := 1.2      # ... so the whole count never takes longer than this
+const LAND := 0.15          # after the last tick, the gold lands
+const AT_BUTTON := 0.35     # after the landing
+
+var button: NextButton
+var left := 0
+var gold := 0
+var _stage := 1
 var _t := 0.0
+var _ticked := 0
+var _heard := 0             # how many of the sounds and sparks have played
 
 
 func _init() -> void:
 	size = Main.SCREEN
 	visible = false
-	var dim := ColorRect.new()
-	dim.color = Color(0, 0, 0, 0.7)
-	dim.size = size
-	add_child(dim)
-	_card = Panel.new()
-	_card.size = Vector2(620, 430)
-	_card.position = (size - _card.size) * 0.5
-	_card.pivot_offset = _card.size * 0.5
-	var st := Ui.frame_style(30)
-	_card.add_theme_stylebox_override("panel", st)
-	add_child(_card)
-	var v := VBoxContainer.new()
-	v.alignment = BoxContainer.ALIGNMENT_CENTER
-	v.add_theme_constant_override("separation", 14)
-	v.position = Vector2(36, 0)
-	v.size = _card.size - Vector2(72, 0)
-	_card.add_child(v)
-	_title = _centred(Main.label("", 50, Cfg.GOLD))
-	v.add_child(_title)
-	_reward = _centred(Main.label("", 30, Cfg.TEXT))
-	v.add_child(_reward)
-	_next = _centred(Main.label("", 19, Cfg.MUTED))
-	_next.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_next.custom_minimum_size = Vector2(548, 0)
-	v.add_child(_next)
-	var b := Button.new()
-	b.text = "Continue   (Enter)"
-	b.focus_mode = Control.FOCUS_NONE
-	b.custom_minimum_size = Vector2(320, 76)
-	b.add_theme_font_size_override("font_size", Ui.fs(28))
-	b.add_theme_color_override("font_color", Color("241504"))
-	b.add_theme_color_override("font_hover_color", Color("241504"))
-	b.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	Ui.chunky_button(b, Cfg.GOLD, Color("8a6414"), 12)
-	b.pressed.connect(func() -> void: Game.next_stage())
-	v.add_child(b)
+	button = NextButton.new()
+	button.position = BUTTON_AT
+	button.pressed.connect(go)
+	add_child(button)
+	gui_input.connect(func(e: InputEvent) -> void:
+		if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT and not done():
+			go())
 	Game.stage_cleared.connect(show_card)
 	Game.changed.connect(func() -> void:
 		if not Game.stage_done:
 			visible = false)
 
 
-func _centred(l: Label) -> Label:
-	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	return l
-
-
 func show_card(stage: int, bonus: int) -> void:
-	_title.text = "Stage %d cleared!" % stage
-	var used := Game.stage_forges()
-	var left := maxi(0, Game.forge_limit() - used)
-	if bonus > 0:
-		_reward.text = "%d forges of %d\n%d left: +%d gold" % [used, Game.forge_limit(), left, bonus]
-	else:
-		_reward.text = "%d forges of %d\nNone left over" % [used, Game.forge_limit()]
-	_reward.add_theme_color_override("font_color", Cfg.GOLD if bonus > 0 else Cfg.TEXT)
-	var nxt := stage + 1
-	var lines: Array[String] = ["Next: stage %d of %d, %d forges. Harder slots; gold, relics and the bench stay." % [nxt, Stages.COUNT, Stages.limit(nxt) + Game.carry]]
-	var pc := Stages.pristine_count(nxt)
-	if nxt == Stages.pristine_first():
-		lines.append("New: a PRISTINE slot. The totem must have no bench or shop parts. Strikes are fine.")
-	elif pc > Stages.pristine_count(stage):
-		lines.append("%d slots are Pristine now." % pc)
-	_next.text = "\n".join(lines)
-	visible = true
+	_stage = stage
+	gold = bonus
+	left = roundi(float(bonus) / Stages.LEFTOVER_BONUS)
 	_t = 0.0
-	Burst.spawn(self, size * 0.5 + Vector2(0, -110), Cfg.GOLD, 50, 1.2)
+	_ticked = 0
+	_heard = 0
+	button.visible = false
+	visible = true
+	queue_redraw()
+
+
+func _tick() -> float:
+	return minf(TICK, COUNT_MAX / maxi(1, left))
+
+
+func _land_at() -> float:
+	return AT_COUNT + left * _tick() + LAND
+
+
+func done() -> bool:
+	return _t >= _land_at() + AT_BUTTON
+
+
+## Enter, NEXT or a click: the end of the count first, then the next stage.
+func go() -> void:
+	if not visible:
+		return
+	if done():
+		Game.next_stage()
+	else:
+		_t = _land_at() + AT_BUTTON
+		_ticked = left
+		_step()
 
 
 func _process(delta: float) -> void:
-	if not visible:
+	if not visible or button.visible:
 		return
 	_t += delta
-	var k := clampf(_t / 0.25, 0.0, 1.0)
-	var s := lerpf(0.85, 1.0, 1.0 - pow(1.0 - k, 3.0))
-	_card.scale = Vector2(s, s)
-	modulate.a = k
+	_step()
+
+
+func _step() -> void:
+	var n := clampi(floori((_t - AT_COUNT) / _tick()), 0, left)
+	if n > _ticked:
+		_ticked = n
+		Sfx.play(&"gold_pop", 0.9 + 0.5 * n / left, 0.05)
+	if _heard == 0 and _t >= _land_at():
+		_heard = 1
+		Sfx.soft_hammer()
+		if gold > 0:
+			Burst.spawn(self, Vector2(MID, GOLD_Y - 24), Cfg.GOLD, 50, 1.2, false)
+	button.visible = done()
+	queue_redraw()
+
+
+## Text that lands: two sizes bigger for a blink, then one, then its own (whole font steps, so
+## the pixels stay even).
+func _pop(px: int, at: float) -> int:
+	return px + (32 if _t < at + 0.05 else 16 if _t < at + 0.1 else 0)
+
+
+func _draw() -> void:
+	draw_rect(Rect2(Vector2.ZERO, size), Color(0, 0, 0, 0.7 * clampf(_t / 0.2, 0.0, 1.0)))
+	draw_style_box(Ui.frame_style(30), BOX)
+	if _t >= AT_TITLE:
+		_text(MID, TITLE_Y, "STAGE %d" % _stage, _pop(TITLE_PX, AT_TITLE), Color("fff4e6"))
+	if _t >= AT_CLEARED:
+		_text(MID, CLEARED_Y, "CLEARED", _pop(TITLE_PX, AT_CLEARED), Cfg.GOLD)
+	if _t >= AT_FORGES:
+		var now := left - _ticked
+		_text(MID, FORGES_Y, "%d %s left" % [now, "forge" if now == 1 else "forges"], _pop(FORGES_PX, AT_FORGES), Cfg.TEXT)
+	if _t >= AT_COUNT:
+		var landed := _t >= _land_at()
+		_text(MID, GOLD_Y, "+%d gold" % (gold if landed else _ticked * Stages.LEFTOVER_BONUS), _pop(GOLD_PX, _land_at()) if landed else GOLD_PX, Cfg.GOLD)
+
+
+func _text(x: float, y: float, s: String, px: int, col: Color) -> void:
+	var f := Ui.pixel_font()
+	x -= f.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x * 0.5
+	var q := px / 16
+	x = roundf(x / q) * q
+	draw_string(f, Vector2(x, y + q), s, HORIZONTAL_ALIGNMENT_LEFT, -1, px, ForgeButton.SHADOW)
+	draw_string(f, Vector2(x, y), s, HORIZONTAL_ALIGNMENT_LEFT, -1, px, col)
+
+
+## The Forge button's plate, narrower: both ends kept, the middle left out.
+class NextButton extends Button:
+	const PX := ForgeButton.PX
+	const WIDE := 80          # art pixels (the Forge button is 128)
+	const TALL := 32
+
+	func _init() -> void:
+		size = Vector2(WIDE * PX, TALL * PX)
+		focus_mode = Control.FOCUS_NONE
+		mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+		for s in ["normal", "hover", "pressed", "disabled", "focus", "hover_pressed"]:
+			add_theme_stylebox_override(s, StyleBoxEmpty.new())
+
+	func _draw() -> void:
+		var y0 := float(PX) if is_pressed() and is_hovered() else 0.0
+		var half := WIDE / 2
+		var tex := ForgeButton.plate()
+		if tex != null:
+			draw_texture_rect_region(tex, Rect2(0, y0, half * PX, TALL * PX), Rect2(0, 0, half, TALL))
+			draw_texture_rect_region(tex, Rect2(half * PX, y0, half * PX, TALL * PX), Rect2(tex.get_width() - half, 0, half, TALL))
+		if is_hovered():
+			draw_rect(Rect2(2 * PX, 2 * PX + y0, (WIDE - 4) * PX, (TALL - 4) * PX), Color(1, 1, 1, 0.06))
+		var f := Ui.pixel_font()
+		var w := f.get_string_size("NEXT", HORIZONTAL_ALIGNMENT_LEFT, -1, ForgeButton.FONT_SIZE).x
+		var at := Vector2(roundf((size.x - w) * 0.5 / PX) * PX, ForgeButton.SHOP_BASE * PX + y0)
+		draw_string(f, at + Vector2(0, PX), "NEXT", HORIZONTAL_ALIGNMENT_LEFT, -1, ForgeButton.FONT_SIZE, ForgeButton.SHADOW)
+		draw_string(f, at, "NEXT", HORIZONTAL_ALIGNMENT_LEFT, -1, ForgeButton.FONT_SIZE, ForgeButton.INK)

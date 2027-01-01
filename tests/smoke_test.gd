@@ -165,6 +165,7 @@ func _run() -> void:
 	_after_roll()
 	_six()
 	await _tips()
+	await _stage_win()
 	await _fast_odds()
 	_profiles()
 	_empty_hall()
@@ -2266,6 +2267,42 @@ func _six() -> void:
 	_check("red wine: Mirror on Tiny Hammer's part too", G.is_pristine() and (G.anvil[1] as Part).shape == S.STAR)
 	G.relic_fired.disconnect(fire)
 	G.new_run(12)
+
+
+## The stage win screen: the count, Enter, NEXT.
+func _stage_win() -> void:
+	G.new_run(12)
+	await process_frame
+	var scene: Node = null
+	for c in root.get_children():
+		if c.get_script() == load("res://scripts/ui/main.gd"):
+			scene = c
+	var ov = scene._stage_ov
+	ov.set_process(false)   # its clock is stepped here
+	G.debug_clear_stage()
+	var b := int(G.stage_log[-1].bonus)
+	_check("stage win: opens with the leftover forges, NEXT waits", ov.visible and not ov.button.visible and ov.gold == b and ov.left * Stages.LEFTOVER_BONUS == b and ov.left > 0)
+	ov._process(ov.AT_COUNT + ov._tick() * 3.5)
+	_check("stage win: forges tick down one by one", ov._ticked == 3 and not ov.button.visible)
+	var enter := func() -> void:
+		var e := InputEventKey.new()
+		e.keycode = KEY_ENTER
+		e.pressed = true
+		root.push_input(e, true)
+	enter.call()
+	_check("stage win: Enter jumps to the end of the count", G.stage == 1 and ov.visible and ov.done() and ov.button.visible and ov._ticked == ov.left)
+	enter.call()
+	_check("stage win: Enter again goes on", G.stage == 2 and not G.stage_done and not ov.visible)
+	G.debug_clear_stage()
+	ov._process(9.0)
+	var waits: bool = ov.button.visible and G.stage == 2
+	ov.button.pressed.emit()
+	_check("stage win: left alone it ends by itself and waits for NEXT", waits and G.stage == 3 and not ov.visible)
+	ov.show_card(4, 0)
+	ov._process(9.0)
+	_check("stage win: no forges left works too", ov.left == 0 and ov.gold == 0 and ov.button.visible)
+	ov.visible = false
+	ov.set_process(true)
 
 
 ## Tooltips: a circle first, the card after the delay; a click closes it.
