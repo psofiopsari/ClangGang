@@ -89,6 +89,12 @@ static func signature(p: Part, conds: Array, lucky: bool) -> String:
 ## `stop` (optional) is asked between rows; when it returns true the work is dropped
 ## and the result is -1 (a newer calculation replaced this one).
 static func slot_odds(conds: Array, m: Dictionary, outcomes: Array = [], stop := Callable()) -> float:
+	return slot_odds_slow(conds, m, outcomes, stop) if m.lucky else OddsFast.slot_odds(conds, m, stop)
+
+
+## The plain way: tries every totem against the real rules. OddsFast must always agree with it (the
+## tests compare them); still used for the old Lucky Anvil.
+static func slot_odds_slow(conds: Array, m: Dictionary, outcomes: Array = [], stop := Callable()) -> float:
 	if outcomes.is_empty():
 		outcomes = part_outcomes(m)
 	var lucky: bool = m.lucky

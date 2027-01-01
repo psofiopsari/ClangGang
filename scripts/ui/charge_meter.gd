@@ -21,7 +21,6 @@ static var _white: Texture2D
 func _init() -> void:
 	custom_minimum_size = Vector2(340, 44)
 	size = custom_minimum_size
-	tooltip_text = " "
 
 
 func _process(d: float) -> void:
@@ -39,7 +38,7 @@ func _process(d: float) -> void:
 	queue_redraw()
 
 
-func _get_tooltip(_at: Vector2) -> String:
+func tip_text(_at: Vector2) -> String:
 	return "Free strikes: %d / %d\nAfter that, a strike costs %d gold, more for each paid strike on this totem." % [
 		Game.charges, Game.strikes_given, Game.gold_strike_cost()]
 
@@ -91,7 +90,7 @@ static func _white_of(tex: Texture2D) -> Texture2D:
 	return _white
 
 
-func _make_custom_tooltip(_for_text: String) -> Object:
+func tip_card(_for_text: String) -> Object:
 	return TooltipCard.build({"title": "Free strikes", "color": Cfg.GOOD, "tag": "Strikes",
 		"sections": [[
 			{"row": ["Free strikes", "%d / %d" % [Game.charges, Game.strikes_given], Cfg.GOOD]},

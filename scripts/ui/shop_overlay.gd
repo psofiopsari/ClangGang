@@ -217,7 +217,7 @@ func _rebuild() -> void:
 	rc.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	rc.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	reroll.add_child(rc)
-	_reroll_price = _lbl(str(Game.reroll_price()), LABEL_PX, INK)
+	_reroll_price = _lbl(_reroll_text(), LABEL_PX, INK)
 	_reroll_price.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	reroll.add_child(_reroll_price)
 	reroll.mouse_entered.connect(func() -> void: rl.add_theme_color_override("font_color", INK_GOLD))
@@ -308,12 +308,16 @@ func _shelf(items: Array[Control]) -> void:
 		i += SHELF_ITEMS
 
 
+func _reroll_text() -> String:
+	return "free" if Game.reroll_price() == 0 else str(Game.reroll_price())
+
+
 func _refresh() -> void:
 	if not visible or _gold == null:
 		return
 	_gold.text = str(Game.gold)
 	if _reroll_price != null and is_instance_valid(_reroll_price):
-		_reroll_price.text = str(Game.reroll_price())
+		_reroll_price.text = _reroll_text()
 		_reroll_price.add_theme_color_override("font_color", INK if Game.gold >= Game.reroll_price() else INK_BAD)
 	for key: String in _cards:
 		(_cards[key] as ShopTile).refresh()
@@ -396,7 +400,6 @@ class ShopTile extends Control:
 		custom_minimum_size = Vector2(TILE_W, 0)
 		focus_mode = Control.FOCUS_ALL
 		mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-		tooltip_text = " "
 		_born = Time.get_ticks_msec() / 1000.0
 		var v := VBoxContainer.new()
 		v.add_theme_constant_override("separation", 4)
@@ -514,7 +517,7 @@ class ShopTile extends Control:
 			_icon.position.x = _icon_x + k * Ui.ART_SCALE
 		queue_redraw()
 
-	func _make_custom_tooltip(_t: String) -> Object:
+	func tip_card(_t: String) -> Object:
 		var o := _offer()
 		if o.is_empty():
 			return null

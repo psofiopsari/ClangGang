@@ -22,6 +22,7 @@ func _enter_tree() -> void:
 
 
 func _ready() -> void:
+	add_child(preload("res://scripts/ui/tips.gd").new())   # tooltips, on every screen
 	get_window().size_changed.connect(_apply)
 	_apply()
 

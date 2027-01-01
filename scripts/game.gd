@@ -75,6 +75,8 @@ var lantern_pts := 0.0         # Lantern: mythic chance it added this run
 var register_n := 0            # Cash Register: sales since its last x2
 var rod_n := 0                 # Fishing Rod: sales since its last potion
 var cookie_pts := 0.0          # Fortune Cookie: epic chance it added this run
+var grapes_pts := 0.0          # Grapes: epic chance it added this run
+var free_reroll := false       # Boomerang: this shop's free reroll is still there
 var egg_left := 0              # Egg: stages until it hatches
 var rolling := false           # between roll_began and forged / struck: the view queues relic triggers (TriggerShow)
 var _rolled_at := -1           # the part this strike rolled (Blue Cheese)
@@ -188,6 +190,8 @@ func new_run(with_seed: int = -1) -> void:
 	rod_n = 0
 	cake_ready = false
 	cookie_pts = 0.0
+	grapes_pts = 0.0
+	free_reroll = false
 	egg_left = 0
 	stage = 1
 	stage_done = false
@@ -241,8 +245,8 @@ func new_run(with_seed: int = -1) -> void:
 
 func _process(delta: float) -> void:
 	_tick_saving(delta)
-	# Cherries / Treasure Map follow the bench and your gold: recount the odds when they move.
-	var live := "%d|%d" % [roundi(cherries_pts() * 1000.0), roundi(treasure_pts() * 10000.0)]
+	# Cherries / Treasure Map / Lava Lamp follow the bench and your gold: recount the odds when they move.
+	var live := "%d|%d|%d" % [roundi(cherries_pts() * 1000.0), roundi(treasure_pts() * 10000.0), roundi(lava_pts() * 1000.0)]
 	if live != _live_odds:
 		_live_odds = live
 		_queue_odds()
@@ -307,9 +311,10 @@ func mods() -> Dictionary:
 	if mythic > 0.0:
 		m.rarity = Chances.raise_tier(m.rarity, Cfg.Rarity.MYTHIC, mythic)[0]
 	# Hourglass: epic, built up by this stage's forges.
-	# Fortune Cookie: epic too, for the run.
-	if hourglass_pts + cookie_pts > 0.0:
-		m.rarity = Chances.raise_tier(m.rarity, Cfg.Rarity.EPIC, hourglass_pts + cookie_pts)[0]
+	# Fortune Cookie and Grapes: epic too, for the run. Night Owl: a fixed share per copy.
+	var epic := hourglass_pts + cookie_pts + grapes_pts + Cfg.NIGHT_OWL_POINTS * relic_count(&"night_owl")
+	if epic > 0.0:
+		m.rarity = Chances.raise_tier(m.rarity, Cfg.Rarity.EPIC, epic)[0]
 	# Worm: the rarities it was fed. Common has no lower tier to pay for it, so the others all shrink.
 	for t in worm_pts.size():
 		if worm_pts[t] > 0.0:
@@ -327,6 +332,9 @@ func mods() -> Dictionary:
 	# Wishing Well: the wild shape, built up by this run's gold gains.
 	if well_pts > 0.0:
 		m.shape = Chances.raise(m.shape, Cfg.Shape.WILD, well_pts)
+	var lava := lava_pts()
+	if lava > 0.0:
+		m.shape = Chances.raise(m.shape, Cfg.Shape.WILD, lava)
 	var rainbow := Cfg.RAINBOW_DUST_POINTS * relic_count(&"rainbow_dust")
 	if rainbow > 0.0:
 		m.color = Chances.raise(m.color, Cfg.Col.RAINBOW, rainbow)
@@ -458,7 +466,8 @@ func shop_waiting() -> bool:
 
 func shop_every() -> int:
 	var every := Cfg.SHOP_BELL_EVERY if has_relic(&"shop_bell") else Cfg.SHOP_EVERY
-	return every - relic_count(&"early_bird")   # Early Bird: 1 forge earlier per copy (max 3)
+	# Early Bird: 1 forge earlier per copy (max 3). Night Owl: 1 later per copy.
+	return every - relic_count(&"early_bird") + Cfg.NIGHT_OWL_LATER * relic_count(&"night_owl")
 
 
 ## Free strikes each new totem starts with (Instant Coffee adds; Chili Pepper adds on top
@@ -1017,6 +1026,19 @@ func _trigger(id: StringName, chain: Dictionary) -> void:
 					if mid.rarity == Cfg.Rarity.MYTHIC:
 						_snowball_reset()
 				mid.floored = true
+		&"party_hat":
+			# Only the shape: a double stays a double (both halves wild), colours stay. A lost kid never changes.
+			if forges % Cfg.PARTY_HAT_EVERY == 0 and has_totem() and anvil[0] != null and (anvil[0] as Part).lost == 0:
+				var top: Part = anvil[0]
+				if top.shape != Cfg.Shape.WILD or top.is_double() and top.shape2 != Cfg.Shape.WILD:
+					if top.is_double():
+						top.shape2 = Cfg.Shape.WILD
+					top.shape = Cfg.Shape.WILD
+					relic_fired.emit(id, "anvil:0", "Wild")
+		&"grapes":
+			grapes_pts += Cfg.GRAPES_POINTS
+			relic_fired.emit(id, "", "+%s%%" % Cfg._pts(Cfg.GRAPES_POINTS))
+			_queue_odds()
 		&"top_hat":
 			_second_roll(id, 0)
 		&"belt":
@@ -1850,11 +1872,10 @@ func _anvil_changed() -> void:
 ## Exact odds per slot, per forge, before strikes (relics that change rolls count).
 func compute_odds() -> void:
 	var m := mods()
-	var outcomes := Odds.part_outcomes(m)
 	for s in shelf:
 		var key := _odds_key(s.def.conds, m)
 		if not _odds_cache.has(key):
-			_odds_cache[key] = Odds.slot_odds(s.def.conds, m, outcomes)
+			_odds_cache[key] = Odds.slot_odds(s.def.conds, m)
 		s.odds = _odds_cache[key]
 	odds_changed.emit()
 
@@ -1881,32 +1902,33 @@ func refresh_odds() -> void:
 		var key := _odds_key(s.def.conds, m)
 		if _odds_cache.has(key):
 			s.odds = _odds_cache[key]
-		elif not todo.has(s.def.conds):
+		elif s.totem == null and not todo.has(s.def.conds):   # a filled slot keeps its last number
 			todo.append(s.def.conds)
 	odds_changed.emit()
 	if todo.is_empty():
 		return
 	_odds_job += 1
+	if _odds_task >= 0:
+		return   # the running one sees it is old, stops, and then the newest starts: waiting for it froze the game
 	var job := _odds_job
-	_wait_odds_task()
-	# A newer job cancels this one (the slow slots took minutes, and waiting froze the game).
+	# A newer job cancels this one (the slow slots took minutes).
 	var stop := func() -> bool: return _odds_job != job
 	_odds_task = WorkerThreadPool.add_task(func() -> void:
-		var outcomes := Odds.part_outcomes(m)
 		var res: Array = []
 		for c in todo:
-			var x := Odds.slot_odds(c, m, outcomes, stop)
+			var x := Odds.slot_odds(c, m, [], stop)
 			if x < 0.0:
-				return
+				break   # cancelled: keep the ones that were done
 			res.append(x)
 		_apply_odds.call_deferred(job, m, todo, res))
 
 
 func _apply_odds(job: int, m: Dictionary, todo: Array, res: Array) -> void:
 	_wait_odds_task()
-	for i in todo.size():
+	for i in res.size():
 		_odds_cache[_odds_key(todo[i], m)] = res[i]
 	if job != _odds_job:
+		refresh_odds()
 		return
 	var now := mods()
 	for s in shelf:
@@ -2270,6 +2292,7 @@ func use_potion(b: int, pos: int) -> bool:
 					var c := above.copy()
 					c.from_shop = p.from_shop
 					c.benched = p.benched
+					c.washed = p.washed   # matters with Red Wine only (any other potion unwashes the totem)
 					anvil[pos] = c
 					p = c
 				&"double":
@@ -2294,7 +2317,7 @@ func use_potion(b: int, pos: int) -> bool:
 
 ## Would this potion take Pristine from the totem on the anvil? (its tooltip warns)
 func potion_breaks_pristine(id: StringName) -> bool:
-	if not has_totem() or not is_pristine():
+	if not has_totem() or not is_pristine() or has_relic(&"red_wine"):
 		return false
 	match StringName(Cfg.potion(id).get("target", &"")):
 		&"part":
@@ -2307,9 +2330,14 @@ func potion_breaks_pristine(id: StringName) -> bool:
 			return Cfg.POTION_BREAKS_PRISTINE_ANYWHERE
 	return false
 
-## A potion was used on the totem: no longer Pristine, no longer a straight forge.
+## A potion was used on the totem: no longer Pristine, no longer a straight forge. With Red Wine it
+## stays Pristine (but a totem changed by a potion is still no straight forge).
 func _dose_totem() -> void:
 	anvil_struck = true
+	if has_relic(&"red_wine"):
+		if is_pristine():
+			relic_fired.emit(&"red_wine", "", "")
+		return
 	for p in anvil:
 		if p != null:
 			(p as Part).dosed = true
@@ -2458,6 +2486,7 @@ func open_shop() -> void:
 	rerolls = 0   # the reroll price starts at 50 again in every shop (user)
 	since_shop = 0
 	lollipop_ready = has_relic(&"lollipop")
+	free_reroll = has_relic(&"boomerang")
 	_stock_shop()
 	Sfx.shop_open()
 	shop_opened.emit()
@@ -2520,8 +2549,11 @@ func _offer_potion() -> void:
 	shop_potions.append({"id": po.id, "price": shop_cost(Cfg.boosted(Cfg.potion_price(po))), "sold": false})
 
 
-## Reroll: new relics, parts and potions. 50 gold, doubling with each reroll for the run.
+## Reroll: new relics, parts and potions. 50 gold, doubling with each paid reroll in this shop
+## (Boomerang: the first one is free and doesn't count).
 func reroll_price() -> int:
+	if free_reroll:
+		return 0
 	return Cfg.REROLL_START * (1 << mini(rerolls, 20))
 
 
@@ -2534,7 +2566,11 @@ func reroll_shop() -> bool:
 		denied.emit("Not enough gold", "reroll")
 		return false
 	gold -= price
-	rerolls += 1
+	if free_reroll:
+		free_reroll = false
+		relic_fired.emit(&"boomerang", "reroll", "Free")
+	else:
+		rerolls += 1
 	_stock_shop()
 	Sfx.buy()
 	shop_opened.emit()
@@ -2580,6 +2616,8 @@ func gain_relic(id: StringName) -> void:
 	_grow_bench()
 	if id == &"lollipop" and shop_is_open:
 		lollipop_ready = true   # works at once: the next buy in this shop is free (user, 2026-12-20)
+	if id == &"boomerang" and shop_is_open and rerolls == 0:
+		free_reroll = true   # works at once, unless this shop's first reroll is gone
 	if id == &"egg":
 		egg_left = Cfg.EGG_STAGES
 	# Gumball Machine and Energy Drink: the shop you are in gets its extra offer at once.
@@ -2857,6 +2895,11 @@ func cherries_pts() -> float:
 	return Cfg.CHERRIES_POINTS * n
 
 
+## Lava Lamp: wild shape chance from the parts on the bench (potions don't count).
+func lava_pts() -> float:
+	return Cfg.LAVA_LAMP_POINTS * _bench_parts() if has_relic(&"lava_lamp") else 0.0
+
+
 ## Treasure Map: mythic chance from the gold you hold.
 func treasure_pts() -> float:
 	if not has_relic(&"treasure_map"):
@@ -2871,6 +2914,11 @@ func _snowball_reset() -> void:
 	snow_pts = 0.0
 	relic_fired.emit(&"snowball", "", "Reset")
 	_queue_odds()
+
+
+## Forges until Party Hat acts (10 down to 1).
+func party_left() -> int:
+	return Cfg.PARTY_HAT_EVERY - forges % Cfg.PARTY_HAT_EVERY
 
 
 ## Forges until Metronome triggers (10 down to 1).

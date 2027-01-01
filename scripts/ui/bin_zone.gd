@@ -18,7 +18,6 @@ func _init(px: int = 96, bar := Vector2.ZERO) -> void:
 	# The bar sits outside the row's layout, placed from the row each frame.
 	top_level = wide
 	mouse_filter = Control.MOUSE_FILTER_STOP
-	tooltip_text = " "
 
 
 func _process(delta: float) -> void:
@@ -87,7 +86,7 @@ func _drop_data(_at: Vector2, data: Variant) -> void:
 	Game.bin_bench(int(data.i))
 
 
-func _get_tooltip(_at: Vector2) -> String:
+func tip_text(_at: Vector2) -> String:
 	return "Bin: drop a bench part here to recycle it for its full value (a potion for %d)." % Cfg.POTION_RECYCLE if _show > 0.0 else ""
 
 

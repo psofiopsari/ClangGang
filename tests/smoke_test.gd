@@ -163,6 +163,9 @@ func _run() -> void:
 	_end_of_run()
 	_twelve()
 	_after_roll()
+	_six()
+	await _tips()
+	await _fast_odds()
 	_profiles()
 	_empty_hall()
 	_lost_and_found()
@@ -216,7 +219,7 @@ func _stage_screenshot(path: String) -> void:
 	# The stage-10 dot hover, near the stage track.
 	var stip := PanelContainer.new()
 	stip.add_theme_stylebox_override("panel", main.get_tree().root.theme.get_stylebox("panel", "TooltipPanel"))
-	stip.add_child(load("res://scripts/ui/main.gd").StageTrack.new()._make_custom_tooltip("10"))
+	stip.add_child(load("res://scripts/ui/main.gd").StageTrack.new().tip_card("10"))
 	stip.position = Vector2(480, 120)
 	main.add_child(stip)
 	G.anvil[2] = Part.make(Cfg.Shape.STAR, Cfg.Col.RED, Cfg.Rarity.MYTHIC)
@@ -396,7 +399,7 @@ func _relics() -> void:
 		if Cfg.relic_text(r.id) == "":
 			_check("%s has a text" % r.name, false)
 	print("  relics: %d in the shop, %d disabled" % [Cfg.RELICS.size(), Cfg.RELICS_DISABLED.size()])
-	_check("95 relics", Cfg.RELICS.size() == 95)
+	_check("101 relics", Cfg.RELICS.size() == 101)
 	_check("renamed: Nyx, Piggy Bank", Cfg.relic(&"lucky_anvil").name == "Nyx" and Cfg.relic(&"coin_magnet").name == "Piggy Bank")
 	_check("apple text: 'Circle +3%%' (%s)" % Cfg.relic_text(&"apple"), Cfg.relic_text(&"apple") == "Circle +3%")
 	var b0: Dictionary = Roller.default_mods()
@@ -410,7 +413,7 @@ func _relics() -> void:
 		price_ok = price_ok and o.price == roundi(Cfg.relic_price(Cfg.relic(o.id)) * 1.725)
 	G.close_shop()
 	_check("shop relic prices x1.725", price_ok and Cfg.boosted(Cfg.RELIC_TIER_PRICES[0]) == 52)
-	_check("16 legendary relics", Cfg.RELICS.filter(func(r: Dictionary) -> bool: return r.tier == Cfg.Tier.LEGENDARY).size() == 16)
+	_check("17 legendary relics", Cfg.RELICS.filter(func(r: Dictionary) -> bool: return r.tier == Cfg.Tier.LEGENDARY).size() == 17)
 	_check("trigger texts: 'On sell: +1 gold...', passive ones plain", Cfg.relic_text(&"growing_anvil").begins_with("On sell: +1 gold") and Cfg.relic_text(&"lucky_anvil") == "Rare chance +3%" and Cfg.relic_text(&"hot_hand").begins_with("On fill:"))
 	_check("the tag says Stacks (max 2) for Traffic Cone", Cfg.relic_tag(&"deep_bench") == "Legendary  -  Stacks (max 2)")
 	# Stacking and uniques.
@@ -1128,7 +1131,7 @@ func _empty_hall() -> void:
 	var boxes := h.find_children("*", "Control", true, false).filter(func(c: Node) -> bool: return "_trophy" in c)
 	var cards := 0
 	for b: Control in boxes:
-		var t: Object = b._make_custom_tooltip("")
+		var t: Object = b.tip_card("")
 		if t != null:
 			cards += 1
 			t.free()
@@ -1506,11 +1509,11 @@ func _new_content() -> void:
 	var C := Cfg.Col
 	if _shop_due():
 		G.close_shop()
-	_check("95 relics and 24 potions", Cfg.RELICS.size() == 95 and Cfg.POTIONS.size() == 24)
+	_check("101 relics and 24 potions", Cfg.RELICS.size() == 101 and Cfg.POTIONS.size() == 24)
 	var tiers := [0, 0, 0, 0]
 	for r in Cfg.RELICS:
 		tiers[r.tier] += 1
-	_check("relic tiers 16 / 28 / 35 / 16 (%s)" % str(tiers), tiers == [16, 28, 35, 16])
+	_check("relic tiers 18 / 30 / 36 / 17 (%s)" % str(tiers), tiers == [18, 30, 36, 17])
 	var ptiers := [0, 0, 0, 0]
 	for p in Cfg.POTIONS:
 		ptiers[p.tier] += 1
@@ -2126,3 +2129,228 @@ func _after_roll() -> void:
 		show.aimed.disconnect(aim)
 		show.played.disconnect(hit)
 		Settings.speed = speed
+
+
+## The six relics of 2027-01-01.
+func _six() -> void:
+	var S := Cfg.Shape
+	var C := Cfg.Col
+	G.odds_in_background = true
+	if _shop_due():
+		G.close_shop()
+	var icons = load("res://scripts/ui/relic_icon.gd")
+	var ids: Array[StringName] = [&"night_owl", &"grapes", &"party_hat", &"lava_lamp", &"boomerang", &"red_wine"]
+	_check("the six: art, a text, only Night Owl stacks", ids.all(func(id: StringName) -> bool:
+		return icons.art(id) != null and Cfg.relic_text(id) != "" and Cfg.relic(id).stack == (id == &"night_owl")))
+	var fired: Array = []
+	var fire := func(id: StringName, where: String, _t: String) -> void: fired.append([id, where])
+	# Night Owl.
+	G.new_run(12)
+	var epic: float = G.mods().rarity[3]
+	for k in 3:
+		G.gain_relic(&"night_owl")
+	_check("night owl: epic +2% and the shop 1 forge later, per copy", absf(G.mods().rarity[3] - epic - 0.06) < 0.0001 and G.forges_to_shop() == Cfg.SHOP_EVERY + 3)
+	G.gain_relic(&"early_bird")
+	_check("night owl and early bird cancel out", G.shop_every() == Cfg.SHOP_EVERY + 2)
+	var n := 0
+	while not G.shop_waiting() and n < 30:
+		_forge()
+		n += 1
+	_check("night owl: the shop comes when the counter says", n == Cfg.SHOP_EVERY + 2)
+	# Grapes: each filled slot.
+	G.new_run(12)
+	G.gain_relic(&"grapes")
+	for k in 2:
+		G.set_shelf([{"conds": [{"t": "shape_at", "pos": 0, "shape": S.STAR}]}, {"conds": [{"t": "shape_at", "pos": 0, "shape": S.CIRCLE}]}])
+		_forge([Part.make(S.STAR, C.RED, 0), Part.make(S.CIRCLE, C.BLUE, 0), Part.make(S.STAR, C.RED, 0)])
+		G.place(0)
+	_check("grapes: two fills, epic +0.2%", absf(G.grapes_pts - 0.002) < 0.00001 and absf(G.mods().rarity[3] - epic - 0.002) < 0.00001)
+	G.new_run(12)
+	_check("grapes: a new run starts at 0", G.grapes_pts == 0.0)
+	# Party Hat.
+	G.gain_relic(&"party_hat")
+	var tops: Array = [Part.make(S.STAR, C.RED, 2), Part.make(S.STAR, C.RAINBOW, 2), Part.make(S.STAR, C.RED, 2, S.CIRCLE, C.BLUE), Part.make(S.WILD, C.RED, 2)]
+	var at_land: Array = []
+	var land := func() -> void: at_land.append((G.anvil[0] as Part).shape)
+	G.landed.connect(land)
+	G.relic_fired.connect(fire)
+	var ok := true
+	var done: Array = []
+	for k in 40:
+		if _shop_due():
+			G.close_shop()
+		fired.clear()
+		var left: int = G.party_left()
+		var top: Part = tops[k / 10].copy()
+		_forge([top, Part.make(S.CIRCLE, C.BLUE, 0), Part.make(S.STAR, C.GREEN, 0)])
+		var p: Part = G.anvil[0]
+		ok = ok and left == 10 - k % 10
+		if k % 10 == 9:
+			done.append(p)
+			ok = ok and p.shape == S.WILD and p.rarity == 2 and at_land[-1] == (tops[k / 10] as Part).shape and fired == ([[&"party_hat", "anvil:0"]] if k < 30 else [])
+		else:
+			ok = ok and (k >= 30 or p.shape == S.STAR) and fired.is_empty()
+	_check("party hat: every 10th forge, after the landing, only the top part's shape", ok)
+	_check("party hat: a rainbow stays a rainbow, a double a double", not done[0].is_double() and done[1].color == C.RAINBOW and done[2].is_double() and done[2].shape2 == S.WILD and [done[2].color, done[2].color2] == [C.RED, C.BLUE])
+	G.landed.disconnect(land)
+	# Lava Lamp.
+	G.new_run(12)
+	var wild: float = G.mods().shape[4]
+	G.gain_relic(&"lava_lamp")
+	var zero: bool = G.mods().shape[4] == wild
+	G.bench[0] = Part.make(S.STAR, C.RED, 0)
+	var one: float = G.mods().shape[4] - wild
+	G.bench[1] = Potion.make(&"star")
+	var still: float = G.mods().shape[4] - wild
+	G.bench[1] = Part.make(S.STAR, C.RED, 0)
+	_check("lava lamp: wild +0.5% per bench part, potions don't count", zero and absf(one - 0.005) < 0.00001 and still == one and absf(G.mods().shape[4] - wild - 0.01) < 0.00001)
+	# Boomerang.
+	G.new_run(12)
+	G.gold = 1000
+	G.gain_relic(&"boomerang")
+	var prices: Array = []
+	for shop in 2:
+		G.open_shop()
+		for k in 3:
+			prices.append(G.reroll_price())
+			G.reroll_shop()
+		G.close_shop()
+	_check("boomerang: free, 50, 100 in every shop", prices == [0, 50, 100, 0, 50, 100] and G.gold == 700)
+	G.new_run(12)
+	G.gold = 1000
+	G.open_shop()
+	G.gain_relic(&"boomerang")
+	var at_once: bool = G.reroll_price() == 0
+	G.close_shop()
+	G.new_run(12)
+	G.gold = 1000
+	G.open_shop()
+	G.reroll_shop()
+	G.gain_relic(&"boomerang")
+	_check("boomerang: works at once, unless the first reroll is gone", at_once and G.reroll_price() == 100)
+	G.close_shop()
+	# Red Wine: each potion that breaks Pristine without it, doesn't with it.
+	var broke := true
+	var kept := true
+	for po in Cfg.POTIONS:
+		if not po.target in [&"part", &"anywhere"] or po.id in [&"soap", &"extra_time"]:
+			continue
+		for wine in [false, true]:
+			G.new_run(12)
+			if wine:
+				G.gain_relic(&"red_wine")
+			_forge([Part.make(S.STAR, C.RED, 2), Part.make(S.CIRCLE, C.BLUE, 1), Part.make(S.STAR, C.RED, 0)])
+			G.charges = 0
+			G.bench[0] = Potion.make(po.id)
+			fired.clear()
+			var warned: bool = G.potion_breaks_pristine(po.id)
+			var at := 1
+			if not G.potion_can_target(0, 1):
+				at = 0
+			var used: bool = G.use_potion(0, at)
+			if not used:
+				print("    not used: ", po.id)
+			if wine:
+				kept = kept and used and G.is_pristine() and not G.is_straight() and not warned and fired == [[&"red_wine", ""]]
+			else:
+				broke = broke and used and warned and not G.is_pristine()
+	_check("red wine: every potion breaks pristine without it, none with it", broke and kept)
+	# Mirror over Tiny Hammer's pristine bench part.
+	G.new_run(12)
+	G.gain_relic(&"red_wine")
+	_forge([Part.make(S.STAR, C.RED, 2), Part.make(S.CIRCLE, C.BLUE, 1), Part.make(S.STAR, C.RED, 0)])
+	(G.anvil[1] as Part).benched = true
+	(G.anvil[1] as Part).washed = true
+	G.bench[0] = Potion.make(&"mirror")
+	G.use_potion(0, 1)
+	_check("red wine: Mirror on Tiny Hammer's part too", G.is_pristine() and (G.anvil[1] as Part).shape == S.STAR)
+	G.relic_fired.disconnect(fire)
+	G.new_run(12)
+
+
+## Tooltips: a circle first, the card after the delay; a click closes it.
+func _tips() -> void:
+	G.new_run(12)
+	G.gain_relic(&"apple")
+	await process_frame
+	await process_frame
+	var tips = root.get_node("Cursors").get_child(0)
+	tips.set_process(false)   # its clock is stepped here
+	var scene: Node = null
+	for c in root.get_children():
+		if c.get_script() == load("res://scripts/ui/main.gd"):
+			scene = c
+	var go := func(at: Vector2) -> void:
+		var e := InputEventMouseMotion.new()
+		e.position = at
+		e.global_position = at
+		root.push_input(e, true)
+	var mid := func(c: Control) -> Vector2: return c.get_global_rect().get_center()
+	go.call(mid.call(scene._shelf_slots[0]))
+	var slot_at: Vector2 = mid.call(scene._shelf_slots[0])
+	tips._process(0.0)
+	tips._process(0.3)
+	_check("tooltips: a circle first, no card yet", tips.target == scene._shelf_slots[0] and tips.card == null and tips._circle.visible)
+	go.call(slot_at + Vector2(8, 5))
+	tips._process(0.3)
+	var still: bool = tips.card == null and tips._circle.visible
+	tips._process(0.2)
+	_check("tooltips: the card after %s s, moving a little doesn't restart it" % tips.DELAY, still and tips.card != null and not tips._circle.visible)
+	_check("tooltips: the card is on the screen", Rect2(0, 0, 1920, 1080).encloses(tips.card.get_rect()))
+	var b := InputEventMouseButton.new()
+	b.button_index = MOUSE_BUTTON_MIDDLE
+	b.pressed = true
+	b.position = slot_at
+	tips._input(b)
+	tips._process(0.0)
+	tips._process(1.0)
+	tips._process(1.0)
+	var closed: bool = tips.card == null and not tips._circle.visible
+	go.call(slot_at + Vector2(8, 5))
+	for k in 3:
+		tips._process(0.4)
+	_check("tooltips: a click closes it until the pointer moves", closed and tips.card != null)
+	go.call(mid.call(scene._odds_panel))
+	tips._process(0.0)
+	_check("tooltips: the next thing starts over", tips.card == null)
+	# Every kind of card still builds: a relic, a stage, the strikes, a chance.
+	var ok := true
+	for c: Control in [scene._relic_row.get_child(0), scene._meter, scene._shelf_slots[5], scene._pristine_icon]:
+		var made: Object = tips._build(c, "1")
+		ok = ok and made is Control
+		made.free()
+	_check("tooltips: every card builds", ok)
+	tips._close()
+	tips.set_process(true)
+
+
+## The quick slot chances must equal the plain count, and counting must never hold the game up.
+func _fast_odds() -> void:
+	G.new_run(3)
+	var bad := 0
+	var slots := [[{"t": "count", "kind": "shape", "value": 1, "n": 4}, {"t": "count", "kind": "rarity", "value": 1, "n": 1}],
+		[{"t": "rarity_mix", "needs": [3, 3, 1]}], [{"t": "rising"}], [{"t": "sandwich"}], [{"t": "double", "pos": 0}, {"t": "rarity_max_at", "pos": 2, "max": 0}]]
+	for ids: Array in [[], [&"top_hat", &"old_boot"], [&"bullseye", &"cherries"], [&"belt", &"gilded_edge", &"mirror_anvil"], [&"triangle_truth", &"beach_ball"]]:
+		G.relics.clear()
+		for id: StringName in ids:
+			G.relics.append(id)
+		G._set_part_rules()
+		var m: Dictionary = G.mods()
+		for conds: Array in slots:
+			var a := Odds.slot_odds(conds, m)
+			if absf(a - Odds.slot_odds_slow(conds, m)) > 1e-12 + a * 1e-9:
+				bad += 1
+	_check("slot chances: the quick count equals the plain one", bad == 0)
+	G.new_run(3)
+	var was: bool = G.odds_in_background
+	G.odds_in_background = true
+	G.well_pts = 0.01
+	G.refresh_odds()
+	G.well_pts = 0.02
+	G.refresh_odds()
+	var t := Time.get_ticks_msec()
+	while G._odds_task >= 0 and Time.get_ticks_msec() - t < 20000:
+		await process_frame
+	var s: Dictionary = G.shelf[0]
+	_check("slot chances: the newest change wins when one is being counted", is_equal_approx(s.odds, Odds.slot_odds(s.def.conds, G.mods())))
+	G.odds_in_background = was

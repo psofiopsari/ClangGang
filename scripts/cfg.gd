@@ -266,6 +266,13 @@ const RELICS: Array[Dictionary] = [
 	{"id": &"stamp", "name": "Stamp", "tier": Tier.RARE, "stack": false, "trigger": &"fill"},
 	{"id": &"egg", "name": "Egg", "tier": Tier.RARE, "stack": false, "trigger": &"passive"},
 	{"id": &"alarm_clock", "name": "Alarm Clock", "tier": Tier.UNCOMMON, "stack": false, "trigger": &"passive"},
+	# Six designed with the user (2027-01-01), his art.
+	{"id": &"night_owl", "name": "Night Owl", "tier": Tier.COMMON, "stack": true, "trigger": &"passive", "odds": true},
+	{"id": &"grapes", "name": "Grapes", "tier": Tier.COMMON, "stack": false, "trigger": &"fill", "odds": true},
+	{"id": &"party_hat", "name": "Party Hat", "tier": Tier.UNCOMMON, "stack": false, "trigger": &"forge"},
+	{"id": &"lava_lamp", "name": "Lava Lamp", "tier": Tier.UNCOMMON, "stack": false, "trigger": &"passive", "odds": true},
+	{"id": &"boomerang", "name": "Boomerang", "tier": Tier.RARE, "stack": false, "trigger": &"passive"},
+	{"id": &"red_wine", "name": "Red Wine", "tier": Tier.LEGENDARY, "stack": false, "trigger": &"passive"},
 ]
 
 # Handoff 2 new relics' numbers (placeholders).
@@ -311,6 +318,12 @@ const COOKIE_POINTS := 0.005                # Fortune Cookie: epic +0.5% per pot
 const STAMP_CHANCE := 0.15                  # Stamp: the totem that filled a slot leaves a copy on the anvil
 const EGG_STAGES := 2                       # Egg: stages until it hatches (never offered when too few are left)
 const ALARM_STRIKES := 2                    # Alarm Clock: extra free strikes in the last Stages.LOW_FORGES forges
+# The six of 2027-01-01.
+const NIGHT_OWL_POINTS := 0.02              # Night Owl: epic +2% per copy (no max) ...
+const NIGHT_OWL_LATER := 1                  # ... and the shop comes this many forges later per copy
+const GRAPES_POINTS := 0.001                # Grapes: epic +0.1% per filled slot, for the run
+const PARTY_HAT_EVERY := 10                 # Party Hat: every Nth forge of the run
+const LAVA_LAMP_POINTS := 0.005             # Lava Lamp: wild shape +0.5% per part on the bench
 # THE SCORE (win or lose): each part put in a slot, by rarity, and each unused forge.
 const SCORE_RARITY: Array[int] = [10, 20, 50, 100, 250, 1000]
 const SCORE_FORGE := 20
@@ -660,6 +673,18 @@ static func _relic_body(id: StringName) -> String:
 			return "Hatches into a random legendary relic after %d stages." % EGG_STAGES
 		&"alarm_clock":
 			return "In the last %d forges of a stage, new totems have %d extra free strikes." % [Stages.LOW_FORGES, ALARM_STRIKES]
+		&"night_owl":
+			return "Epic +%s%%. The shop comes %d forge later." % [_pts(NIGHT_OWL_POINTS), NIGHT_OWL_LATER]
+		&"grapes":
+			return "permanently gain Epic +%s%%." % _pts(GRAPES_POINTS)
+		&"party_hat":
+			return "every %s time, the top part turns wild." % ordinal(PARTY_HAT_EVERY)
+		&"lava_lamp":
+			return "Wild shape +%s%% for each part on your bench." % _pts(LAVA_LAMP_POINTS)
+		&"boomerang":
+			return "The first reroll in each shop is free."
+		&"red_wine":
+			return "Potions never break pristine."
 	return ""
 
 

@@ -37,7 +37,6 @@ func _init(i: int, sz: Vector2) -> void:
 	index = i
 	custom_minimum_size = sz
 	size = sz
-	tooltip_text = " "
 	mouse_entered.connect(func() -> void: _hover = true)
 	mouse_exited.connect(func() -> void: _hover = false)
 	_text = RichTextLabel.new()
@@ -114,7 +113,7 @@ func _pristine() -> bool:
 	return Game.shelf[index].def.get("pristine", false)
 
 
-func _make_custom_tooltip(_for_text: String) -> Object:
+func tip_card(_for_text: String) -> Object:
 	var s: Dictionary = Game.shelf[index]
 	var status: Dictionary
 	var controls: Array = []
@@ -156,7 +155,7 @@ func _make_custom_tooltip(_for_text: String) -> Object:
 		"sections": sections, "controls": controls})
 
 
-func _get_tooltip(_at: Vector2) -> String:
+func tip_text(_at: Vector2) -> String:
 	if Game.demo:
 		return ""
 	return Game.shelf[index].text if index < Game.shelf.size() else ""

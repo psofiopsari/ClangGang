@@ -21,22 +21,30 @@ func _init() -> void:
 	custom_minimum_size = Vector2(COL_W * 3, TOP + ROW * 6)
 	size = custom_minimum_size
 	mouse_filter = Control.MOUSE_FILTER_PASS
-	tooltip_text = " "  # any text, so _get_tooltip is asked
 
 
 func _ready() -> void:
 	Game.odds_changed.connect(queue_redraw)
 	Game.relic_gained.connect(func(_id: StringName) -> void: queue_redraw())
 	Game.changed.connect(queue_redraw)
+	Game.bench_changed.connect(queue_redraw)
 
 
-func _process(_d: float) -> void:
-	queue_redraw()  # the wild shape morphs, the rainbow turns
+## Nothing here moves, and working the chances out every frame made late runs lag (2027-01-01):
+## it redraws when something changes, and a few times a second for what no signal tells.
+const LOOK := 0.25
+var _look_t := 0.0
+
+
+func _process(d: float) -> void:
+	_look_t += d
+	if _look_t >= LOOK:
+		_look_t = 0.0
+		queue_redraw()
 
 
 ## Every line: [column, row, kind, index, name, now, base].
-func _lines() -> Array:
-	var m := Game.mods()
+func _lines(m: Dictionary = Game.mods()) -> Array:
 	var b := Chances.base()
 	var out: Array = []
 	for r in 6:
@@ -51,8 +59,9 @@ func _lines() -> Array:
 
 func _draw() -> void:
 	var font := get_theme_default_font()
-	var floor_hit := Chances.common_maxed(Game.mods())
-	for l: Array in _lines():
+	var m := Game.mods()
+	var floor_hit := Chances.common_maxed(m)
+	for l: Array in _lines(m):
 		var x: float = COL_X[l[0]]
 		var y: float = TOP + l[1] * ROW
 		# No icons (user, 2026-12-16): every line is just its name, in its colour.
@@ -102,7 +111,7 @@ func _icon(kind: String, i: int, r: Rect2) -> void:
 			PartDraw.draw_shape(self, Cfg.Shape.CIRCLE, i, c, 10.0)
 
 
-func _get_tooltip(at: Vector2) -> String:
+func tip_text(at: Vector2) -> String:
 	for l: Array in _lines():
 		var rect := Rect2(COL_X[l[0]], TOP + l[1] * ROW, COL_WIDTH[l[0]], ROW)
 		if not rect.has_point(at):

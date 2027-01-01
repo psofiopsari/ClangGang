@@ -209,13 +209,12 @@ class Hero extends Control:
 	func setup(t: Dictionary) -> void:
 		_trophy = t
 		_parts = t.parts.map(func(d: Dictionary) -> Part: return Hall.part_from_dict(d))
-		tooltip_text = " "
 
 	func _process(_d: float) -> void:
 		if is_visible_in_tree():
 			_top.queue_redraw()
 
-	func _make_custom_tooltip(_t: String) -> Object:
+	func tip_card(_t: String) -> Object:
 		return HallSlot.trophy_card(_trophy) if not _trophy.is_empty() else null
 
 	func _draw() -> void:

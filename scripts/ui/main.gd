@@ -603,7 +603,7 @@ func _relic_pos(id: StringName) -> Vector2:
 # What a relic without a place of its own changes: lines of the chance table [column, row], the
 # relics it sets off (their trigger), or the gold.
 const AIM_ODDS := {
-	&"hourglass": [[0, 3]], &"fortune_cookie": [[0, 3]], &"wishbone": [[0, 4]], &"snowball": [[0, 5]],
+	&"hourglass": [[0, 3]], &"fortune_cookie": [[0, 3]], &"grapes": [[0, 3]], &"wishbone": [[0, 4]], &"snowball": [[0, 5]],
 	&"lantern": [[0, 5]], &"toaster": [[0, 4], [0, 5]], &"wishing_well": [[1, 4]],
 }
 const AIM_RELICS := {&"metronome": &"forge", &"dirty_sock": &"fill", &"jackpot": &"stage", &"four_leaf_clover": &""}
@@ -627,6 +627,8 @@ func _aims(id: StringName, where: String) -> Array[Vector2]:
 			out.append(_odds_pos(l[0], l[1]))
 	elif id == &"worm":
 		out.append(_odds_pos(0, Game.worm_last))
+	elif id == &"red_wine":
+		out.append(_pristine_icon.global_position + _pristine_icon.size * 0.5)   # the Pristine mark it saved
 	elif id == &"birthday_cake":
 		out.append(_forge_btn.global_position + _forge_btn.size * 0.5)
 	elif AIM_RELICS.has(id):
@@ -965,15 +967,14 @@ class StageTrack extends Control:
 	func _init() -> void:
 		size = Vector2(290, 30)
 		mouse_filter = Control.MOUSE_FILTER_STOP
-		tooltip_text = " "
 
 	func _dot_at(at: Vector2) -> int:
 		return clampi(int(at.x / (size.x / Stages.COUNT)), 0, Stages.COUNT - 1)
 
-	func _get_tooltip(at: Vector2) -> String:
+	func tip_text(at: Vector2) -> String:
 		return str(_dot_at(at) + 1)
 
-	func _make_custom_tooltip(for_text: String) -> Object:
+	func tip_card(for_text: String) -> Object:
 		var st := int(for_text)
 		if st < 1 or st > Game.pyramids.size():
 			return null
@@ -1098,7 +1099,6 @@ class PristineBadge extends Control:
 	func _init() -> void:
 		size = Vector2(27, 27)
 		mouse_filter = Control.MOUSE_FILTER_STOP
-		tooltip_text = " "
 		visible = false
 
 	func _draw() -> void:
@@ -1108,10 +1108,10 @@ class PristineBadge extends Control:
 			draw_texture_rect(gl, Rect2(Vector2.ONE * -GLOW_REACH, gl.get_size()), false, Color(1, 1, 1, 0.35 + 0.15 * pulse))
 		Ui.draw_art(self, ART, Vector2.ZERO, 1)
 
-	func _make_custom_tooltip(_t: String) -> Object:
+	func tip_card(_t: String) -> Object:
 		return TooltipCard.build({"title": "Pristine", "color": Ui.PRISTINE, "sections": [[
 			{"text": "Only the forge and strikes have touched this totem.", "color": Cfg.TEXT},
-			{"text": "A part that was on the bench, bought in the shop, or a potion used on the totem breaks it until the next forge.", "color": TooltipCard.SUB},
+			{"text": "A part that was on the bench or bought in the shop breaks it until the next forge." if Game.has_relic(&"red_wine") else "A part that was on the bench, bought in the shop, or a potion used on the totem breaks it until the next forge.", "color": TooltipCard.SUB},
 			{"text": "Only a pristine totem can fill a Pristine slot.", "color": TooltipCard.SUB}]]})
 
 	func _process(_d: float) -> void:

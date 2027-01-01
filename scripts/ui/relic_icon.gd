@@ -14,7 +14,6 @@ func _init(relic_id: StringName, px := 56) -> void:
 	id = relic_id
 	custom_minimum_size = Vector2(px, px)
 	size = custom_minimum_size
-	tooltip_text = " "
 	pivot_offset = size * 0.5
 
 
@@ -38,7 +37,7 @@ func flash() -> void:
 	_flash = 0.6
 
 
-func _get_tooltip(_at: Vector2) -> String:
+func tip_text(_at: Vector2) -> String:
 	return "%s\n%s" % [Cfg.relic(id).name, Cfg.relic_text(id)]
 
 
@@ -118,6 +117,8 @@ func _draw() -> void:
 			_badge("x%d" % Game.relic_count(id), true, Cfg.GOLD)
 		if id == &"metronome":
 			_badge(str(Game.metronome_left()), false, Cfg.GOOD)
+		if id == &"party_hat":
+			_badge(str(Game.party_left()), false, Cfg.GOOD)
 		# (user, 2026-12-27) and the Fishing Rod's chance, the Cash Register's sales to go.
 		if id == &"fishing_rod" and Game.has_relic(id):
 			_badge("%d%%" % roundi(Game.rod_chance() * 100.0), false, Cfg.GOOD)
@@ -149,5 +150,5 @@ func _badge(text: String, right: bool, col: Color) -> void:
 	draw_string(font, at, text, HORIZONTAL_ALIGNMENT_LEFT, -1, 32, col)
 
 
-func _make_custom_tooltip(_for_text: String) -> Object:
+func tip_card(_for_text: String) -> Object:
 	return TooltipCard.build(TooltipCard.relic_spec(id))

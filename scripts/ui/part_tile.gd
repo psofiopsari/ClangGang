@@ -22,7 +22,6 @@ func _init(r: String = "preview", i: int = 0, px: int = 128, p: Part = null) -> 
 	fixed_part = p
 	custom_minimum_size = Vector2(px, px)
 	size = Vector2(px, px)
-	tooltip_text = " "
 	mouse_filter = Control.MOUSE_FILTER_IGNORE if r == "preview" else Control.MOUSE_FILTER_STOP
 	mouse_entered.connect(func() -> void:
 		_hover = true
@@ -290,7 +289,7 @@ func _draw_rarity_word(r: Rect2, rarity: int) -> void:
 	draw_string(font, Vector2(pill.position.x + 6, pill.end.y - 5), t, HORIZONTAL_ALIGNMENT_LEFT, -1, Ui.fs(fs), col)
 
 
-func _get_tooltip(_at: Vector2) -> String:
+func tip_text(_at: Vector2) -> String:
 	if Game.demo:
 		return ""
 	var t := _tooltip_body()
@@ -301,7 +300,7 @@ func _get_tooltip(_at: Vector2) -> String:
 
 
 ## The designed tooltip card (the plain text above only switches the tooltip on).
-func _make_custom_tooltip(_for_text: String) -> Object:
+func tip_card(_for_text: String) -> Object:
 	var p := part()
 	match role:
 		"anvil":

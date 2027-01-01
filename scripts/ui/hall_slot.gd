@@ -31,7 +31,6 @@ func _init() -> void:
 func show_trophy(t: Dictionary) -> void:
 	_trophy = t
 	_parts = t.parts.map(func(d: Dictionary) -> Part: return Hall.part_from_dict(d))
-	tooltip_text = " "
 
 
 func show_combo(c: Dictionary) -> void:
@@ -39,7 +38,6 @@ func show_combo(c: Dictionary) -> void:
 	_found = Hall.is_found(c.id)
 	if _found:
 		_parts = Hall.found_totem(c)
-	tooltip_text = " "
 
 
 ## A poster of lost kid `k`: a dark face, no explanation, until it turns up.
@@ -58,7 +56,7 @@ static func day(date: String) -> String:
 	return "%d %s" % [int(p[2]), MONTHS[clampi(int(p[1]) - 1, 0, 11)]] if p.size() == 3 else ""
 
 
-func _make_custom_tooltip(_t: String) -> Object:
+func tip_card(_t: String) -> Object:
 	if not _trophy.is_empty():
 		return trophy_card(_trophy)
 	return combo_card(_combo) if not _combo.is_empty() else null   # empty boxes and posters: none
