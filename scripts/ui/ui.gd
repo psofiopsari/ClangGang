@@ -287,13 +287,10 @@ static func frame_style(margin := 18, name := "side_panel_224x352") -> StyleBox:
 
 ## A 1 art-pixel outline around a piece of art (4 neighbours: even on slopes), in one colour, on a canvas
 ## 1 px bigger on every side; draw it 1 art px up-left of the art. Cached.
-static func outline_of(name: String, col: Color) -> Texture2D:
-	var key := "%s|outline|%s" % [name, col.to_html()]
+static func outline_of(t: Texture2D, col: Color) -> Texture2D:
+	var key := "%s|outline|%s" % [t.resource_path, col.to_html()]
 	if _art.has(key):
 		return _art[key]
-	var t := art(name)
-	if t == null:
-		return null
 	var src := t.get_image()
 	if src.is_compressed():
 		src.decompress()

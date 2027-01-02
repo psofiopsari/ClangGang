@@ -11,11 +11,14 @@ const LEFT := 50.0
 const TOP := 130.0
 const SIDE := Rect2(1022, 130, 328, 800)
 const SIDE_FILL := Color("1a1622")
+const VIEW_H := 760.0               # the list scrolls in this height, above the "found" line
+const PAD := 6.0                    # room for the outlines and the frame, which the scroll box would cut
 const DARK := Color("2c2638")       # an icon not found yet
 const LOCK_COL := Color("4a4258")
 
 var _pages: Array[Control] = []
 var _tabs: Array[Button] = []
+var _icons := [[], []]              # per page: its icons
 var _page := 0
 var _picks: Array[StringName] = [&"", &""]   # per page: the last one looked at
 var _side: Control
@@ -126,27 +129,38 @@ func _clear(p: Control) -> void:
 func _build(i: int) -> void:
 	var p := _pages[i]
 	_clear(p)
-	var y := TOP
+	_icons[i].clear()
+	var sc := ScrollContainer.new()
+	sc.position = Vector2(LEFT - PAD, TOP)
+	sc.size = Vector2(PAD + COLS * PITCH + 18, VIEW_H)
+	sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	Ui.style_scroll_bar(sc)
+	p.add_child(sc)
+	var list := Control.new()
+	list.mouse_filter = Control.MOUSE_FILTER_PASS
+	sc.add_child(list)
+	var y := 0.0
 	for t in Cfg.TIER_NAMES.size():
 		var of_tier := rows(i).filter(func(r: Dictionary) -> bool: return r.tier == t)
 		if of_tier.is_empty():
 			continue
-		_put(p, String(Cfg.TIER_NAMES[t]).to_upper(), 16, Cfg.TIER_COLORS[t], Vector2(LEFT, y))
-		_put(p, "%d / %d" % [Found.count(KINDS[i], of_tier), of_tier.size()], 16, Cfg.MUTED, Vector2(LEFT + COLS * PITCH - 200, y), 200, HORIZONTAL_ALIGNMENT_RIGHT)
+		_put(list, String(Cfg.TIER_NAMES[t]).to_upper(), 16, Cfg.TIER_COLORS[t], Vector2(PAD, y))
+		_put(list, "%d / %d" % [Found.count(KINDS[i], of_tier), of_tier.size()], 16, Cfg.MUTED, Vector2(PAD + COLS * PITCH - 200, y), 200, HORIZONTAL_ALIGNMENT_RIGHT)
 		y += 38
 		for k in of_tier.size():
 			var ic := Icon.new(self, i, of_tier[k].id)
-			ic.position = Vector2(LEFT + (k % COLS) * PITCH, y + (k / COLS) * PITCH)
-			p.add_child(ic)
+			ic.position = Vector2(PAD + (k % COLS) * PITCH, y + (k / COLS) * PITCH)
+			list.add_child(ic)
+			_icons[i].append(ic)
 		y += ceili(of_tier.size() / float(COLS)) * PITCH + 18
+	list.custom_minimum_size = Vector2(PAD + COLS * PITCH, y)
 	_put(p, "%d / %d found" % [Found.count(KINDS[i], rows(i)), rows(i).size()], 22, Cfg.TEXT, Vector2(LEFT, 908))
 
 
 func _show_pick(id: StringName) -> void:
 	_picks[_page] = id
-	for c in _pages[_page].get_children():
-		if c is Icon:
-			c.queue_redraw()
+	for c: Icon in _icons[_page]:
+		c.queue_redraw()
 	_clear(_side)
 	var known := Found.has(KINDS[_page], id)
 	var r: Dictionary = Cfg.relic(id) if _page == 0 else Cfg.potion(id)
@@ -195,7 +209,7 @@ class Icon extends Control:
 		_k = k
 		_big = k > 2
 		size = Vector2.ONE * 32 * k
-		mouse_filter = Control.MOUSE_FILTER_IGNORE if _big else Control.MOUSE_FILTER_STOP
+		mouse_filter = Control.MOUSE_FILTER_IGNORE if _big else Control.MOUSE_FILTER_PASS
 		if not _big:
 			mouse_entered.connect(func() -> void: _s._show_pick(id))
 
@@ -211,7 +225,12 @@ class Icon extends Control:
 						draw_rect(Rect2(at + Vector2(x, y) * px, Vector2.ONE * px), LOCK_COL)
 		var t := FoundScreen.art(_i, id) if known else FoundScreen.shape(_i, id)
 		if t != null and not locked:
-			var sz := t.get_size() * maxi(1, mini(_k, int(size.x / t.get_width())))
-			draw_texture_rect(t, Rect2(((size - sz) * 0.5).round(), sz), false, Color.WHITE if known else DARK)
+			var k := maxi(1, mini(_k, int(size.x / t.get_width())))
+			var sz := t.get_size() * k
+			var at := ((size - sz) * 0.5).round()
+			if known and _i == 0:
+				RelicIcon.draw_outlined(self, id, t, at, k)
+			else:
+				draw_texture_rect(t, Rect2(at, sz), false, Color.WHITE if known else DARK)
 		if not _big and _s._picks[_i] == id:
-			PartDraw._frame(self, Rect2(Vector2.ZERO, size).grow(2), Cfg.TEXT, 2)
+			PartDraw._frame(self, Rect2(Vector2.ZERO, size).grow(4), Cfg.TEXT, 2)

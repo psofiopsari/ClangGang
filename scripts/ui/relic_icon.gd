@@ -87,6 +87,14 @@ static func art(relic_id: StringName) -> Texture2D:
 	return t
 
 
+## A relic's art `k` times its size with its top left at `at`, and around it an outline in its
+## rarity colour, one art pixel thick (user, 2027-01-02). The art itself stays as it is.
+static func draw_outlined(ci: CanvasItem, relic_id: StringName, tex: Texture2D, at: Vector2, k: int) -> void:
+	var line := Ui.outline_of(tex, Cfg.TIER_COLORS[int(Cfg.relic(relic_id).get("tier", 0))])
+	ci.draw_texture_rect(line, Rect2(at - Vector2.ONE * k, line.get_size() * k), false)
+	ci.draw_texture_rect(tex, Rect2(at, tex.get_size() * k), false)
+
+
 func _draw() -> void:
 	var r := Rect2(Vector2.ZERO, size)
 	var rel := Cfg.relic(id)
@@ -99,7 +107,7 @@ func _draw() -> void:
 		# The user's relic art (32 px) at a whole-number scale: 2x when there is room.
 		var k := maxi(1, int(size.x / tex.get_width()))
 		var sz := tex.get_size() * k
-		draw_texture_rect(tex, Rect2(((size - sz) * 0.5).round(), sz), false)
+		draw_outlined(self, id, tex, ((size - sz) * 0.5).round(), k)
 	else:
 		draw_rect(r, col.darkened(0.75))
 		PartDraw._frame(self, r, col, 2)

@@ -63,5 +63,10 @@ func _draw() -> void:
 		return
 	var t := FoundScreen.art(_queue[0][0], _queue[0][1])
 	if t != null:
-		var sz := t.get_size() * maxi(1, int(64.0 / t.get_width()))
-		draw_texture_rect(t, Rect2((Vector2(52, BOX.y * 0.5) - sz * 0.5).round(), sz), false)
+		var k := maxi(1, int(64.0 / t.get_width()))
+		var sz := t.get_size() * k
+		var at := (Vector2(52, BOX.y * 0.5) - sz * 0.5).round()
+		if _queue[0][0] == 0:
+			RelicIcon.draw_outlined(self, _queue[0][1], t, at, k)
+		else:
+			draw_texture_rect(t, Rect2(at, sz), false)

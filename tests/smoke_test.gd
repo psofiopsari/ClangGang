@@ -1533,6 +1533,15 @@ func _new_content() -> void:
 	for r in Cfg.RELICS:
 		tiers[r.tier] += 1
 	_check("relic tiers 24 / 30 / 35 / 18 (%s)" % str(tiers), tiers == [24, 30, 35, 18])
+	# Every relic's outline: its exact rarity colour, 1 art pixel around the art (user, 2027-01-02).
+	_check("every relic has an outline in its rarity colour", Cfg.RELICS.all(func(r: Dictionary) -> bool:
+		var line: Image = load("res://scripts/ui/ui.gd").outline_of(load("res://scripts/ui/relic_icon.gd").art(r.id), Cfg.TIER_COLORS[r.tier]).get_image()
+		var seen := {}
+		for y in line.get_height():
+			for x in line.get_width():
+				if line.get_pixel(x, y).a > 0.0:
+					seen[line.get_pixel(x, y).to_html(false)] = true
+		return line.get_size() == Vector2i(34, 34) and seen.keys() == [Cfg.TIER_COLORS[r.tier].to_html(false)]))
 	var ptiers := [0, 0, 0, 0]
 	for p in Cfg.POTIONS:
 		ptiers[p.tier] += 1
