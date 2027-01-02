@@ -1114,9 +1114,8 @@ class PristineBadge extends Control:
 
 	func tip_card(_t: String) -> Object:
 		return TooltipCard.build({"title": "Pristine", "color": Ui.PRISTINE, "sections": [[
-			{"text": "Only the forge and strikes have touched this totem.", "color": Cfg.TEXT},
-			{"text": "A part that was on the bench or bought in the shop breaks it until the next forge." if Game.has_relic(&"red_wine") else "A part that was on the bench, bought in the shop, or a potion used on the totem breaks it until the next forge.", "color": TooltipCard.SUB},
-			{"text": "Only a pristine totem can fill a Pristine slot.", "color": TooltipCard.SUB}]]})
+			{"text": "No bench parts or shop parts on this totem." if Game.has_relic(&"red_wine") else "No bench parts, shop parts or potions used on this totem.", "color": Cfg.TEXT},
+			{"text": "Pristine slots need a pristine totem.", "color": TooltipCard.SUB}]]})
 
 	func _process(_d: float) -> void:
 		if visible:
