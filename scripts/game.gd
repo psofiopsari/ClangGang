@@ -2276,7 +2276,7 @@ func potion_can_slot(b: int, i: int) -> bool:
 	var def: Dictionary = shelf[i].def
 	match po.id:
 		&"wish":
-			return not def.get("wished", false) and not (def.conds as Array).is_empty()
+			return not (def.conds as Array).is_empty()   # as many as you like (user, 2027-01-02)
 		&"mulligan":
 			return not def.get("mulled", false)
 		&"smudge":
@@ -2414,7 +2414,6 @@ func use_potion_slot(b: int, i: int) -> bool:
 	var text := ""
 	match po.id:
 		&"wish":
-			shelf[i].def.wished = true
 			meet_requirement(i)
 			text = "Met"
 		&"mulligan":

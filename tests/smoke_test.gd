@@ -1626,12 +1626,20 @@ func _new_content() -> void:
 	# Wish needs its slot open.
 	G.new_run(76)
 	G.set_shelf([{"conds": [{"t": "shape_at", "pos": 0, "shape": S.CIRCLE}, {"t": "shape_at", "pos": 1, "shape": S.CIRCLE}]}, {"conds": [{"t": "shape_at", "pos": 0, "shape": S.SQUARE}]}])
-	# Wish: meets the last requirement and fills the slot; once per slot.
+	# Wish: meets the last requirement and fills the slot; as many per slot as you like (user, 2027-01-02).
 	G.bench[0] = Potion.make(&"wish")
 	g = G.gold
 	_check("wish fills a one-requirement slot", G.use_potion_slot(0, 1) and G.shelf[1].totem != null and G.gold > g)
 	G.bench[0] = Potion.make(&"wish")
 	_check("wish is refused on a filled slot", not G.potion_can_slot(0, 1))
+	# The next Wish works on a slot that had one.
+	G.set_shelf([{"conds": [{"t": "shape_at", "pos": 0, "shape": S.CIRCLE}, {"t": "shape_at", "pos": 1, "shape": S.CIRCLE}]}])
+	G.bench[0] = Potion.make(&"wish")
+	G.bench[1] = Potion.make(&"wish")
+	_check("two wishes on one slot fill it", G.use_potion_slot(0, 0) and G.shelf[0].totem == null and G.potion_can_slot(1, 0) and G.use_potion_slot(1, 0) and G.shelf[0].totem != null)
+	G.new_run(76)
+	G.set_shelf([{"conds": [{"t": "shape_at", "pos": 0, "shape": S.CIRCLE}]}])
+	G.bench[0] = Potion.make(&"wish")
 	# Wish on a Pristine slot: the pristine requirement stays.
 	G.set_shelf([{"conds": [{"t": "shape_at", "pos": 0, "shape": S.CIRCLE}], "pristine": true}])
 	_check("wish on a pristine slot leaves it waiting for a pristine totem", G.use_potion_slot(0, 0) and G.shelf[0].totem == null and G.shelf[0].text == "Any totem")
