@@ -164,6 +164,7 @@ func _run() -> void:
 	_twelve()
 	_after_roll()
 	_six()
+	_six_commons()
 	await _tips()
 	await _stage_win()
 	await _fast_odds()
@@ -400,7 +401,7 @@ func _relics() -> void:
 		if Cfg.relic_text(r.id) == "":
 			_check("%s has a text" % r.name, false)
 	print("  relics: %d in the shop, %d disabled" % [Cfg.RELICS.size(), Cfg.RELICS_DISABLED.size()])
-	_check("101 relics", Cfg.RELICS.size() == 101)
+	_check("107 relics", Cfg.RELICS.size() == 107)
 	_check("renamed: Nyx, Piggy Bank", Cfg.relic(&"lucky_anvil").name == "Nyx" and Cfg.relic(&"coin_magnet").name == "Piggy Bank")
 	_check("apple text: 'Circle +3%%' (%s)" % Cfg.relic_text(&"apple"), Cfg.relic_text(&"apple") == "Circle +3%")
 	var b0: Dictionary = Roller.default_mods()
@@ -411,9 +412,9 @@ func _relics() -> void:
 	G.open_shop()
 	var price_ok := true
 	for o in G.shop_relics:
-		price_ok = price_ok and o.price == roundi(Cfg.relic_price(Cfg.relic(o.id)) * 1.725)
+		price_ok = price_ok and o.price == Cfg.relic_price(Cfg.relic(o.id))
 	G.close_shop()
-	_check("shop relic prices x1.725", price_ok and Cfg.boosted(Cfg.RELIC_TIER_PRICES[0]) == 52)
+	_check("shop relic prices are the full ones", price_ok)
 	_check("17 legendary relics", Cfg.RELICS.filter(func(r: Dictionary) -> bool: return r.tier == Cfg.Tier.LEGENDARY).size() == 17)
 	_check("trigger texts: 'On sell: +1 gold...', passive ones plain", Cfg.relic_text(&"growing_anvil").begins_with("On sell: +1 gold") and Cfg.relic_text(&"lucky_anvil") == "Rare chance +3%" and Cfg.relic_text(&"hot_hand").begins_with("On fill:"))
 	_check("the tag says Stacks (max 2) for Traffic Cone", Cfg.relic_tag(&"deep_bench") == "Legendary  -  Stacks (max 2)")
@@ -1510,11 +1511,11 @@ func _new_content() -> void:
 	var C := Cfg.Col
 	if _shop_due():
 		G.close_shop()
-	_check("101 relics and 24 potions", Cfg.RELICS.size() == 101 and Cfg.POTIONS.size() == 24)
+	_check("107 relics and 24 potions", Cfg.RELICS.size() == 107 and Cfg.POTIONS.size() == 24)
 	var tiers := [0, 0, 0, 0]
 	for r in Cfg.RELICS:
 		tiers[r.tier] += 1
-	_check("relic tiers 18 / 30 / 36 / 17 (%s)" % str(tiers), tiers == [18, 30, 36, 17])
+	_check("relic tiers 24 / 30 / 36 / 17 (%s)" % str(tiers), tiers == [24, 30, 36, 17])
 	var ptiers := [0, 0, 0, 0]
 	for p in Cfg.POTIONS:
 		ptiers[p.tier] += 1
@@ -2265,6 +2266,106 @@ func _six() -> void:
 	G.bench[0] = Potion.make(&"mirror")
 	G.use_potion(0, 1)
 	_check("red wine: Mirror on Tiny Hammer's part too", G.is_pristine() and (G.anvil[1] as Part).shape == S.STAR)
+	G.relic_fired.disconnect(fire)
+	G.new_run(12)
+
+
+## The six commons (2027-01-02) and the price of every relic.
+func _six_commons() -> void:
+	var S := Cfg.Shape
+	var C := Cfg.Col
+	G.odds_in_background = true
+	if _shop_due():
+		G.close_shop()
+	var icons = load("res://scripts/ui/relic_icon.gd")
+	var ids: Array[StringName] = [&"horseshoe", &"pillow", &"lipstick", &"dice", &"cactus", &"sunglasses"]
+	_check("six commons: art, a text, one copy, 60/75/90/75/60/75", ids.all(func(id: StringName) -> bool:
+		return icons.art(id) != null and Cfg.relic_text(id) != "" and not Cfg.relic(id).stack and Cfg.relic(id).tier == Cfg.Tier.COMMON)
+		and ids.map(func(id: StringName) -> int: return Cfg.relic_price(Cfg.relic(id))) == [60, 75, 90, 75, 60, 75])
+	_check("every relic has a price step", Cfg.RELICS.all(func(r: Dictionary) -> bool: return int(r.get("step", 0)) in [1, 2, 3]))
+	_check("prices: Apple 60, Receipt 150, Trophy 240, Red Wine 400", ["Apple", "Receipt", "Trophy", "Red Wine"].map(func(n: String) -> int: return Cfg.relic_price(Cfg.RELICS.filter(func(r: Dictionary) -> bool: return r.name == n)[0])) == [60, 150, 240, 400])
+	var fired: Array = []
+	var fire := func(id: StringName, where: String, _t: String) -> void: fired.append([id, where])
+	G.relic_fired.connect(fire)
+	# Horseshoe and Cactus: the start of a stage.
+	G.new_run(12)
+	G.gain_relic(&"horseshoe")
+	G.gain_relic(&"cactus")
+	var ok := true
+	for k in 3:
+		G.bench[0] = null
+		G.debug_clear_stage()
+		fired.clear()
+		G.next_stage()
+		ok = ok and G.bonus_forges == 1 and G.forge_limit() == Stages.limit(G.stage) + G.carry + 1 and [&"horseshoe", "forges"] in fired
+		ok = ok and G.bench[0] is Potion and Cfg.potion(G.bench[0].id).tier == Cfg.Tier.COMMON and [&"cactus", "bench:0"] in fired
+	_check("horseshoe: +1 forge each stage; cactus: a common potion", ok)
+	for i in G.bench.size():
+		G.bench[i] = Part.make(S.STAR, C.RED, 0)
+	G.debug_clear_stage()
+	fired.clear()
+	G.next_stage()
+	_check("cactus: a full bench gets none", not fired.any(func(f: Array) -> bool: return f[0] == &"cactus") and G.bench.all(func(b: Variant) -> bool: return b is Part))
+	# Pillow: the first strike never lowers, the second can.
+	G.new_run(12)
+	G.gain_relic(&"pillow")
+	var first := true
+	var second_fell := false
+	fired.clear()
+	for k in 30:
+		if _shop_due():
+			G.close_shop()
+		_forge([Part.make(S.STAR, C.RED, 4), Part.make(S.STAR, C.RED, 4), Part.make(S.STAR, C.RED, 4)])
+		G.charges = 5
+		G.strike(0)
+		first = first and (G.anvil[0] as Part).rarity >= 4
+		G.strike(1)
+		second_fell = second_fell or (G.anvil[1] as Part).rarity < 4
+		G.bonus_forges += 1
+	_check("pillow: only the first strike on each totem is safe", first and second_fell and [&"pillow", "anvil:0"] in fired and not [&"pillow", "anvil:1"] in fired)
+	# Lipstick: the first benched part of the stage.
+	G.new_run(12)
+	G.gain_relic(&"lipstick")
+	_forge([Part.make(S.STAR, C.RED, 5), Part.make(S.CIRCLE, C.BLUE, 1), Part.make(S.STAR, C.RED, 1)])
+	G.charges = 5
+	G.anvil_to_bench(0, 0)
+	var mythic: bool = not G.lipstick_used and (G.bench[0] as Part).rarity == 5
+	G.bench_to_anvil(0, 1)   # a swap benches the circle
+	var up: bool = (G.bench[0] as Part).rarity == 2 and (G.bench[0] as Part).shape == S.CIRCLE and G.lipstick_used
+	G.anvil_to_bench(2, 1)
+	_check("lipstick: the first benched part only, a swap counts, a mythic doesn't use it up", mythic and up and (G.bench[1] as Part).rarity == 1)
+	G.debug_clear_stage()
+	G.next_stage()
+	_check("lipstick: ready again next stage", not G.lipstick_used)
+	# Dice: every shop reroll, the free one too.
+	G.new_run(12)
+	G.gold = 1000
+	G.gain_relic(&"dice")
+	G.gain_relic(&"boomerang")
+	G.open_shop()
+	var b: int = G.bonus_forges
+	G.reroll_shop()
+	G.reroll_shop()
+	G.gold = 0
+	G.reroll_shop()
+	_check("dice: +1 forge per reroll, free ones too, none without gold", G.bonus_forges == b + 2)
+	G.close_shop()
+	# Sunglasses: filled without a strike; bench moves are allowed.
+	var got: Array = []
+	for how in 3:
+		G.new_run(12)
+		G.gain_relic(&"sunglasses")
+		G.set_shelf([{"conds": [{"t": "shape_at", "pos": 2, "shape": S.STAR}]}, {"conds": [{"t": "shape_at", "pos": 0, "shape": S.CIRCLE}]}])
+		_forge([Part.make(S.STAR, C.RED, 0), Part.make(S.CIRCLE, C.BLUE, 0), Part.make(S.STAR, C.RED, 0)])
+		G.charges = 5
+		if how == 1:
+			G.strike(0)
+		elif how == 2:
+			G.bench[0] = Part.make(S.SQUARE, C.RED, 0)
+			G.bench_to_anvil(0, 0)
+		G.place(0)
+		got.append(G.bonus_forges)
+	_check("sunglasses: +1 forge, not after a strike, a bench part is fine %s" % [got], got == [1, 0, 1])
 	G.relic_fired.disconnect(fire)
 	G.new_run(12)
 

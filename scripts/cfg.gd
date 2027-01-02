@@ -68,15 +68,14 @@ const BENCH_SHOP_PARTS_ONLY := false
 
 # --- Shop ----------------------------------------------------------------
 const SHOP_EVERY := 10
-const REROLL_START := 50               # shop reroll (user 2026-12-18): 50, then doubles each time (100, 200, 400...) for the whole run
+const REROLL_START := 50               # shop reroll (user 2026-12-18): 50, then doubles each time (100, 200, 400...), from 50 again in the next shop
 const SHOP_RELICS := 3
 const SHOP_PARTS := 2           # (Handoff 2, 8c: was 3)
 const SHOP_PRICE_MULT := 4          # a shop part costs 4x what it sells for
 const SHOP_PRICE_MIN := 6
 const TOTEM_TIP := "Your totem: three parts, top, middle, bottom"   # shown once, on the first forge ever
 const TOTEM_TIP_TIME := 4.0
-const SHOP_PRICE_BOOST := 1.725     # every shop price: relics, parts, potions. x1.5 (Handoff 2), then +15% (user, 2026-12-25)
-const RELIC_PRICE_UP := 1.15        # (user, 2026-12-20) relics only: +15% on top (playtest; no relic limit)
+const SHOP_PRICE_BOOST := 1.725     # shop parts and potions (relics have their own full prices). x1.5 (Handoff 2), then +15% (user, 2026-12-25)
 const SHOP_VALUE_MAX := 60           # a shop part sells for at most 60, so it costs at most 240
 const SHOP_RARITY_WEIGHTS: Array[float] = [30.0, 30.0, 22.0, 11.5, 6.0, 0.5]
 const SHOP_STAR_CHANCE := 0.15
@@ -101,14 +100,16 @@ const HOT_IRON_COOLDOWN := 0.3
 
 
 # Handoff 2 relics. Tiers: common, uncommon, rare, legendary; the shop picks a tier by
-# RELIC_TIER_WEIGHTS, then a relic of it, priced by RELIC_TIER_PRICES (placeholders).
+# RELIC_TIER_WEIGHTS, then a relic of it, priced by RELIC_PRICES.
 # "stack": the relic can be owned many times (its icon shows the count); otherwise it is
 # unique and leaves the shop pool once owned. "trigger": the keyword its text starts with.
 enum Tier { COMMON, UNCOMMON, RARE, LEGENDARY }
 const TIER_NAMES := ["Common", "Uncommon", "Rare", "Legendary"]
 const TIER_COLORS: Array[Color] = [Color("a8a6b4"), Color("5f7bff"), Color("ffd23f"), Color("ff8a1e")]
 const RELIC_TIER_WEIGHTS: Array[float] = [55.0, 39.0, 5.0, 1.0]   # per shop relic slot (placeholder)
-const RELIC_TIER_PRICES: Array[int] = [30, 45, 65, 100]
+# What a relic costs in the shop, in full: its tier, then its "step" (1 cheap, 2 middle, 3 pricey).
+# (user, 2027-01-02) every step picked by the user. Receipt and Lollipop come off these.
+const RELIC_PRICES: Array[Array] = [[60, 75, 90], [100, 125, 150], [160, 200, 240], [250, 325, 400]]
 # Trigger keywords: the card text starts with one, then a colon. Passive relics have none.
 const TRIGGER_NAMES := {&"forge": "On forge", &"strike": "On strike", &"sell": "On sell",
 	&"fill": "On fill", &"place": "On fill", &"recycle": "On recycle", &"gold": "On gold gain",
@@ -162,117 +163,124 @@ const WILD_CARD_BREAKS_STRAIGHT := true     # (flag) a Wild Card part is no long
 # "max": a stackable relic leaves the shop pool at that many copies. "tint": the icon's
 # colour instead of the tier's (the four crayons share one icon, recoloured).
 const RELICS: Array[Dictionary] = [
-	{"id": &"lucky_anvil", "name": "Nyx", "tier": Tier.COMMON, "stack": true, "trigger": &"passive", "odds": true},
-	{"id": &"quick_strike", "name": "Instant Coffee", "tier": Tier.RARE, "stack": true, "trigger": &"passive"},
-	{"id": &"coin_magnet", "name": "Piggy Bank", "tier": Tier.COMMON, "stack": true, "trigger": &"passive"},
-	{"id": &"spark_plug", "name": "Coupon", "tier": Tier.COMMON, "stack": true, "trigger": &"passive"},
-	{"id": &"lucky_tin", "name": "High Heel", "tier": Tier.COMMON, "stack": false, "trigger": &"passive"},
-	{"id": &"apple", "name": "Apple", "tier": Tier.COMMON, "stack": true, "trigger": &"passive", "odds": true, "shape_up": Shape.CIRCLE},
-	{"id": &"sticky_note", "name": "Sticky Note", "tier": Tier.COMMON, "stack": true, "trigger": &"passive", "odds": true, "shape_up": Shape.SQUARE},
-	{"id": &"pizza_slice", "name": "Pizza Slice", "tier": Tier.COMMON, "stack": true, "trigger": &"passive", "odds": true, "shape_up": Shape.TRIANGLE},
-	{"id": &"steady_hands", "name": "Free Sample", "tier": Tier.UNCOMMON, "stack": false, "trigger": &"strike"},
-	{"id": &"double_down", "name": "Twin Yolk", "tier": Tier.RARE, "stack": false, "trigger": &"passive"},
-	{"id": &"pocket_furnace", "name": "Gold Tooth", "tier": Tier.UNCOMMON, "stack": true, "trigger": &"passive"},
-	{"id": &"twin_seeds", "name": "Walkie Talkie", "tier": Tier.UNCOMMON, "stack": true, "trigger": &"passive", "odds": true},
-	{"id": &"rainbow_dust", "name": "Chameleon", "tier": Tier.UNCOMMON, "stack": true, "trigger": &"passive", "odds": true},
-	{"id": &"star_seeker", "name": "Sheriff", "tier": Tier.UNCOMMON, "stack": true, "trigger": &"passive", "odds": true},
-	{"id": &"wild_seeds", "name": "Clay", "tier": Tier.UNCOMMON, "stack": true, "trigger": &"passive", "odds": true},
-	{"id": &"fine_metal", "name": "Rubber Duck", "tier": Tier.UNCOMMON, "stack": true, "trigger": &"passive", "odds": true},
-	{"id": &"crown", "name": "Crown Temple", "tier": Tier.RARE, "stack": true, "trigger": &"passive", "odds": true},
-	{"id": &"comet", "name": "Comet", "tier": Tier.LEGENDARY, "stack": true, "trigger": &"passive", "odds": true},
-	{"id": &"hoarders_bench", "name": "Toolbox", "tier": Tier.UNCOMMON, "stack": true, "trigger": &"passive"},
-	{"id": &"haggler", "name": "Receipt", "tier": Tier.UNCOMMON, "stack": false, "trigger": &"passive"},
-	{"id": &"ink_bottle", "name": "Ink Bottle", "tier": Tier.UNCOMMON, "stack": true, "trigger": &"forge"},
-	{"id": &"red_crayon", "name": "Red Crayon", "tier": Tier.UNCOMMON, "stack": true, "trigger": &"passive", "odds": true, "crayon": Col.RED},
-	{"id": &"blue_crayon", "name": "Blue Crayon", "tier": Tier.UNCOMMON, "stack": true, "trigger": &"passive", "odds": true, "crayon": Col.BLUE},
-	{"id": &"green_crayon", "name": "Green Crayon", "tier": Tier.UNCOMMON, "stack": true, "trigger": &"passive", "odds": true, "crayon": Col.GREEN},
-	{"id": &"yellow_crayon", "name": "Yellow Crayon", "tier": Tier.UNCOMMON, "stack": true, "trigger": &"passive", "odds": true, "crayon": Col.YELLOW},
-	{"id": &"hot_hand", "name": "Chili Pepper", "tier": Tier.UNCOMMON, "stack": false, "trigger": &"fill"},
-	{"id": &"bullseye", "name": "Bullseye", "tier": Tier.RARE, "stack": false, "trigger": &"forge", "odds": true},
-	{"id": &"deep_bench", "name": "Traffic Cone", "tier": Tier.LEGENDARY, "stack": true, "max": DEEP_BENCH_MAX, "trigger": &"passive"},
-	{"id": &"early_bird", "name": "Early Bird", "tier": Tier.RARE, "stack": true, "max": EARLY_BIRD_MAX, "trigger": &"passive"},
-	{"id": &"triangle_truth", "name": "Ketchup", "tier": Tier.RARE, "stack": false, "trigger": &"passive", "odds": true},
-	{"id": &"mirror_anvil", "name": "Matchbox", "tier": Tier.RARE, "stack": false, "trigger": &"forge", "odds": true},
-	{"id": &"head_start", "name": "Pineapple", "tier": Tier.RARE, "stack": false, "trigger": &"stage"},
-	{"id": &"growing_anvil", "name": "Basil", "tier": Tier.RARE, "stack": false, "trigger": &"sell"},
-	{"id": &"spare_parts", "name": "Oven Mitt", "tier": Tier.RARE, "stack": false, "trigger": &"sell"},
-	{"id": &"perfect_pitch", "name": "Tuning Fork", "tier": Tier.RARE, "stack": false, "trigger": &"fill"},
-	{"id": &"batteries", "name": "Battery", "art": "batteries", "tier": Tier.RARE, "stack": true, "trigger": &"passive"},
+	{"id": &"lucky_anvil", "name": "Nyx", "tier": Tier.COMMON, "step": 2, "stack": true, "trigger": &"passive", "odds": true},
+	{"id": &"quick_strike", "name": "Instant Coffee", "tier": Tier.RARE, "step": 1, "stack": true, "trigger": &"passive"},
+	{"id": &"coin_magnet", "name": "Piggy Bank", "tier": Tier.COMMON, "step": 1, "stack": true, "trigger": &"passive"},
+	{"id": &"spark_plug", "name": "Coupon", "tier": Tier.COMMON, "step": 2, "stack": true, "trigger": &"passive"},
+	{"id": &"lucky_tin", "name": "High Heel", "tier": Tier.COMMON, "step": 1, "stack": false, "trigger": &"passive"},
+	{"id": &"apple", "name": "Apple", "tier": Tier.COMMON, "step": 1, "stack": true, "trigger": &"passive", "odds": true, "shape_up": Shape.CIRCLE},
+	{"id": &"sticky_note", "name": "Sticky Note", "tier": Tier.COMMON, "step": 1, "stack": true, "trigger": &"passive", "odds": true, "shape_up": Shape.SQUARE},
+	{"id": &"pizza_slice", "name": "Pizza Slice", "tier": Tier.COMMON, "step": 1, "stack": true, "trigger": &"passive", "odds": true, "shape_up": Shape.TRIANGLE},
+	{"id": &"steady_hands", "name": "Free Sample", "tier": Tier.UNCOMMON, "step": 3, "stack": false, "trigger": &"strike"},
+	{"id": &"double_down", "name": "Twin Yolk", "tier": Tier.RARE, "step": 2, "stack": false, "trigger": &"passive"},
+	{"id": &"pocket_furnace", "name": "Gold Tooth", "tier": Tier.UNCOMMON, "step": 2, "stack": true, "trigger": &"passive"},
+	{"id": &"twin_seeds", "name": "Walkie Talkie", "tier": Tier.UNCOMMON, "step": 3, "stack": true, "trigger": &"passive", "odds": true},
+	{"id": &"rainbow_dust", "name": "Chameleon", "tier": Tier.UNCOMMON, "step": 2, "stack": true, "trigger": &"passive", "odds": true},
+	{"id": &"star_seeker", "name": "Sheriff", "tier": Tier.UNCOMMON, "step": 1, "stack": true, "trigger": &"passive", "odds": true},
+	{"id": &"wild_seeds", "name": "Clay", "tier": Tier.UNCOMMON, "step": 2, "stack": true, "trigger": &"passive", "odds": true},
+	{"id": &"fine_metal", "name": "Rubber Duck", "tier": Tier.UNCOMMON, "step": 1, "stack": true, "trigger": &"passive", "odds": true},
+	{"id": &"crown", "name": "Crown Temple", "tier": Tier.RARE, "step": 2, "stack": true, "trigger": &"passive", "odds": true},
+	{"id": &"comet", "name": "Comet", "tier": Tier.LEGENDARY, "step": 1, "stack": true, "trigger": &"passive", "odds": true},
+	{"id": &"hoarders_bench", "name": "Toolbox", "tier": Tier.UNCOMMON, "step": 2, "stack": true, "trigger": &"passive"},
+	{"id": &"haggler", "name": "Receipt", "tier": Tier.UNCOMMON, "step": 3, "stack": false, "trigger": &"passive"},
+	{"id": &"ink_bottle", "name": "Ink Bottle", "tier": Tier.UNCOMMON, "step": 1, "stack": true, "trigger": &"forge"},
+	{"id": &"red_crayon", "name": "Red Crayon", "tier": Tier.UNCOMMON, "step": 1, "stack": true, "trigger": &"passive", "odds": true, "crayon": Col.RED},
+	{"id": &"blue_crayon", "name": "Blue Crayon", "tier": Tier.UNCOMMON, "step": 1, "stack": true, "trigger": &"passive", "odds": true, "crayon": Col.BLUE},
+	{"id": &"green_crayon", "name": "Green Crayon", "tier": Tier.UNCOMMON, "step": 1, "stack": true, "trigger": &"passive", "odds": true, "crayon": Col.GREEN},
+	{"id": &"yellow_crayon", "name": "Yellow Crayon", "tier": Tier.UNCOMMON, "step": 1, "stack": true, "trigger": &"passive", "odds": true, "crayon": Col.YELLOW},
+	{"id": &"hot_hand", "name": "Chili Pepper", "tier": Tier.UNCOMMON, "step": 1, "stack": false, "trigger": &"fill"},
+	{"id": &"bullseye", "name": "Bullseye", "tier": Tier.RARE, "step": 1, "stack": false, "trigger": &"forge", "odds": true},
+	{"id": &"deep_bench", "name": "Traffic Cone", "tier": Tier.LEGENDARY, "step": 2, "stack": true, "max": DEEP_BENCH_MAX, "trigger": &"passive"},
+	{"id": &"early_bird", "name": "Early Bird", "tier": Tier.RARE, "step": 1, "stack": true, "max": EARLY_BIRD_MAX, "trigger": &"passive"},
+	{"id": &"triangle_truth", "name": "Ketchup", "tier": Tier.RARE, "step": 3, "stack": false, "trigger": &"passive", "odds": true},
+	{"id": &"mirror_anvil", "name": "Matchbox", "tier": Tier.RARE, "step": 1, "stack": false, "trigger": &"forge", "odds": true},
+	{"id": &"head_start", "name": "Pineapple", "tier": Tier.RARE, "step": 3, "stack": false, "trigger": &"stage"},
+	{"id": &"growing_anvil", "name": "Basil", "tier": Tier.RARE, "step": 2, "stack": false, "trigger": &"sell"},
+	{"id": &"spare_parts", "name": "Oven Mitt", "tier": Tier.RARE, "step": 3, "stack": false, "trigger": &"sell"},
+	{"id": &"perfect_pitch", "name": "Tuning Fork", "tier": Tier.RARE, "step": 3, "stack": false, "trigger": &"fill"},
+	{"id": &"batteries", "name": "Battery", "art": "batteries", "tier": Tier.RARE, "step": 2, "stack": true, "trigger": &"passive"},
 	# Handoff 2 (2026-12-17): 14 new relics. "art": the art file when it isn't the name.
-	{"id": &"paycheck", "name": "Paycheck", "tier": Tier.COMMON, "stack": true, "trigger": &"stage"},
-	{"id": &"metronome", "name": "Metronome", "tier": Tier.COMMON, "stack": false, "trigger": &"passive"},
-	{"id": &"dirty_sock", "name": "Dirty Sock", "tier": Tier.COMMON, "stack": false, "trigger": &"forge", "art": "socks"},
-	{"id": &"parcel", "name": "Parcel", "tier": Tier.UNCOMMON, "stack": true, "trigger": &"stage"},
-	{"id": &"ladybug", "name": "Ladybug", "tier": Tier.LEGENDARY, "stack": false, "trigger": &"forge"},
-	{"id": &"trophy", "name": "Trophy", "tier": Tier.RARE, "stack": false, "trigger": &"forge"},
-	{"id": &"beach_ball", "name": "Beach Ball", "tier": Tier.RARE, "stack": false, "trigger": &"passive", "odds": true},
-	{"id": &"umbrella", "name": "Umbrella", "tier": Tier.LEGENDARY, "stack": false, "trigger": &"passive"},
-	{"id": &"disco_ball", "name": "Disco Ball", "tier": Tier.LEGENDARY, "stack": false, "trigger": &"passive", "odds": true},
-	{"id": &"anchor", "name": "Anchor", "tier": Tier.LEGENDARY, "stack": false, "trigger": &"passive"},
-	{"id": &"lollipop", "name": "Lollipop", "tier": Tier.LEGENDARY, "stack": false, "trigger": &"passive"},
-	{"id": &"spellbook", "name": "Spellbook", "tier": Tier.LEGENDARY, "stack": false, "trigger": &"stage"},
-	{"id": &"jackpot", "name": "Jackpot", "tier": Tier.LEGENDARY, "stack": false, "trigger": &"forge"},
-	{"id": &"four_leaf_clover", "name": "Four-Leaf Clover", "tier": Tier.LEGENDARY, "stack": false, "trigger": &"forge", "art": "four_leaf_clover"},
+	{"id": &"paycheck", "name": "Paycheck", "tier": Tier.COMMON, "step": 1, "stack": true, "trigger": &"stage"},
+	{"id": &"metronome", "name": "Metronome", "tier": Tier.COMMON, "step": 3, "stack": false, "trigger": &"passive"},
+	{"id": &"dirty_sock", "name": "Dirty Sock", "tier": Tier.COMMON, "step": 3, "stack": false, "trigger": &"forge", "art": "socks"},
+	{"id": &"parcel", "name": "Parcel", "tier": Tier.UNCOMMON, "step": 1, "stack": true, "trigger": &"stage"},
+	{"id": &"ladybug", "name": "Ladybug", "tier": Tier.LEGENDARY, "step": 1, "stack": false, "trigger": &"forge"},
+	{"id": &"trophy", "name": "Trophy", "tier": Tier.RARE, "step": 3, "stack": false, "trigger": &"forge"},
+	{"id": &"beach_ball", "name": "Beach Ball", "tier": Tier.RARE, "step": 3, "stack": false, "trigger": &"passive", "odds": true},
+	{"id": &"umbrella", "name": "Umbrella", "tier": Tier.LEGENDARY, "step": 1, "stack": false, "trigger": &"passive"},
+	{"id": &"disco_ball", "name": "Disco Ball", "tier": Tier.LEGENDARY, "step": 2, "stack": false, "trigger": &"passive", "odds": true},
+	{"id": &"anchor", "name": "Anchor", "tier": Tier.LEGENDARY, "step": 1, "stack": false, "trigger": &"passive"},
+	{"id": &"lollipop", "name": "Lollipop", "tier": Tier.LEGENDARY, "step": 1, "stack": false, "trigger": &"passive"},
+	{"id": &"spellbook", "name": "Spellbook", "tier": Tier.LEGENDARY, "step": 1, "stack": false, "trigger": &"stage"},
+	{"id": &"jackpot", "name": "Jackpot", "tier": Tier.LEGENDARY, "step": 1, "stack": false, "trigger": &"forge"},
+	{"id": &"four_leaf_clover", "name": "Four-Leaf Clover", "tier": Tier.LEGENDARY, "step": 3, "stack": false, "trigger": &"forge", "art": "four_leaf_clover"},
 	# Handoff 2 (second version, 2026-12-18): 9 more relics.
-	{"id": &"bowling_pin", "name": "Bowling Pin", "tier": Tier.COMMON, "stack": true, "trigger": &"strike"},
-	{"id": &"teapot", "name": "Teapot", "tier": Tier.COMMON, "stack": false, "trigger": &"passive"},
-	{"id": &"funnel", "name": "Funnel", "tier": Tier.COMMON, "stack": true, "trigger": &"recycle"},
-	{"id": &"medal", "name": "Medal", "tier": Tier.UNCOMMON, "stack": true, "trigger": &"fill"},
-	{"id": &"price_tag", "name": "Price Tag", "tier": Tier.RARE, "stack": false, "trigger": &"passive"},
-	{"id": &"domino", "name": "Domino", "tier": Tier.RARE, "stack": true, "trigger": &"fill"},
-	{"id": &"wishing_well", "name": "Wishing Well", "tier": Tier.RARE, "stack": false, "trigger": &"gold", "odds": true},
-	{"id": &"hourglass", "name": "Hourglass", "tier": Tier.LEGENDARY, "stack": false, "trigger": &"forge", "odds": true},
-	{"id": &"cauldron", "name": "Cauldron", "tier": Tier.LEGENDARY, "stack": false, "trigger": &"sell"},
+	{"id": &"bowling_pin", "name": "Bowling Pin", "tier": Tier.COMMON, "step": 2, "stack": true, "trigger": &"strike"},
+	{"id": &"teapot", "name": "Teapot", "tier": Tier.COMMON, "step": 3, "stack": false, "trigger": &"passive"},
+	{"id": &"funnel", "name": "Funnel", "tier": Tier.COMMON, "step": 1, "stack": true, "trigger": &"recycle"},
+	{"id": &"medal", "name": "Medal", "tier": Tier.UNCOMMON, "step": 1, "stack": true, "trigger": &"fill"},
+	{"id": &"price_tag", "name": "Price Tag", "tier": Tier.RARE, "step": 2, "stack": false, "trigger": &"passive"},
+	{"id": &"domino", "name": "Domino", "tier": Tier.RARE, "step": 1, "stack": true, "trigger": &"fill"},
+	{"id": &"wishing_well", "name": "Wishing Well", "tier": Tier.RARE, "step": 2, "stack": false, "trigger": &"gold", "odds": true},
+	{"id": &"hourglass", "name": "Hourglass", "tier": Tier.LEGENDARY, "step": 1, "stack": false, "trigger": &"forge", "odds": true},
+	{"id": &"cauldron", "name": "Cauldron", "tier": Tier.LEGENDARY, "step": 3, "stack": false, "trigger": &"sell"},
 	# Odds relics designed with the user (2026-12-19).
-	{"id": &"old_boot", "name": "Old Boot", "tier": Tier.COMMON, "stack": false, "trigger": &"forge", "odds": true},
-	{"id": &"top_hat", "name": "Top Hat", "tier": Tier.UNCOMMON, "stack": false, "trigger": &"forge", "odds": true},
-	{"id": &"belt", "name": "Belt", "tier": Tier.RARE, "stack": false, "trigger": &"forge", "odds": true},
-	{"id": &"wishbone", "name": "Wishbone", "tier": Tier.RARE, "stack": false, "trigger": &"forge", "odds": true},
-	{"id": &"snowball", "name": "Snowball", "tier": Tier.RARE, "stack": false, "trigger": &"forge", "odds": true},
-	{"id": &"cherries", "name": "Cherries", "tier": Tier.UNCOMMON, "stack": false, "trigger": &"passive", "odds": true},
-	{"id": &"treasure_map", "name": "Treasure Map", "tier": Tier.RARE, "stack": false, "trigger": &"passive", "odds": true},
+	{"id": &"old_boot", "name": "Old Boot", "tier": Tier.COMMON, "step": 3, "stack": false, "trigger": &"forge", "odds": true},
+	{"id": &"top_hat", "name": "Top Hat", "tier": Tier.UNCOMMON, "step": 3, "stack": false, "trigger": &"forge", "odds": true},
+	{"id": &"belt", "name": "Belt", "tier": Tier.RARE, "step": 1, "stack": false, "trigger": &"forge", "odds": true},
+	{"id": &"wishbone", "name": "Wishbone", "tier": Tier.RARE, "step": 1, "stack": false, "trigger": &"forge", "odds": true},
+	{"id": &"snowball", "name": "Snowball", "tier": Tier.RARE, "step": 1, "stack": false, "trigger": &"forge", "odds": true},
+	{"id": &"cherries", "name": "Cherries", "tier": Tier.UNCOMMON, "step": 2, "stack": false, "trigger": &"passive", "odds": true},
+	{"id": &"treasure_map", "name": "Treasure Map", "tier": Tier.RARE, "step": 1, "stack": false, "trigger": &"passive", "odds": true},
 	# Toaster (user, 2026-12-19): strikes heat the forge for the totem on the anvil.
-	{"id": &"toaster", "name": "Toaster", "tier": Tier.RARE, "stack": false, "trigger": &"strike", "odds": true},
+	{"id": &"toaster", "name": "Toaster", "tier": Tier.RARE, "step": 2, "stack": false, "trigger": &"strike", "odds": true},
 	# Handoff 3 (2026-12-21).
-	{"id": &"sourdough", "name": "Sourdough", "tier": Tier.RARE, "stack": false, "trigger": &"stage_end"},
-	{"id": &"small_hammer", "name": "Tiny Hammer", "art": "small_hammer", "tier": Tier.RARE, "stack": false, "trigger": &"passive"},
+	{"id": &"sourdough", "name": "Sourdough", "tier": Tier.RARE, "step": 1, "stack": false, "trigger": &"stage_end"},
+	{"id": &"small_hammer", "name": "Tiny Hammer", "art": "small_hammer", "tier": Tier.RARE, "step": 3, "stack": false, "trigger": &"passive"},
 	# (user, 2026-12-26; name placeholder) a bench slot with a price: it leaks a rarity each stage.
-	{"id": &"leaky_bucket", "name": "Moth", "tier": Tier.RARE, "stack": false, "trigger": &"passive"},   # was Leaky Bucket (user, 2026-12-26); the id stays for saves
+	{"id": &"leaky_bucket", "name": "Moth", "tier": Tier.RARE, "step": 2, "stack": false, "trigger": &"passive"},   # was Leaky Bucket (user, 2026-12-26); the id stays for saves
 	# Eleven designed with the user (2026-12-27), his art.
-	{"id": &"band_aid", "name": "Band-Aid", "tier": Tier.COMMON, "stack": true, "trigger": &"strike", "art": "band_aid"},
-	{"id": &"cash_register", "name": "Cash Register", "tier": Tier.UNCOMMON, "stack": false, "trigger": &"passive"},
-	{"id": &"yo_yo", "name": "Yo-Yo", "tier": Tier.UNCOMMON, "stack": false, "trigger": &"strike", "art": "yo_yo"},
-	{"id": &"worm", "name": "Worm", "tier": Tier.RARE, "stack": false, "trigger": &"recycle", "odds": true},
-	{"id": &"balloon", "name": "Balloon", "tier": Tier.RARE, "stack": false, "trigger": &"fill"},
-	{"id": &"fishing_rod", "name": "Fishing Rod", "tier": Tier.RARE, "stack": false, "trigger": &"sell"},
-	{"id": &"birthday_cake", "name": "Birthday Cake", "tier": Tier.RARE, "stack": false, "trigger": &"fill"},
-	{"id": &"rubber_band", "name": "Rubber Band", "tier": Tier.RARE, "stack": false, "trigger": &"forge"},
-	{"id": &"ice_cream", "name": "Ice Cream", "tier": Tier.LEGENDARY, "stack": false, "trigger": &"fill"},
-	{"id": &"sardine", "name": "Sardine", "tier": Tier.LEGENDARY, "stack": false, "trigger": &"recycle"},
-	{"id": &"lantern", "name": "Lantern", "tier": Tier.LEGENDARY, "stack": false, "trigger": &"gold", "odds": true},
+	{"id": &"band_aid", "name": "Band-Aid", "tier": Tier.COMMON, "step": 2, "stack": true, "trigger": &"strike", "art": "band_aid"},
+	{"id": &"cash_register", "name": "Cash Register", "tier": Tier.UNCOMMON, "step": 2, "stack": false, "trigger": &"passive"},
+	{"id": &"yo_yo", "name": "Yo-Yo", "tier": Tier.UNCOMMON, "step": 3, "stack": false, "trigger": &"strike", "art": "yo_yo"},
+	{"id": &"worm", "name": "Worm", "tier": Tier.RARE, "step": 3, "stack": false, "trigger": &"recycle", "odds": true},
+	{"id": &"balloon", "name": "Balloon", "tier": Tier.RARE, "step": 2, "stack": false, "trigger": &"fill"},
+	{"id": &"fishing_rod", "name": "Fishing Rod", "tier": Tier.RARE, "step": 1, "stack": false, "trigger": &"sell"},
+	{"id": &"birthday_cake", "name": "Birthday Cake", "tier": Tier.RARE, "step": 2, "stack": false, "trigger": &"fill"},
+	{"id": &"rubber_band", "name": "Rubber Band", "tier": Tier.RARE, "step": 1, "stack": false, "trigger": &"forge"},
+	{"id": &"ice_cream", "name": "Ice Cream", "tier": Tier.LEGENDARY, "step": 1, "stack": false, "trigger": &"fill"},
+	{"id": &"sardine", "name": "Sardine", "tier": Tier.LEGENDARY, "step": 2, "stack": false, "trigger": &"recycle"},
+	{"id": &"lantern", "name": "Lantern", "tier": Tier.LEGENDARY, "step": 1, "stack": false, "trigger": &"gold", "odds": true},
 	# Two more designed with the user (2026-12-27), his art.
-	{"id": &"double_rainbow", "name": "Double Rainbow", "tier": Tier.LEGENDARY, "stack": false, "trigger": &"forge"},
-	{"id": &"ice_cube", "name": "Ice Cube", "tier": Tier.RARE, "stack": false, "trigger": &"passive"},
+	{"id": &"double_rainbow", "name": "Double Rainbow", "tier": Tier.LEGENDARY, "step": 3, "stack": false, "trigger": &"forge"},
+	{"id": &"ice_cube", "name": "Ice Cube", "tier": Tier.RARE, "step": 1, "stack": false, "trigger": &"passive"},
 	# Twelve designed with the user (2026-12-31), his art. All one copy; price levels inside a tier: later.
-	{"id": &"energy_drink", "name": "Energy Drink", "tier": Tier.UNCOMMON, "stack": false, "trigger": &"passive"},
-	{"id": &"gumball_machine", "name": "Gumball Machine", "tier": Tier.RARE, "stack": false, "trigger": &"passive"},
-	{"id": &"sandwich", "name": "Sandwich", "tier": Tier.UNCOMMON, "stack": false, "trigger": &"forge"},
-	{"id": &"blue_cheese", "name": "Blue Cheese", "tier": Tier.RARE, "stack": false, "trigger": &"strike"},
-	{"id": &"penguin", "name": "Penguin", "tier": Tier.UNCOMMON, "stack": false, "trigger": &"forge"},
-	{"id": &"donut", "name": "Donut", "tier": Tier.COMMON, "stack": false, "trigger": &"forge"},
-	{"id": &"gift_box", "name": "Gift Box", "tier": Tier.UNCOMMON, "stack": false, "trigger": &"passive"},
-	{"id": &"fortune_cookie", "name": "Fortune Cookie", "tier": Tier.UNCOMMON, "stack": false, "trigger": &"passive", "odds": true},
-	{"id": &"ladder", "name": "Ladder", "tier": Tier.UNCOMMON, "stack": false, "trigger": &"forge"},
-	{"id": &"stamp", "name": "Stamp", "tier": Tier.RARE, "stack": false, "trigger": &"fill"},
-	{"id": &"egg", "name": "Egg", "tier": Tier.RARE, "stack": false, "trigger": &"passive"},
-	{"id": &"alarm_clock", "name": "Alarm Clock", "tier": Tier.UNCOMMON, "stack": false, "trigger": &"passive"},
+	{"id": &"energy_drink", "name": "Energy Drink", "tier": Tier.UNCOMMON, "step": 3, "stack": false, "trigger": &"passive"},
+	{"id": &"gumball_machine", "name": "Gumball Machine", "tier": Tier.RARE, "step": 3, "stack": false, "trigger": &"passive"},
+	{"id": &"sandwich", "name": "Sandwich", "tier": Tier.UNCOMMON, "step": 2, "stack": false, "trigger": &"forge"},
+	{"id": &"blue_cheese", "name": "Blue Cheese", "tier": Tier.RARE, "step": 2, "stack": false, "trigger": &"strike"},
+	{"id": &"penguin", "name": "Penguin", "tier": Tier.UNCOMMON, "step": 1, "stack": false, "trigger": &"forge"},
+	{"id": &"donut", "name": "Donut", "tier": Tier.COMMON, "step": 3, "stack": false, "trigger": &"forge"},
+	{"id": &"gift_box", "name": "Gift Box", "tier": Tier.UNCOMMON, "step": 1, "stack": false, "trigger": &"passive"},
+	{"id": &"fortune_cookie", "name": "Fortune Cookie", "tier": Tier.UNCOMMON, "step": 3, "stack": false, "trigger": &"passive", "odds": true},
+	{"id": &"ladder", "name": "Ladder", "tier": Tier.UNCOMMON, "step": 3, "stack": false, "trigger": &"forge"},
+	{"id": &"stamp", "name": "Stamp", "tier": Tier.RARE, "step": 1, "stack": false, "trigger": &"fill"},
+	{"id": &"egg", "name": "Egg", "tier": Tier.RARE, "step": 1, "stack": false, "trigger": &"passive"},
+	{"id": &"alarm_clock", "name": "Alarm Clock", "tier": Tier.UNCOMMON, "step": 1, "stack": false, "trigger": &"passive"},
 	# Six designed with the user (2027-01-01), his art.
-	{"id": &"night_owl", "name": "Night Owl", "tier": Tier.COMMON, "stack": true, "trigger": &"passive", "odds": true},
-	{"id": &"grapes", "name": "Grapes", "tier": Tier.COMMON, "stack": false, "trigger": &"fill", "odds": true},
-	{"id": &"party_hat", "name": "Party Hat", "tier": Tier.UNCOMMON, "stack": false, "trigger": &"forge"},
-	{"id": &"lava_lamp", "name": "Lava Lamp", "tier": Tier.UNCOMMON, "stack": false, "trigger": &"passive", "odds": true},
-	{"id": &"boomerang", "name": "Boomerang", "tier": Tier.RARE, "stack": false, "trigger": &"passive"},
-	{"id": &"red_wine", "name": "Red Wine", "tier": Tier.LEGENDARY, "stack": false, "trigger": &"passive"},
+	{"id": &"night_owl", "name": "Night Owl", "tier": Tier.COMMON, "step": 1, "stack": true, "trigger": &"passive", "odds": true},
+	{"id": &"grapes", "name": "Grapes", "tier": Tier.COMMON, "step": 3, "stack": false, "trigger": &"fill", "odds": true},
+	{"id": &"party_hat", "name": "Party Hat", "tier": Tier.UNCOMMON, "step": 1, "stack": false, "trigger": &"forge"},
+	{"id": &"lava_lamp", "name": "Lava Lamp", "tier": Tier.UNCOMMON, "step": 3, "stack": false, "trigger": &"passive", "odds": true},
+	{"id": &"boomerang", "name": "Boomerang", "tier": Tier.RARE, "step": 1, "stack": false, "trigger": &"passive"},
+	{"id": &"red_wine", "name": "Red Wine", "tier": Tier.LEGENDARY, "step": 3, "stack": false, "trigger": &"passive"},
+	# Six commons designed with the user (2027-01-02), his art.
+	{"id": &"horseshoe", "name": "Horseshoe", "tier": Tier.COMMON, "step": 1, "stack": false, "trigger": &"stage"},
+	{"id": &"pillow", "name": "Pillow", "tier": Tier.COMMON, "step": 2, "stack": false, "trigger": &"passive"},
+	{"id": &"lipstick", "name": "Lipstick", "tier": Tier.COMMON, "step": 3, "stack": false, "trigger": &"passive"},
+	{"id": &"dice", "name": "Dice", "tier": Tier.COMMON, "step": 2, "stack": false, "trigger": &"passive"},
+	{"id": &"cactus", "name": "Cactus", "tier": Tier.COMMON, "step": 1, "stack": false, "trigger": &"stage"},
+	{"id": &"sunglasses", "name": "Sunglasses", "tier": Tier.COMMON, "step": 2, "stack": false, "trigger": &"fill"},
 ]
 
 # Handoff 2 new relics' numbers (placeholders).
@@ -328,11 +336,14 @@ const LAVA_LAMP_POINTS := 0.005             # Lava Lamp: wild shape +0.5% per pa
 const SCORE_RARITY: Array[int] = [10, 20, 50, 100, 250, 1000]
 const SCORE_FORGE := 20
 const ICE_CREAM_FORGES := 1                 # Ice Cream: forges per filled slot
+const HORSESHOE_FORGES := 1                 # Horseshoe: forges at the start of each stage
+const DICE_FORGES := 1                      # Dice: forges per shop reroll
+const SUNGLASSES_FORGES := 1                # Sunglasses: forges per slot filled without a strike
 const LANTERN_POINTS := 0.0001              # Lantern: mythic +0.01% per gold gain, for the run, uncapped
 # Relics that trigger other relics: which relics count as which kind.
 const FORGE_RELICS: Array[StringName] = [&"ink_bottle", &"bullseye", &"mirror_anvil", &"dirty_sock", &"ladybug", &"trophy", &"jackpot", &"four_leaf_clover"]
 const FILL_RELICS: Array[StringName] = [&"growing_anvil", &"hot_hand", &"perfect_pitch"]
-const STAGE_RELICS: Array[StringName] = [&"paycheck", &"parcel", &"head_start", &"spellbook"]
+const STAGE_RELICS: Array[StringName] = [&"paycheck", &"parcel", &"head_start", &"spellbook", &"horseshoe", &"cactus"]
 const SELL_RELICS: Array[StringName] = [&"growing_anvil", &"spare_parts"]
 
 # Potions (Handoff 2, 7b): one-use items that live on the bench (one slot each), used by
@@ -449,14 +460,14 @@ const RELICS_DISABLED: Array[Dictionary] = [
 ]
 
 
-## A shop price with the Handoff 2 boost (relics, parts and potions; strikes untouched).
+## A shop price with the Handoff 2 boost (parts and potions; strikes untouched).
 static func boosted(base: int) -> int:
 	return roundi(base * SHOP_PRICE_BOOST)
 
 
+## A relic's full shop price.
 static func relic_price(r: Dictionary) -> int:
-	var base: int = int(r.price) if r.has("price") else RELIC_TIER_PRICES[int(r.get("tier", 0))]
-	return roundi(base * RELIC_PRICE_UP)
+	return int(r.price) if r.has("price") else int(RELIC_PRICES[int(r.tier)][int(r.step) - 1])
 
 
 ## "Common - Stacks - On forge"
@@ -685,6 +696,18 @@ static func _relic_body(id: StringName) -> String:
 			return "The first reroll in each shop is free."
 		&"red_wine":
 			return "Potions never break pristine."
+		&"horseshoe":
+			return "At the start of each stage, gain %d forge." % HORSESHOE_FORGES
+		&"pillow":
+			return "Your first strike on each totem never lowers rarity."
+		&"lipstick":
+			return "The first part you bench each stage goes up a rarity."
+		&"dice":
+			return "Each time you reroll the shop, gain %d forge." % DICE_FORGES
+		&"cactus":
+			return "At the start of each stage, gain a random common potion."
+		&"sunglasses":
+			return "if you didn't strike, gain %d forge." % SUNGLASSES_FORGES
 	return ""
 
 

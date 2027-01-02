@@ -448,6 +448,7 @@ func _build_right() -> void:
 
 
 const RELIC_ROWS := 5
+const RELICS_BIG := 30   # 6 in a row x 5 rows; the small ones: 8 x 7 = 56
 const RELIC_PAD := 8
 const FOOT_H := 36.0
 const FOOT_FADE := 0.6   # how faint the foot line is until the pointer is on a word
@@ -479,10 +480,12 @@ func _rebuild_relics() -> void:
 		c.queue_free()
 	if Game.relics.is_empty():
 		_relic_row.add_child(label("None yet.", 18, Cfg.MUTED))
-	# One badge per relic (stacks show their count). Smaller badges once a row is full.
+	# One badge per relic (stacks show their count). Smaller ones once the big ones no longer all
+	# fit, so you see every relic that goes off (user, 2027-01-02).
 	var ids := _relic_ids()
-	var px := 96   # 32 px relic art at 3x
+	var px := 96 if ids.size() <= RELICS_BIG else 64   # 32 px relic art at 3x or 2x
 	_relic_row.add_theme_constant_override("v_separation", 8)
+	_relic_row.add_theme_constant_override("h_separation", RELIC_GAP if px == 96 else 12)   # 8 small ones fill the width
 	for id in ids:
 		_relic_row.add_child(RelicIcon.new(id, px))
 	if _relic_row.get_child_count() > maxi(had, 1):

@@ -55,6 +55,7 @@ var strikes_given := 0         # free strikes this totem started with (the meter
 var bonus_forges := 0          # Second Chance: extra forges this stage
 var second_chance_used := false
 var yolk_used := false         # Twin Yolk: this stage's first forge already had its double
+var lipstick_used := false     # Lipstick: this stage's first benched part already went up
 var shop_potions: Array[Dictionary] = []   # {id, price, sold}
 var wild_card_used := false    # Wild Card: used this stage
 var wild_card_armed := false   # Wild Card: clicked, waiting for a part
@@ -125,6 +126,7 @@ var anvil_struck := false       # a strike or bench move touched this totem (not
 var tainted := false            # a bench part, shop part or potion touched this totem: not Pristine until the next forge (user, 2026-12-25)
 var shoebox_used := false      # High Heel: this totem's free bench move is spent (user, 2026-12-15)
 var hammer_used := 0           # Tiny Hammer: bench parts put on this totem so far
+var struck_n := 0              # strikes on this totem (Pillow: the first one, Sunglasses: none). Bench moves don't count.
 var paid_strikes := 0           # gold strikes on this totem (each one costs more); 0 after a forge
 var cooldown_left := 0.0
 var charges := 0
@@ -638,6 +640,7 @@ func forge(forced: Array = []) -> bool:
 	tainted = false
 	shoebox_used = false
 	hammer_used = 0
+	struck_n = 0
 	paid_strikes = 0
 	# Fresh free strikes for the new totem (nothing refills while you wait).
 	charges = max_charges()
@@ -919,8 +922,11 @@ func strike(pos: int) -> bool:
 		p.shape = old.shape
 		if p.is_double() and old.is_double():
 			p.shape2 = old.shape2
-	if (has_relic(&"whetstone") or has_relic(&"anchor")) and old != null:
-		if has_relic(&"anchor"):
+	var holder := &"anchor" if has_relic(&"anchor") else &"pillow"   # Pillow: only the first strike on a totem
+	struck_n += 1
+	var holds := has_relic(&"anchor") or (has_relic(&"pillow") and struck_n == 1)
+	if (has_relic(&"whetstone") or holds) and old != null:
+		if holds:
 			held = old.rarity   # it acts once the part has landed
 		else:
 			p.rarity = maxi(p.rarity, old.rarity)
@@ -932,10 +938,10 @@ func strike(pos: int) -> bool:
 	anvil[pos] = p
 	anvil_struck = true
 	landed.emit()
-	# Anchor: the part landed as it rolled, now it goes back up to what it was.
+	# Anchor, Pillow: the part landed as it rolled, now it goes back up to what it was.
 	if held > p.rarity:
 		p.rarity = held
-		relic_fired.emit(&"anchor", "anvil:%d" % pos, Cfg.RARITY_NAMES[held].capitalize())
+		relic_fired.emit(holder, "anvil:%d" % pos, Cfg.RARITY_NAMES[held].capitalize())
 	_goal_part(p)
 	# Colour Bleed: each other part may take the new part's colour (rainbow spreads too).
 	if has_relic(&"colour_bleed"):
@@ -1191,6 +1197,17 @@ func _trigger(id: StringName, chain: Dictionary) -> void:
 		&"ice_cream":
 			bonus_forges += Cfg.ICE_CREAM_FORGES
 			relic_fired.emit(id, "forges", "+%d forge" % Cfg.ICE_CREAM_FORGES)
+		&"horseshoe":
+			bonus_forges += Cfg.HORSESHOE_FORGES
+			relic_fired.emit(id, "forges", "+%d forge" % Cfg.HORSESHOE_FORGES)
+		&"cactus":
+			var slot := _give_potion(_random_potion_of(rng_relic, Cfg.Tier.COMMON))
+			if slot >= 0:
+				relic_fired.emit(id, "bench:%d" % slot, "")
+		&"sunglasses":
+			if struck_n == 0:
+				bonus_forges += Cfg.SUNGLASSES_FORGES
+				relic_fired.emit(id, "forges", "+%d forge" % Cfg.SUNGLASSES_FORGES)
 		&"lantern":
 			_lantern()
 		&"bowling_pin":
@@ -1452,6 +1469,12 @@ func random_potion(rng: RandomNumberGenerator) -> StringName:
 	return Cfg.POTIONS[0].id
 
 
+## A random unlocked potion of one tier (Cactus).
+func _random_potion_of(rng: RandomNumberGenerator, tier: int) -> StringName:
+	var of_tier := Cfg.POTIONS.filter(func(p: Dictionary) -> bool: return p.tier == tier and Unlocks.is_open("potion", p.id))
+	return &"" if of_tier.is_empty() else of_tier[rng.randi_range(0, of_tier.size() - 1)].id
+
+
 ## Meet one random unmet requirement of a random unfilled slot (or of `slot`). Every source works
 ## the same (user, 2026-12-27: Pineapple, Ladybug, Domino, Double Rainbow, Wish): it can be the
 ## slot's last one, which fills the slot outright (unless it is Pristine: then any Pristine totem
@@ -1598,7 +1621,7 @@ func place(i: int) -> bool:
 			slot_paid.emit(second, pay)
 		placed.emit(second)
 		relic_fired.emit(&"perfect_pitch", "slot:%d" % second, "Filled too")
-		for id: StringName in [&"medal", &"balloon", &"ice_cream"]:
+		for id: StringName in [&"medal", &"balloon", &"ice_cream", &"sunglasses"]:
 			_trigger(id, {})
 	pitch_pending = false
 	if has_relic(&"second_wind") and charges < max_charges():
@@ -1746,6 +1769,7 @@ func _deal_stage() -> void:
 	bonus_forges = 0
 	second_chance_used = false
 	yolk_used = false
+	lipstick_used = false
 	wild_card_used = false
 	wild_card_armed = false
 	if pitch_pending:
@@ -2034,6 +2058,7 @@ func anvil_to_bench(pos: int, b: int) -> bool:
 		old.washed = true   # Tiny Hammer: the swapped-in bench part stays pristine
 		relic_fired.emit(&"small_hammer", "anvil:%d" % pos, "Pristine")
 	_after_strike("bench:%d" % b)
+	_lipstick(b)
 	if old == null:
 		Sfx.bench_move()
 	else:
@@ -2041,6 +2066,17 @@ func anvil_to_bench(pos: int, b: int) -> bool:
 	bench_changed.emit()
 	_anvil_changed()
 	return true
+
+
+## Lipstick: the first part you put on the bench from the totem each stage goes up a rarity
+## (a mythic can't, and doesn't use it up).
+func _lipstick(b: int) -> void:
+	if lipstick_used or not has_relic(&"lipstick") or not (bench[b] is Part) or (bench[b] as Part).rarity >= Cfg.Rarity.MYTHIC:
+		return
+	lipstick_used = true
+	var p: Part = bench[b]
+	p.rarity += 1
+	relic_fired.emit(&"lipstick", "bench:%d" % b, Cfg.RARITY_NAMES[p.rarity].capitalize())
 
 
 ## Drag one part of the totem onto another: swap them, for 1 strike.
@@ -2088,6 +2124,7 @@ func bench_to_anvil(b: int, pos: int) -> bool:
 		old.washed = false
 	_after_strike("bench:%d" % b)
 	bench[b] = old
+	_lipstick(b)
 	if old == null:
 		Sfx.bench_move()
 	else:
@@ -2527,7 +2564,7 @@ func _offer_relic() -> void:
 			tier += 1
 	var of_tier := pool.filter(func(r: Dictionary) -> bool: return r.tier == tier)
 	var r: Dictionary = of_tier[rng_shop.randi_range(0, of_tier.size() - 1)]
-	shop_relics.append({"id": r.id, "price": shop_cost(Cfg.boosted(Cfg.relic_price(r))), "sold": false})
+	shop_relics.append({"id": r.id, "price": shop_cost(Cfg.relic_price(r)), "sold": false})
 
 
 ## The relics the shop could still offer now.
@@ -2572,6 +2609,9 @@ func reroll_shop() -> bool:
 	else:
 		rerolls += 1
 	_stock_shop()
+	if has_relic(&"dice"):
+		bonus_forges += Cfg.DICE_FORGES
+		relic_fired.emit(&"dice", "forges", "+%d forge" % Cfg.DICE_FORGES)
 	Sfx.buy()
 	shop_opened.emit()
 	changed.emit()
