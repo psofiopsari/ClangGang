@@ -14,7 +14,6 @@ const COLS := 11
 const ICON := 64
 const ICON_PITCH := 78
 const RELICS_Y := 312.0
-const PAD := 4.0                  # room for the relics' outlines, which the scroll box would cut
 const PICKED := Color("241e30")
 const MID := HORIZONTAL_ALIGNMENT_CENTER
 
@@ -97,14 +96,14 @@ func pick(i: int) -> void:
 		return
 	_put(_right, "RELICS", 22, Cfg.GOLD, Vector2(0, 262))
 	var sc := ScrollContainer.new()
-	sc.position = Vector2(-PAD, RELICS_Y - PAD)
-	sc.size = Vector2(W + PAD + 18, HEIGHT - RELICS_Y + PAD)
+	sc.position = Vector2(0, RELICS_Y)
+	sc.size = Vector2(W + 18, HEIGHT - RELICS_Y)
 	sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	Ui.style_scroll_bar(sc)
 	_right.add_child(sc)
 	var box := Control.new()
 	box.mouse_filter = Control.MOUSE_FILTER_PASS
-	box.custom_minimum_size = Vector2(W + PAD, ceili(n.size() / float(COLS)) * ICON_PITCH + PAD)
+	box.custom_minimum_size = Vector2(W, ceili(n.size() / float(COLS)) * ICON_PITCH)
 	sc.add_child(box)
 	var did: Dictionary = r.get("relic_stats", {})
 	for k in n.size():
@@ -112,7 +111,7 @@ func pick(i: int) -> void:
 		var ic := RunRelic.new(StringName(id), ICON)
 		ic.count = n[id]
 		ic.did = did.get(id, {})
-		ic.position = Vector2(k % COLS, k / COLS) * ICON_PITCH + Vector2.ONE * PAD
+		ic.position = Vector2(k % COLS, k / COLS) * ICON_PITCH
 		box.add_child(ic)
 
 

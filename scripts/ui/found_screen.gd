@@ -12,7 +12,7 @@ const TOP := 130.0
 const SIDE := Rect2(1022, 130, 328, 800)
 const SIDE_FILL := Color("1a1622")
 const VIEW_H := 760.0               # the list scrolls in this height, above the "found" line
-const PAD := 6.0                    # room for the outlines and the frame, which the scroll box would cut
+const PAD := 6.0                    # room for the frame, which the scroll box would cut
 const DARK := Color("2c2638")       # an icon not found yet
 const LOCK_COL := Color("4a4258")
 
@@ -228,9 +228,6 @@ class Icon extends Control:
 			var k := maxi(1, mini(_k, int(size.x / t.get_width())))
 			var sz := t.get_size() * k
 			var at := ((size - sz) * 0.5).round()
-			if known and _i == 0:
-				RelicIcon.draw_outlined(self, id, t, at, k)
-			else:
-				draw_texture_rect(t, Rect2(at, sz), false, Color.WHITE if known else DARK)
+			draw_texture_rect(t, Rect2(at, sz), false, Color.WHITE if known else DARK)
 		if not _big and _s._picks[_i] == id:
-			PartDraw._frame(self, Rect2(Vector2.ZERO, size).grow(4), Cfg.TEXT, 2)
+			PartDraw._frame(self, Rect2(Vector2.ZERO, size).grow(2), Cfg.TEXT, 2)
