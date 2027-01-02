@@ -2516,6 +2516,23 @@ func _tips() -> void:
 	_check("tooltips: every card builds", ok)
 	tips._close()
 	tips.set_process(true)
+	# The shop: from the anvil's left edge to the relic panel's right edge, the eye centred under it.
+	var shop: Control = scene.get_children().filter(func(c: Node) -> bool: return "_eye" in c)[0]
+	G.open_shop()
+	shop._centre()
+	var box: Rect2 = shop._panel.get_rect()
+	var eye: Rect2 = shop._eye.get_rect()
+	_check("shop: lined up with the anvil and the relic panel", box.position.x == scene.CENTRE.position.x and box.end.x == scene.RIGHT.end.x)
+	_check("shop: the eye is centred under it, on the screen", eye.get_center().x == box.get_center().x and eye.position.y >= box.end.y and eye.end.y <= 1080.0)
+	shop._eye.pressed.emit()
+	shop._process(1.0)
+	var hid: bool = shop._panel.modulate.a == 0.0 and shop._dim.modulate.a == 0.0 and G.shop_is_open
+	shop._eye.pressed.emit()
+	shop._process(1.0)
+	_check("shop: the eye hides it and brings it back", hid and shop._panel.modulate.a == 1.0)
+	shop._eye.pressed.emit()
+	G.close_shop()
+	_check("shop: the next one opens in view", not shop._looking)
 
 
 ## The quick slot chances must equal the plain count, and counting must never hold the game up.

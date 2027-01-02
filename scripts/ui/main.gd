@@ -464,6 +464,7 @@ func _quiet_link(text: String, pos: Vector2, w: float) -> Button:
 	b.position = pos
 	b.size = Vector2(w, FOOT_H)
 	add_child(b)
+	b.add_to_group(&"foot_link")   # the open shop hides them
 	return b
 
 

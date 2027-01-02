@@ -177,7 +177,7 @@ Player presses go through `Game.try_forge` / `try_strike` (`forge()` / `strike()
 - The BIN (`BinZone`) appears at the end of the bench row while a bench part is dragged;
   drop it in to sell the part at its full value (`Game.bin_bench`, signal `binned`).
 - SHOP: your bench and the bin are in the shop too (drag bench parts and bin them there,
-  to make room before buying). PEEK: hold the Peek button or Tab and the shop fades out.
+  to make room before buying). PEEK: hold Tab, or click the eye under the shop, and the shop fades out (click again to come back). The pyramid stays clear beside the shop; the rest blurs.
 
 ## Stages, pyramids and the forge limit (Handoff 2, step 4)
 - All 10 PYRAMIDS are dealt at the start of the run from the seed (`Game.pyramids`,

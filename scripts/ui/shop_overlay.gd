@@ -7,14 +7,18 @@ extends Control
 ## a row wraps onto another shelf; rows are centred and only show what is on offer. Tiles
 ## have no border: the art at 3x on a soft glow in the rarity colour, the name, the price.
 ## Hover (or keyboard focus) tints the tile, outlines it and shows its card; click buys.
-## Hold Tab to peek at the shelf behind the shop.
+## The pyramid stays visible beside it; the rest of the screen blurs (shaders/shop_blur).
+## Peek: hold Tab, or click the eye under the shop to see the whole screen and again to come back.
 
 # Sizes and colours (tweak freely).
 const SHELF_ITEMS := 5          # tiles a row, then the shelf wraps
 const TILE_W := 200
 const TILE_GAP := 16
-const PAD := 44                 # the panel's inner margin: PANEL_W 1152 = 384 art px at 3x
-const PANEL_W := SHELF_ITEMS * TILE_W + (SHELF_ITEMS - 1) * TILE_GAP + PAD * 2
+const PAD := 44                 # the panel's inner margin: PANEL_W 1176 = 392 art px at 3x
+# From the anvil panel's left edge to the relic panel's right edge (user, 2027-01-02).
+const PANEL_X := 720            # Main.CENTRE
+const PANEL_W := 1176           # to the end of Main.RIGHT; 392 art px at 3x
+const EYE := Vector2(72, 48)      # eye_icon_24x16 at 3x
 const PANEL_H := 852            # 284 art px at 3x: the shop border art's base size is 384 x 284 (template art/templates/shop_panel_draw_384x284.png; the finished art goes in art/borders/shop_panel_384x284.png)
 const SHOP_ART := "shop_panel_384x284"
 const ICON_PX := 96             # 32 px art at 3x
@@ -53,22 +57,26 @@ var _gold: Label
 var _reroll_price: Label
 var _box: VBoxContainer
 var _panel: PanelContainer
+var _dim: ColorRect
+var _eye: Eye
 var _own_art := false
 
 
 func _init() -> void:
 	size = Vector2(1920, 1080)
 	visible = false
-	var dim := ColorRect.new()
-	dim.color = Color(0, 0, 0, 0.72)
-	dim.size = size
-	add_child(dim)
+	_dim = ColorRect.new()
+	var blur := ShaderMaterial.new()
+	blur.shader = preload("res://shaders/shop_blur.gdshader")
+	_dim.material = blur
+	_dim.size = size
+	add_child(_dim)
 	_panel = PanelContainer.new()
 	# The user's own shop border (art/borders/shop_panel_384x284.png, drawn at 3x) when it exists,
 	# else the side panel border with the beige paper drawn in code.
 	_own_art = Ui.art(SHOP_ART) != null
 	_panel.add_theme_stylebox_override("panel", Ui.frame_style(PAD, SHOP_ART if _own_art else "side_panel_224x352"))
-	_panel.position = Vector2((1920 - PANEL_W) / 2, 40)
+	_panel.position = Vector2(PANEL_X, 40)
 	_panel.custom_minimum_size = Vector2(PANEL_W, PANEL_H)
 	_panel.size = Vector2(PANEL_W, 0)
 	add_child(_panel)
@@ -81,10 +89,14 @@ func _init() -> void:
 	_box = VBoxContainer.new()
 	_box.add_theme_constant_override("separation", 6)
 	_panel.add_child(_box)
+	_eye = Eye.new()
+	_eye.pressed.connect(func() -> void: _looking = not _looking)
+	add_child(_eye)
 	Game.shop_opened.connect(_rebuild)
 	Game.shop_closed.connect(func() -> void:
 		visible = false
-		modulate.a = 1.0)
+		_looking = false
+		get_tree().call_group(&"foot_link", &"show"))
 	Game.changed.connect(_refresh)
 	Game.bench_changed.connect(_refresh)
 	Game.denied.connect(_on_denied)
@@ -241,6 +253,7 @@ func _rebuild() -> void:
 	bottom.add_child(close)
 	_box.add_child(bottom)
 	visible = true
+	get_tree().call_group(&"foot_link", &"hide")   # they don't work while the shop is open, and the eye sits there
 	for key: String in _cards:
 		if (_cards[key] as ShopTile).special:
 			Sfx.relic_active_ready()   # a rare or legendary offer: a short sound
@@ -291,6 +304,9 @@ func _draw_paper() -> void:
 func _centre() -> void:
 	_panel.reset_size()
 	_panel.position.y = maxf(8.0, roundf((1080.0 - _panel.size.y) * 0.5))
+	# The eye: centred under the shop, halfway to the screen's edge.
+	var under := _panel.position.y + _panel.size.y - 6.0
+	_eye.position = Vector2(PANEL_X + (PANEL_W - EYE.x) / 2, minf(roundf((under + 1080.0 - EYE.y) * 0.5), 1080.0 - EYE.y))
 
 
 ## One shelf: rows of up to SHELF_ITEMS tiles, each row centred on its own ledge.
@@ -329,14 +345,17 @@ func _on_denied(_reason: String, where: String) -> void:
 
 
 var _peek := false
+var _looking := false   # the eye was clicked: the shop stays away until it is clicked again
 
 
 func _process(delta: float) -> void:
 	if not visible:
 		return
 	# Peek: hold Tab and the shop is gone, so only the table shows (user, 2026-12-22).
-	var peek := Input.is_key_pressed(KEY_TAB)
-	modulate.a = move_toward(modulate.a, 0.0 if peek else 1.0, delta * 9.0)
+	var peek := _peeking()
+	_panel.modulate.a = move_toward(_panel.modulate.a, 0.0 if peek else 1.0, delta * 9.0)
+	_dim.modulate.a = _panel.modulate.a
+	_eye.on = peek
 	# Its info cards go too: the hidden shop no longer feels the mouse, the table does.
 	if peek != _peek:
 		_peek = peek
@@ -349,21 +368,55 @@ func _process(delta: float) -> void:
 		get_viewport().push_input.call_deferred(e, true)
 
 
-## While the shop is hidden by Tab nothing in it can be bought or rerolled unseen.
+func _peeking() -> bool:
+	return _looking or Input.is_key_pressed(KEY_TAB)
+
+
+## While the shop is hidden nothing in it can be bought or rerolled unseen.
 func _input(e: InputEvent) -> void:
-	if not visible or not Input.is_key_pressed(KEY_TAB):
+	if not visible or not _peeking():
 		return
+	if e is InputEventMouseButton and _eye.get_global_rect().has_point(e.position):
+		return   # the eye itself still works
 	if (e is InputEventMouseButton and e.pressed) or (e is InputEventKey and e.pressed and e.keycode in [KEY_R, KEY_ENTER, KEY_KP_ENTER, KEY_SPACE]):
 		get_viewport().set_input_as_handled()
 
 
 func _unhandled_key_input(e: InputEvent) -> void:
 	if visible and e is InputEventKey and e.pressed and e.keycode == KEY_ESCAPE:
-		Game.close_shop()
+		if _looking:
+			_looking = false   # back to the shop first
+		else:
+			Game.close_shop()
 		get_viewport().set_input_as_handled()
 	elif visible and e is InputEventKey and e.pressed and not e.echo and e.keycode == KEY_R:
 		Game.reroll_shop()
 		get_viewport().set_input_as_handled()
+
+
+## The eye under the shop: click to see the whole screen, click again for the shop.
+class Eye extends TextureButton:
+	var on := false:
+		set(v):
+			if on != v:
+				on = v
+				_tint()
+
+	func _init() -> void:
+		texture_normal = Ui.art("eye_icon_24x16")
+		ignore_texture_size = true
+		stretch_mode = TextureButton.STRETCH_SCALE
+		texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		size = EYE
+		focus_mode = Control.FOCUS_NONE
+		mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+		mouse_behavior_recursive = Control.MOUSE_BEHAVIOR_ENABLED   # it works while the hidden shop doesn't
+		mouse_entered.connect(_tint)
+		mouse_exited.connect(_tint)
+		_tint()
+
+	func _tint() -> void:
+		self_modulate = Color.WHITE if on or is_hovered() else Color(0.72, 0.72, 0.72)
 
 
 ## A shelf's ledge: 3 px pixel blocks, light top edge, body, dark underside.
