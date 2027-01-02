@@ -1,9 +1,9 @@
 class_name HallScreen
 extends Control
-## The Hall of Fame (the foot link or H), two pages in the look of the pyramid (user, 2026-12-24).
+## The Hall of Fame (the foot link or H), three pages in the look of the pyramid (user, 2026-12-24).
 ## TROPHIES: the forges you saved, the rarest one big on the left, your best run along the bottom.
 ## ALBUM: the named totems to find; dark shapes until then, hover for the requirements. Its
-## bottom bar will hold the prizes (empty boxes for now). Only the slots scroll. Esc closes.
+## bottom bar will hold the prizes (empty boxes for now). RUNS: every finished run (RunsPage). Only the slots scroll. Esc closes.
 
 const PANEL := Rect2(260, 52, 1400, 976)
 const LEFT := 44.0                 # the content's edges inside the panel
@@ -39,13 +39,13 @@ func _init() -> void:
 	var title := Main.label("HALL OF FAME", 30, Cfg.GOLD)
 	title.position = Vector2(LEFT + 6, 40)
 	card.add_child(title)
-	for i in 2:
-		var b := link(card, ["Trophies", "Album"][i], Vector2(PANEL.size.x * 0.5 - 160 + i * 160, 40))
+	for i in 3:
+		var b := link(card, ["Trophies", "Album", "Runs"][i], Vector2(PANEL.size.x * 0.5 - 235 + i * 160, 40))
 		b.pressed.connect(func() -> void: _show_page(i))
 		_tabs.append(b)
 	link(card, "Close", Vector2(LEFT + WIDE - 154, 40), HORIZONTAL_ALIGNMENT_RIGHT).pressed.connect(func() -> void: visible = false)
-	for i in 2:
-		var p := Control.new()
+	for i in 3:
+		var p: Control = RunsPage.new() if i == 2 else Control.new()
 		p.position = Vector2(LEFT, TOP)
 		p.size = Vector2(WIDE, PANEL.size.y - TOP)
 		p.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -74,13 +74,14 @@ static func link(on: Control, text: String, at: Vector2, align := HORIZONTAL_ALI
 func open() -> void:
 	_build_trophies()
 	_build_album()
+	(_pages[2] as RunsPage).open()
 	_show_page(_page)
 	visible = true
 
 
 func _show_page(i: int) -> void:
 	_page = i
-	for k in 2:
+	for k in 3:
 		_pages[k].visible = k == i
 		_tabs[k].add_theme_color_override("font_color", Cfg.TEXT if k == i else Color(Cfg.MUTED, FAINT))
 
@@ -250,8 +251,9 @@ class Strip extends Control:
 			x = 526.0
 		if note != "":
 			Ui.text_px(self, 856, 74, note, 32, Cfg.MUTED)
+		var step := 172 if stats.size() > 4 else 228   # five fit inside the box
 		for i in stats.size():
-			Ui.text_px(self, x + i * 228, 56, stats[i][0], 32, Cfg.TEXT)
-			Ui.text_px(self, x + i * 228, 92, stats[i][1], 32, Cfg.MUTED)
+			Ui.text_px(self, x + i * step, 56, stats[i][0], 32, Cfg.TEXT)
+			Ui.text_px(self, x + i * step, 92, stats[i][1], 32, Cfg.MUTED)
 		for i in boxes:
 			Ui.draw_art(self, "bench_tile_32x32", Vector2(size.x - 24 - (boxes - i) * 120 + 12, 17), 3)

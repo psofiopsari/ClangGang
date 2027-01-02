@@ -317,6 +317,15 @@ static func outline_of(name: String, col: Color) -> Texture2D:
 	return tex
 
 
+## The box of every tooltip, on the game's theme and the menu's.
+static func style_tips(th: Theme) -> void:
+	var tip := frame_style(18)      # the user's border (9-slice), like every box
+	tip.content_margin_left = 30    # room on the sides (user, 2026-12-24)
+	tip.content_margin_right = 30
+	tip.content_margin_bottom = 27
+	th.set_stylebox("panel", "TooltipPanel", tip)
+
+
 ## The thin pink scroll bar (Hall of Fame, the relics panel).
 static func style_scroll_bar(sc: ScrollContainer) -> void:
 	var flat := func(c: Color) -> StyleBoxFlat:

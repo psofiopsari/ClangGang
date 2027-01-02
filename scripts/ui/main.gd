@@ -70,11 +70,7 @@ func _ready() -> void:
 		th.set_stylebox(k, "Button", bs[k])
 	th.set_color("font_color", "Button", Cfg.TEXT)
 	th.set_color("font_hover_color", "Button", Color.WHITE)
-	var tip := Ui.frame_style(18)   # the user's border (9-slice), like every box
-	tip.content_margin_left = 30    # room on the sides (user, 2026-12-24)
-	tip.content_margin_right = 30
-	tip.content_margin_bottom = 27
-	th.set_stylebox("panel", "TooltipPanel", tip)
+	Ui.style_tips(th)
 	th.set_font_size("font_size", "TooltipLabel", Ui.fs(19))
 	th.set_color("font_color", "TooltipLabel", Cfg.TEXT)
 	get_tree().root.theme = th

@@ -332,8 +332,12 @@ const NIGHT_OWL_LATER := 1                  # ... and the shop comes this many f
 const GRAPES_POINTS := 0.001                # Grapes: epic +0.1% per filled slot, for the run
 const PARTY_HAT_EVERY := 10                 # Party Hat: every Nth forge of the run
 const LAVA_LAMP_POINTS := 0.005             # Lava Lamp: wild shape +0.5% per part on the bench
-# THE SCORE (win or lose): each part put in a slot, by rarity, and each unused forge.
+# THE SCORE (win or lose): each part put in a slot, by rarity plus its extras (user, 2027-01-02;
+# on a double each half counts), and each unused forge.
 const SCORE_RARITY: Array[int] = [10, 20, 50, 100, 250, 1000]
+const SCORE_RAINBOW := 100
+const SCORE_WILD := 150
+const SCORE_DOUBLE := 500
 const SCORE_FORGE := 20
 const ICE_CREAM_FORGES := 1                 # Ice Cream: forges per filled slot
 const HORSESHOE_FORGES := 1                 # Horseshoe: forges at the start of each stage

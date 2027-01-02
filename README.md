@@ -132,7 +132,7 @@ top out at 240 and a shop part never resells for more than it cost.
   `Stages.FORGE_TARGET`): the top bar shows "forges this stage / target" (red when over).
   Clearing a stage under target pays 3 gold per forge saved (`TARGET_BONUS`); over target
   costs nothing. Clearing a stage no longer pays a flat reward.
-- **The score is the total forges, fewer is better.** The win screen shows it big, the
+- **The score**: each part put in a slot by rarity (`SCORE_RARITY`), +100 per rainbow, +150 per wild shape, +500 per double (each half of a double counts), and 20 per unused forge. The Hall of Fame's Runs page lists every finished run. The win screen shows it big, the
   best so far (or "New best!"), each stage's forges against its target and bonus, the
   time and the run number. Enter plays again.
 - **Run records** for leaderboards later: every win is saved to `user://forge_runs.json`

@@ -14,6 +14,7 @@ const COL_NORMAL := Color("c8c4e6")
 const COL_HOVER := Color("ffd84a")    # gold on hover
 const TEXT_SIZE := 64                 # multiples of 16
 const LINE_H := 72.0                  # from one menu word to the next (five fit above the name)
+const MENU_H := 60.0                  # the same on the main list, which has six
 const FLOOR_Y := 540                  # shapes' ground line: the horizontal centre of the screen
 # x offset of each shape inside the strip (art px) and its sheet name; strip is 185 art px wide
 const SHAPES := [["circle", 0], ["star", 42], ["square", 84], ["triangle", 121]]
@@ -71,14 +72,17 @@ func _ready() -> void:
 		_show_menu(true))
 	add_child(_profiles)
 	_lost = FoundScreen.new()
+	_hall = HallScreen.new()
 	var th := Theme.new()
 	th.default_font = Ui.pixel_font()
-	_lost.theme = th
-	_lost.visibility_changed.connect(func() -> void:
-		if not _lost.visible:
-			_show_settings(false)
-			_show_menu(true))
-	add_child(_lost)
+	Ui.style_tips(th)
+	for page: Control in [_lost, _hall]:
+		page.theme = th
+		page.visibility_changed.connect(func() -> void:
+			if not page.visible:
+				_show_settings(false)
+				_show_menu(true))
+		add_child(page)
 	if Profiles.current > 0 and Profiles.name_of(Profiles.current) == "":
 		_show_menu(false)
 		_profiles.ask_first()
@@ -87,7 +91,7 @@ func _ready() -> void:
 
 var _profiles: ProfileScreen
 var _lost: FoundScreen
-
+var _hall: HallScreen
 
 ## Started by a test or tool script: never open the player's saves.
 func _by_script() -> bool:
@@ -116,6 +120,7 @@ func _add_items() -> void:
 		move_child(_profiles, -1)
 	if _lost != null:
 		move_child(_lost, -1)
+		move_child(_hall, -1)
 
 
 func _add_title() -> void:
@@ -223,19 +228,23 @@ func _text_button(text: String, y: float, on_click: Callable) -> Label:
 func _add_settings() -> void:
 	Settings.load_once()
 	_menu_items = [label]
-	var y0 := FLOOR_Y + 100.0 + LINE_H
+	var y0 := FLOOR_Y + 100.0 + MENU_H
 	if _run_going():
 		_menu_items.append(_text_button("New Game", y0, func() -> void:
 			Game.new_run()
 			Game.in_menu = false
 			get_tree().change_scene_to_file(START_SCENE)))
-		y0 += LINE_H
+		y0 += MENU_H
 	_menu_items.append(_text_button("Lost and Found", y0, func() -> void:
 		_show_menu(false)
 		_lost.open()))
-	y0 += LINE_H
+	y0 += MENU_H
+	_menu_items.append(_text_button("Hall of Fame", y0, func() -> void:
+		_show_menu(false)
+		_hall.open()))
+	y0 += MENU_H
 	_menu_items.append(_text_button("Settings", y0, func() -> void: _show_settings(true)))
-	y0 += LINE_H
+	y0 += MENU_H
 	# (user, 2026-12-27) Closes the game; the run is saved and waits.
 	_menu_items.append(_text_button("Exit Game", y0, func() -> void:
 		Game.save_progress()

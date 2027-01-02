@@ -1138,6 +1138,19 @@ func _empty_hall() -> void:
 			cards += 1
 			t.free()
 	_check("an empty Hall of Fame can be hovered: %d boxes, %d cards" % [boxes.size(), cards], boxes.size() == 32 and cards == Hall.combos().size())
+	# The Runs page: nothing yet, then a win and a loss, newest first.
+	var pg: Control = h._pages[2]
+	_check("runs page: empty for a new profile", pg.runs.is_empty())
+	Profiles.write(Profiles.path(G.RECORDS_PATH), [{"won": true, "stage": 10, "score": 900, "forges": 200, "time": 61, "date": "2027-01-01T10:00:00", "relics": ["paycheck", "ladder", "paycheck", "gone_relic"], "relic_stats": {"paycheck": {"gold": 200, "saved": 0, "strikes": 0, "forges": 0, "free": 0, "fires": 0}}}, {"won": false, "stage": 2, "score": 50, "forges": 30, "time": 9, "date": "2027-01-02T10:00:00", "relics": []}])
+	h.open()
+	_check("runs page: the newest run first", pg._rows.size() == 2 and pg.picked == 0 and not G.won_run(pg.runs[0]))
+	pg.pick(1)
+	var icons := pg.find_children("*", "Control", true, false).filter(func(c: Node) -> bool: return "did" in c)
+	_check("runs page: a run's relics, counted, without ones the game no longer has", icons.size() == 2 and icons[0].count == 2)
+	_check("runs page: what a relic did in that run", G.gains_of(icons[0].did) == ["Gained 200 gold"] and G.gains_of(icons[1].did).is_empty())
+	var tip: Object = icons[0].tip_card("")
+	_check("runs page: a relic has a card", tip != null)
+	tip.free()
 	h.free()
 	Profiles.current = 0
 	Profiles.root = "user://"
@@ -1290,6 +1303,9 @@ func _end_of_run() -> void:
 	g = G.gold
 	G.place(0)
 	_check("score: 10 + 50 + 1000, and 20 per forge left", G.totem_points == 1060 and G.spare_forges == spare and G.score() == 1060 + 20 * spare)
+	# Extras (user, 2027-01-02): rainbow 100, wild 150, double 500; each half of a double counts.
+	_check("score: a common rainbow 110, wild 160, rainbow wild 260", [Part.make(S.CIRCLE, C.RAINBOW, 0), Part.make(S.WILD, C.RED, 0), Part.make(S.WILD, C.RAINBOW, 0)].map(func(p: Part) -> int: return G.part_points(p)) == [110, 160, 260])
+	_check("score: a common double 510, one half wild 660, both rainbow wild 1010", [Part.make(S.CIRCLE, C.RED, 0, S.CIRCLE, C.RED), Part.make(S.CIRCLE, C.RED, 0, S.WILD, C.RED), Part.make(S.WILD, C.RAINBOW, 0, S.WILD, C.RAINBOW)].map(func(p: Part) -> int: return G.part_points(p)) == [510, 660, 1010])
 	_check("gold earned counts gains, not the starting gold", G.gold_earned == G.gold - g and G.gold_earned > 0)
 	G.gold -= 5
 	_check("spending doesn't lower it", G.gold_earned == G.gold + 5 - g)
@@ -1301,6 +1317,7 @@ func _end_of_run() -> void:
 	spare = G.forges_left()
 	G.place(0)
 	_check("score: forges the Umbrella carries wait", G.carry > 0 and G.spare_forges == spare - G.carry)
+	_check("what each relic did is kept with the run", RunSave.names(G).has("relic_stats"))
 	_check("the end numbers are saved with the run", ["gold_earned", "strikes_run", "totem_points", "spare_forges"].all(func(n: String) -> bool: return RunSave.names(G).has(n)))
 	# Records: old ones are wins; losses don't count as wins; the best score is never dropped.
 	_check("records: old wins, new losses", G.won_run({"forges": 200}) and not G.won_run({"forges": 90, "won": false}))

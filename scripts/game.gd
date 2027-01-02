@@ -113,7 +113,7 @@ var last_record: Dictionary = {}      # the finished run, as saved (see save_run
 # This run's end-screen numbers. The score is totem_points + spare_forges * Cfg.SCORE_FORGE.
 var gold_earned := 0            # every gold gain, not the starting gold
 var strikes_run := 0            # strikes of every kind
-var totem_points := 0           # the parts put in slots, by rarity (Cfg.SCORE_RARITY)
+var totem_points := 0           # the parts put in slots, by part_points()
 var spare_forges := 0           # forges left when stages were cleared
 var since_shop := 0             # forges since the shop last opened
 var rerolls := 0               # rerolls in this shop: each one doubles the next one's price
@@ -1506,12 +1506,18 @@ func meet_requirement(slot := -1) -> int:
 	return i
 
 
+## A part's points for the score: its rarity, and each rainbow, wild shape and double on it.
+static func part_points(p: Part) -> int:
+	return Cfg.SCORE_RARITY[p.rarity] + Cfg.SCORE_RAINBOW * p.rainbow_count() \
+		+ Cfg.SCORE_WILD * p.wild_count() + (Cfg.SCORE_DOUBLE if p.is_double() else 0)
+
+
 ## A totem's points for the score (a slot Wish filled has no parts: 0).
 static func points_of(totem: Variant) -> int:
 	var n := 0
 	for p in (totem as Array if totem is Array else []):
 		if p != null:
-			n += Cfg.SCORE_RARITY[(p as Part).rarity]
+			n += part_points(p)
 	return n
 
 
@@ -2843,6 +2849,7 @@ func save_run() -> void:
 		"forges": forges, "time": snappedf(elapsed, 0.1), "seed": seed_value,
 		"date": Time.get_datetime_string_from_system(), "stages": stage_log.duplicate(true),
 		"relics": relics.map(func(id: StringName) -> String: return String(id)),
+		"relic_stats": relic_stats.duplicate(true),   # what each relic did, for the Runs page
 	}
 	runs.append(rec)
 	while runs.size() > RECORDS_KEEP:
@@ -2915,10 +2922,14 @@ func _tally_relic(id: StringName, where: String, text: String) -> void:
 
 ## The tooltip lines for what a relic has done so far ("" when nothing yet).
 func relic_gains(id: StringName) -> Array[String]:
+	return gains_of(relic_stats.get(id, {}))
+
+
+## The same for the counts of any run (a saved one too).
+static func gains_of(s: Dictionary) -> Array[String]:
 	var out: Array[String] = []
-	if not relic_stats.has(id):
+	if s.is_empty():
 		return out
-	var s: Dictionary = relic_stats[id]
 	if s.gold > 0:
 		out.append("Gained %d gold" % s.gold)
 	if s.saved > 0:
