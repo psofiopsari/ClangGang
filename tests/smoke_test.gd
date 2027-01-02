@@ -2170,6 +2170,7 @@ func _six() -> void:
 	G.new_run(12)
 	_check("grapes: a new run starts at 0", G.grapes_pts == 0.0)
 	# Party Hat.
+	_check("party hat: its text", Cfg.relic_text(&"party_hat") == "Every 10th forge, the top part turns wild.")
 	G.gain_relic(&"party_hat")
 	var tops: Array = [Part.make(S.STAR, C.RED, 2), Part.make(S.STAR, C.RAINBOW, 2), Part.make(S.STAR, C.RED, 2, S.CIRCLE, C.BLUE), Part.make(S.WILD, C.RED, 2)]
 	var at_land: Array = []

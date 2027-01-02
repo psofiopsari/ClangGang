@@ -495,7 +495,7 @@ static func relic_text(id: StringName) -> String:
 	var body := _relic_body(id)
 	if body.ends_with("%.") or body.ends_with("%"):
 		body = body.trim_suffix(".")   # a stat line ("Triangle +3%") ends on its number (user)
-	if body != "" and r.has("trigger") and String(TRIGGER_NAMES.get(r.trigger, "")) != "":
+	if body != "" and not body.begins_with("Every ") and r.has("trigger") and String(TRIGGER_NAMES.get(r.trigger, "")) != "":
 		return "%s: %s" % [TRIGGER_NAMES[r.trigger], body]
 	return body if body != "" else _old_relic_text(id)
 
@@ -689,7 +689,7 @@ static func _relic_body(id: StringName) -> String:
 		&"grapes":
 			return "permanently gain Epic +%s%%." % _pts(GRAPES_POINTS)
 		&"party_hat":
-			return "every %s time, the top part turns wild." % ordinal(PARTY_HAT_EVERY)
+			return "Every %s forge, the top part turns wild." % ordinal(PARTY_HAT_EVERY)
 		&"lava_lamp":
 			return "Wild shape +%s%% for each part on your bench." % _pts(LAVA_LAMP_POINTS)
 		&"boomerang":
