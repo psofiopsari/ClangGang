@@ -415,7 +415,7 @@ func _relics() -> void:
 		price_ok = price_ok and o.price == Cfg.relic_price(Cfg.relic(o.id))
 	G.close_shop()
 	_check("shop relic prices are the full ones", price_ok)
-	_check("17 legendary relics", Cfg.RELICS.filter(func(r: Dictionary) -> bool: return r.tier == Cfg.Tier.LEGENDARY).size() == 17)
+	_check("18 legendary relics", Cfg.RELICS.filter(func(r: Dictionary) -> bool: return r.tier == Cfg.Tier.LEGENDARY).size() == 18)
 	_check("trigger texts: 'On sell: +1 gold...', passive ones plain", Cfg.relic_text(&"growing_anvil").begins_with("On sell: +1 gold") and Cfg.relic_text(&"lucky_anvil") == "Rare chance +3%" and Cfg.relic_text(&"hot_hand").begins_with("On fill:"))
 	_check("the tag says Stacks (max 2) for Traffic Cone", Cfg.relic_tag(&"deep_bench") == "Legendary  -  Stacks (max 2)")
 	# Stacking and uniques.
@@ -1532,7 +1532,7 @@ func _new_content() -> void:
 	var tiers := [0, 0, 0, 0]
 	for r in Cfg.RELICS:
 		tiers[r.tier] += 1
-	_check("relic tiers 24 / 30 / 36 / 17 (%s)" % str(tiers), tiers == [24, 30, 36, 17])
+	_check("relic tiers 24 / 30 / 35 / 18 (%s)" % str(tiers), tiers == [24, 30, 35, 18])
 	var ptiers := [0, 0, 0, 0]
 	for p in Cfg.POTIONS:
 		ptiers[p.tier] += 1
@@ -2002,6 +2002,22 @@ func _twelve() -> void:
 			if _shop_due():
 				G.close_shop()
 	_check("matchbox before sandwich sets it off, after it doesn't (%d)" % lifted, order and lifted > 10)
+	# Relics that check the totem wait for the ones that change it (user, 2027-01-02).
+	_check("every totem check is an on-forge relic", Cfg.TOTEM_CHECKS.all(func(id: StringName) -> bool: return Cfg.relic(id).get("trigger", &"") == &"forge"))
+	var wish := [0, 0]
+	for late in 2:
+		for list in [[&"trophy", &"sandwich"], [&"sandwich", &"trophy"]]:
+			G.new_run(12)
+			for id: StringName in list:
+				G.gain_relic(id)
+			# The Sandwich lifts the middle to epic: only then are all three epic.
+			_forge([Part.make(S.STAR, C.RED, 3), Part.make(S.CIRCLE, C.BLUE, 2 - late), Part.make(S.STAR, C.RED, 3)])
+			wish[late] += G.bench.filter(func(b: Variant) -> bool: return b is Potion and b.id == Cfg.TROPHY_POTION).size()
+	_check("trophy sees the finished totem, whichever you got first %s" % str(wish), wish == [2, 0])
+	G.new_run(12)
+	for id: StringName in [&"trophy", &"old_boot", &"penguin", &"belt", &"trophy"]:
+		G.relics.append(id)
+	_check("turns: changes first, then checks, each in the order you got them", G.in_turn() == [&"old_boot", &"belt", &"trophy", &"penguin"] and G.owned_with(&"forge") == G.in_turn())
 	# Bullseye still gives exactly the chances the slot odds count with.
 	for with_belt in [false, true]:
 		G.new_run(12)

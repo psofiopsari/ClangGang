@@ -666,7 +666,7 @@ func forge(forced: Array = []) -> bool:
 	for i in anvil.size():
 		_ice_cube(i)
 	# On-forge relics: the parts landed as rolled, now each relic acts on the totem the one before
-	# it left, in the order you got them (user, 2026-12-31). Metronome: every Nth forge of the run,
+	# it left, in their turn (in_turn). Metronome: every Nth forge of the run,
 	# they trigger again.
 	# Twin Yolk: the first forge of each stage gets a double on one random part. Birthday Cake: the
 	# forge after a fill gets one too (another part, if both are due). They take their turn as well.
@@ -681,11 +681,7 @@ func forge(forced: Array = []) -> bool:
 		else:
 			_make_double(&"birthday_cake")
 	var chain := {}
-	var turn := {}
-	for id in relics.duplicate():
-		if turn.has(id):
-			continue
-		turn[id] = true
+	for id in in_turn():
 		if due.has(id):
 			_make_double(id)
 		if Cfg.relic(id).get("trigger", &"") == &"forge":
@@ -985,12 +981,22 @@ func strike(pos: int) -> bool:
 # Four-Leaf Clover) pass the same `chain` on, and each relic fires at most once per chain,
 # so nothing can loop. A triggered relic with nothing to act on does nothing.
 
-## The relics you own whose card starts with this trigger keyword (each once), in the order you
-## got them: that is the order they trigger in (user, 2026-12-31).
+## The relics you own (each once) in the order they trigger: the ones you got first go first
+## (user, 2026-12-31), but those that check the totem wait until the others are done (Cfg.TOTEM_CHECKS).
+func in_turn() -> Array[StringName]:
+	var out: Array[StringName] = []
+	for checks in [false, true]:
+		for id in relics:
+			if Cfg.TOTEM_CHECKS.has(id) == checks and not out.has(id):
+				out.append(id)
+	return out
+
+
+## Those whose card starts with this trigger keyword, in their turn.
 func owned_with(trigger: StringName) -> Array[StringName]:
 	var out: Array[StringName] = []
-	for id in relics:
-		if not out.has(id) and Cfg.relic(id).get("trigger", &"") == trigger:
+	for id in in_turn():
+		if Cfg.relic(id).get("trigger", &"") == trigger:
 			out.append(id)
 	return out
 

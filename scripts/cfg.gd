@@ -236,7 +236,7 @@ const RELICS: Array[Dictionary] = [
 	{"id": &"toaster", "name": "Toaster", "tier": Tier.RARE, "step": 2, "stack": false, "trigger": &"strike", "odds": true},
 	# Handoff 3 (2026-12-21).
 	{"id": &"sourdough", "name": "Sourdough", "tier": Tier.RARE, "step": 1, "stack": false, "trigger": &"stage_end"},
-	{"id": &"small_hammer", "name": "Tiny Hammer", "art": "small_hammer", "tier": Tier.RARE, "step": 3, "stack": false, "trigger": &"passive"},
+	{"id": &"small_hammer", "name": "Tiny Hammer", "art": "small_hammer", "tier": Tier.LEGENDARY, "step": 1, "stack": false, "trigger": &"passive"},
 	# (user, 2026-12-26; name placeholder) a bench slot with a price: it leaks a rarity each stage.
 	{"id": &"leaky_bucket", "name": "Moth", "tier": Tier.RARE, "step": 2, "stack": false, "trigger": &"passive"},   # was Leaky Bucket (user, 2026-12-26); the id stays for saves
 	# Eleven designed with the user (2026-12-27), his art.
@@ -345,6 +345,11 @@ const DICE_FORGES := 1                      # Dice: forges per shop reroll
 const SUNGLASSES_FORGES := 1                # Sunglasses: forges per slot filled without a strike
 const LANTERN_POINTS := 0.0001              # Lantern: mythic +0.01% per gold gain, for the run, uncapped
 # Relics that trigger other relics: which relics count as which kind.
+# THE RULE OF TURNS (user, 2027-01-02): first the relics that change the totem, then these, which
+# check it, so a check always sees the finished totem. Both in the order you got them.
+# A new relic that reads the totem without changing it goes in here.
+const TOTEM_CHECKS: Array[StringName] = [&"ink_bottle", &"dirty_sock", &"ladybug", &"double_rainbow", &"trophy",
+	&"wishbone", &"snowball", &"jackpot", &"four_leaf_clover", &"penguin", &"donut", &"rubber_band"]
 const FORGE_RELICS: Array[StringName] = [&"ink_bottle", &"bullseye", &"mirror_anvil", &"dirty_sock", &"ladybug", &"trophy", &"jackpot", &"four_leaf_clover"]
 const FILL_RELICS: Array[StringName] = [&"growing_anvil", &"hot_hand", &"perfect_pitch"]
 const STAGE_RELICS: Array[StringName] = [&"paycheck", &"parcel", &"head_start", &"spellbook", &"horseshoe", &"cactus"]
