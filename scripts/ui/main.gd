@@ -400,8 +400,8 @@ func _build_right() -> void:
 	var x := RIGHT.position.x + roundf((RIGHT.size.x - OddsPanel.TABLE_W) * 0.5)
 	_place(Ui.heading("Chances"), Vector2(x, RIGHT.position.y + 18))
 	_odds_panel = OddsPanel.new()
-	_place(_odds_panel, Vector2(x, RIGHT.position.y + 72))
-	_place(Ui.heading("Relics"), Vector2(x, RIGHT.position.y + 358))
+	_place(_odds_panel, Vector2(x, RIGHT.position.y + 56))
+	_place(Ui.heading("Relics"), Vector2(x, RIGHT.position.y + 262))
 	_relic_row = HFlowContainer.new()
 	_relic_row.add_theme_constant_override("h_separation", RELIC_GAP)
 	_relic_row.custom_minimum_size.x = OddsPanel.TABLE_W
@@ -409,7 +409,7 @@ func _build_right() -> void:
 	# (user, 2026-12-27) It scrolls only once it's full (more than RELIC_ROWS rows); the bar sits
 	# right of the icons. RELIC_PAD: room for an icon's pop, which the scroll box would cut.
 	_relic_scroll = ScrollContainer.new()
-	_relic_scroll.position = Vector2(x - RELIC_PAD, RIGHT.position.y + 412 - RELIC_PAD)
+	_relic_scroll.position = Vector2(x - RELIC_PAD, RIGHT.position.y + 308 - RELIC_PAD)
 	_relic_scroll.size = Vector2(RELIC_PAD + OddsPanel.TABLE_W + 14, RELIC_ROWS * 96 + (RELIC_ROWS - 1) * 8 + RELIC_PAD * 2)
 	_relic_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	Ui.style_scroll_bar(_relic_scroll)
@@ -447,8 +447,7 @@ func _build_right() -> void:
 	_seed.modulate.a = FOOT_FADE
 
 
-const RELIC_ROWS := 5
-const RELICS_BIG := 30   # 6 in a row x 5 rows; the small ones: 8 x 7 = 56
+const RELIC_ROWS := 6   # 36 relics at 3x; past that the list scrolls (user, 2027-01-02: never smaller icons)
 const RELIC_PAD := 8
 const FOOT_H := 36.0
 const FOOT_FADE := 0.6   # how faint the foot line is until the pointer is on a word
@@ -480,12 +479,10 @@ func _rebuild_relics() -> void:
 		c.queue_free()
 	if Game.relics.is_empty():
 		_relic_row.add_child(label("None yet.", 18, Cfg.MUTED))
-	# One badge per relic (stacks show their count). Smaller ones once the big ones no longer all
-	# fit, so you see every relic that goes off (user, 2027-01-02).
+	# One badge per relic (stacks show their count).
 	var ids := _relic_ids()
-	var px := 96 if ids.size() <= RELICS_BIG else 64   # 32 px relic art at 3x or 2x
+	var px := 96   # 32 px relic art at 3x
 	_relic_row.add_theme_constant_override("v_separation", 8)
-	_relic_row.add_theme_constant_override("h_separation", RELIC_GAP if px == 96 else 12)   # 8 small ones fill the width
 	for id in ids:
 		_relic_row.add_child(RelicIcon.new(id, px))
 	if _relic_row.get_child_count() > maxi(had, 1):

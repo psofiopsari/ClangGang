@@ -1476,14 +1476,14 @@ func _relics_eleven() -> void:
 	G.new_run(93)
 	var scr: Control = root.get_children().filter(func(n: Node) -> bool: return "_relic_scroll" in n)[0]
 	var fits: Array = []
-	for k in [30, 31]:
+	for k in [36, 37]:
 		G.relics.clear()
 		for i in k:
 			G.relics.append(Cfg.RELICS[i].id)
 		scr._rebuild_relics()
 		fits.append(scr._relic_row.get_child_count() == k and scr._relic_row.get_parent().get_combined_minimum_size().x <= scr._relic_scroll.size.x)
 	var per_row := int((float(scr._relic_row.custom_minimum_size.x) + scr.RELIC_GAP) / (96 + scr.RELIC_GAP))
-	_check("the relics panel holds 30, then scrolls (%d a row, %d rows)" % [per_row, scr.RELIC_ROWS], fits == [true, true] and per_row * scr.RELIC_ROWS == 30 and scr._relic_scroll.size.y >= scr.RELIC_ROWS * 104 - 8)
+	_check("the relics panel holds 36, then scrolls (%d a row, %d rows)" % [per_row, scr.RELIC_ROWS], fits == [true, true] and per_row * scr.RELIC_ROWS == 36 and scr._relic_scroll.size.y >= scr.RELIC_ROWS * 104 - 8)
 	G.new_run(93)
 	# A used free strike pops on the meter; a new totem with fewer strikes doesn't.
 	var meter: Control = load("res://scripts/ui/charge_meter.gd").new()
@@ -2367,6 +2367,20 @@ func _six_commons() -> void:
 		G.place(0)
 		got.append(G.bonus_forges)
 	_check("sunglasses: +1 forge, not after a strike, a bench part is fine %s" % [got], got == [1, 0, 1])
+	# Echo and Tint on a double (2027-01-02): it stays a double, both halves change.
+	var on_double := func(id: StringName, above: Part, below: Part) -> Part:
+		G.new_run(12)
+		_forge([above, below, Part.make(S.STAR, C.RED, 0)])
+		G.bench[0] = Potion.make(id)
+		var used: bool = G.use_potion(0, 1)
+		_check("%s next to a double works" % id, used)
+		return G.anvil[1]
+	var e: Part = on_double.call(&"echo", Part.make(S.TRIANGLE, C.GREEN, 2), Part.make(S.CIRCLE, C.BLUE, 3, S.STAR, C.RED))
+	_check("echo on a double: a double of that shape, its colours stay", [e.shape, e.shape2, e.color, e.color2, e.rarity] == [S.TRIANGLE, S.TRIANGLE, C.BLUE, C.RED, 3])
+	e = on_double.call(&"echo", Part.make(S.TRIANGLE, C.GREEN, 2, S.STAR, C.RED), Part.make(S.CIRCLE, C.BLUE, 3))
+	_check("echo from a double: becomes that double", [e.shape, e.shape2, e.color, e.color2] == [S.TRIANGLE, S.STAR, C.BLUE, C.BLUE])
+	e = on_double.call(&"tint", Part.make(S.TRIANGLE, C.GREEN, 2), Part.make(S.CIRCLE, C.BLUE, 3, S.STAR, C.RED))
+	_check("tint on a double: both halves", [e.shape, e.shape2, e.color, e.color2] == [S.CIRCLE, S.STAR, C.GREEN, C.GREEN])
 	G.relic_fired.disconnect(fire)
 	G.new_run(12)
 

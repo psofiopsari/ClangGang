@@ -2215,14 +2215,24 @@ func potion_can_target(b: int, pos: int) -> bool:
 		&"gamble":
 			return true
 		&"echo":
-			return above != null and (p.shape != above.shape or p.shape2 != above.shape2)
+			return above != null and (p.shape != above.shape or p.shape2 != _echo_shape2(p, above))
 		&"tint":
-			return above != null and p.color != above.color
+			return above != null and (p.color != above.color or p.is_double() and p.color2 != _tint_color2(above))
 		&"mirror":
 			return above != null and not _same_part(p, above)
 		&"double":
 			return not p.is_double()   # a Wild may become a double too (user, 2026-12-19)
 	return false
+
+
+## Echo's second shape: the one above's, or on a double under a single part that same shape again.
+func _echo_shape2(p: Part, above: Part) -> int:
+	return above.shape if p.is_double() and not above.is_double() else above.shape2
+
+
+## Tint's colour for a double's second half.
+func _tint_color2(above: Part) -> int:
+	return above.color2 if above.is_double() else above.color
 
 
 func _anywhere_ok(id: StringName) -> bool:
@@ -2317,14 +2327,14 @@ func use_potion(b: int, pos: int) -> bool:
 					var up := rng_relic.randf() < Cfg.GAMBLE_UP
 					p.rarity = clampi(p.rarity + (1 if up else -1), 0, Cfg.Rarity.MYTHIC)
 				&"echo":
+					p.shape2 = _echo_shape2(p, above)   # a double stays a double (user, 2027-01-02)
 					p.shape = above.shape
-					p.shape2 = above.shape2
-					if p.shape2 < 0:
-						p.color2 = -1
-					elif p.color2 < 0:
+					if p.is_double() and p.color2 < 0:
 						p.color2 = p.color
 				&"tint":
 					p.color = above.color
+					if p.is_double():
+						p.color2 = _tint_color2(above)
 				&"mirror":
 					var c := above.copy()
 					c.from_shop = p.from_shop

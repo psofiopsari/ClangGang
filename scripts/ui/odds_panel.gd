@@ -3,15 +3,15 @@ extends Control
 ## The live chances of one part of a forge, in three columns: rarity, shape, colour
 ## (the rare extras, wild shape, rainbow and double, are their own lines). Read from
 ## Game.mods() every redraw, so a relic's change shows the moment it is bought: a raised
-## chance is green, a shrunk one red, and common shows "floor" once rarity
-## relics have pushed it down to Cfg.COMMON_FLOOR. Hover a line for the base chance and
+## chance is green, a shrunk one red, and common never goes below
+## Cfg.COMMON_FLOOR (its tooltip says so). Hover a line for the base chance and
 ## the chance of at least one in a forge of 3.
 
 const COL_W := 205.0                       # average, for the panel size
 const TABLE_W := 601.0   # from the first column's left to the last number's right edge (COL_X[2] + COL_WIDTH[2] - 14)
 const COL_X: Array[float] = [0.0, 219.0, 425.0]   # where each column starts (even gaps, no icons)
 const COL_WIDTH: Array[float] = [216.0, 203.0, 190.0]  # rarity, shape, colour
-const ROW := 36.0
+const ROW := 28.0
 const TOP := 0.0   # (user, 2026-12-16) no column titles: minimal, more air
 const FS := 16
 const NEUTRAL := Color("b9b6c4")
@@ -60,7 +60,6 @@ func _lines(m: Dictionary = Game.mods()) -> Array:
 func _draw() -> void:
 	var font := get_theme_default_font()
 	var m := Game.mods()
-	var floor_hit := Chances.common_maxed(m)
 	for l: Array in _lines(m):
 		var x: float = COL_X[l[0]]
 		var y: float = TOP + l[1] * ROW
@@ -92,8 +91,6 @@ func _draw() -> void:
 		var right := x + COL_WIDTH[l[0]] - 14
 		var w := font.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, Ui.fs(FS)).x
 		draw_string(font, Vector2(roundf(right - w), y + 23), txt, HORIZONTAL_ALIGNMENT_LEFT, -1, Ui.fs(FS), col)
-		if l[2] == "rarity" and l[3] == 0 and floor_hit:
-			draw_string(font, Vector2(x + 36, y + 36), "floor", HORIZONTAL_ALIGNMENT_LEFT, -1, Ui.fs(12), Cfg.BAD)
 
 
 func _icon(kind: String, i: int, r: Rect2) -> void:
